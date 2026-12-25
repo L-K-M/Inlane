@@ -1,0 +1,74 @@
+extends SceneTree
+## Plays a list of actions and saves both screens after each shot:
+## godot -s tests/shots.gd -- PINBALLX_FOLDER PICTURES OUT "right right shot:a start shot:b"
+
+const App := preload("res://src/app.gd")
+const Art := preload("res://src/art.gd")
+const Glass := preload("res://src/glass.gd")
+const Library := preload("res://src/library.gd")
+const Store := preload("res://src/store.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var library := Library.new()
+	library.open(args[0])
+	var art := Art.new()
+	art.folder = args[1]
+	root.add_child(art)
+	var app := App.new()
+	app.library = library
+	app.art = art
+	app.store = Store.new("user://shots-favourites.cfg")
+	var glass := Glass.new()
+	glass.art = art
+	app.can_play = true
+	# Tables with "broken" in the list show the reason, all others show Play.
+	app.sheet.ask = func(version): return version.broken
+	app.lit.connect(glass.show_table)
+	var field := _screen(app, Vector2i(1080, 1920))
+	var back := _screen(glass, Vector2i(1920, 1920))
+	glass.size = Vector2(1920, 1920)
+	for action in args[3].split(" ", false):
+		if action.begins_with("shot:"):
+			app.settle()
+			glass.settle()
+			for i in 25:
+				await process_frame
+				app.wall.queue_redraw()
+				app.sheet.queue_redraw()
+				glass.queue_redraw()
+			await create_timer(0.25).timeout
+			await process_frame
+			field.get_texture().get_image().save_png(args[2].path_join(action.substr(5) + "-playfield.png"))
+			back.get_texture().get_image().save_png(args[2].path_join(action.substr(5) + "-backglass.png"))
+		elif action.begins_with("go:"):
+			for game in library.games:
+				if game.title.to_lower().begins_with(action.substr(3).replace("_", " ")):
+					app.show_view(app.view, game)
+					break
+		elif action.begins_with("say:"):
+			app.sheet.busy = ""
+			app.sheet.problem = action.substr(4).replace("_", " ")
+		elif action.begins_with("busy:"):
+			app.sheet.busy = action.substr(5)
+		elif action == "stuck":
+			app.stay("PinballX did not open. Try once more, or press Exit to stay here.")
+		else:
+			app.act(action)
+			await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://shots-favourites.cfg"))
+	quit()
+
+
+func _screen(content: Control, size: Vector2i) -> SubViewport:
+	var screen := SubViewport.new()
+	screen.size = size
+	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	screen.add_child(content)
+	root.add_child(screen)
+	return screen

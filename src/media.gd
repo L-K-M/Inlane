@@ -1,0 +1,127 @@
+extends RefCounted
+## Finds the pictures that belong to a table in PinballX's Media folder.
+
+const Game := preload("res://src/game.gd")
+const Titles := preload("res://src/titles.gd")
+const STILLS := ["png", "jpg", "jpeg", "webp", "jfif"]
+const FILMS := ["mp4", "f4v", "avi", "mkv", "flv"]
+const KINDS := {
+	"table": ["Table Images", "Table Videos"],
+	"glass": ["Backglass Images", "Backglass Videos"],
+	"logo": ["Wheel Images"],
+}
+## The playfield pictures of this system are screenshots of the desktop, but
+## its videos are fine.
+const VIDEO_FIRST := ["Pinball FX3"]
+
+var _root := ""
+var _titles: Titles
+var _own := {}
+var _shared := {}
+var _ignored: Array
+
+
+func _init(root: String, titles: Titles) -> void:
+	_root = root.path_join("Media")
+	_titles = titles
+	_ignored = titles.ignored_pictures
+
+
+func scan() -> void:
+	_own.clear()
+	_shared.clear()
+	for system in DirAccess.get_directories_at(_root):
+		for kind in KINDS:
+			for folder: String in KINDS[kind]:
+				_scan_folder(system, kind, folder)
+		_drop_stand_ins(system)
+
+
+func _scan_folder(system: String, kind: String, folder: String) -> void:
+	var path := _root.path_join(system).path_join(folder)
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	for file in DirAccess.get_files_at(path):
+		var type := file.get_extension().to_lower()
+		var film := type in FILMS
+		if not film and type not in STILLS:
+			continue
+		if "%s/%s/%s" % [system, folder, file] in _ignored:
+			continue
+		var name := file.get_basename()
+		var shelf := "%s/%s/%s" % [system.to_lower(), kind, "film" if film else "still"]
+		_own.get_or_add(shelf, {}).get_or_add(name.to_lower(), path.path_join(file))
+		var read := _titles.read(name)
+		if read.year > 0:
+			var key := "%s/%s-%d" % [kind, _titles.key(read.title), read.year]
+			_shared.get_or_add(key, []).append(
+				{"path": path.path_join(file), "maker": read.maker, "film": film}
+			)
+
+
+## Some folders hold one video many times, under the name of each table of a
+## series. It shows the right table at most once, so none of them count.
+func _drop_stand_ins(system: String) -> void:
+	for kind: String in ["table", "glass"]:
+		var shelf: Dictionary = _own.get("%s/%s/film" % [system.to_lower(), kind], {})
+		var by_size := {}
+		for name: String in shelf:
+			by_size.get_or_add(FileAccess.get_size(shelf[name]), []).append(name)
+		for size: int in by_size:
+			var names: Array = by_size[size]
+			if names.size() < 3 or _are_variants(names):
+				continue
+			for name: String in names:
+				for key: String in _shared:
+					_shared[key] = _shared[key].filter(func(item): return item.path != shelf[name])
+				shelf.erase(name)
+
+
+## "Spider-Man" and "Spider-Man Classic" may well share one picture.
+func _are_variants(names: Array) -> bool:
+	var keys := names.map(func(name): return _titles.key(_titles.read(name).title))
+	keys.sort_custom(func(a, b): return a.length() < b.length())
+	return keys.all(func(key): return key.begins_with(keys[0]))
+
+
+## The best picture of this kind, or an empty text.
+func find(game: Game, kind: String) -> String:
+	for version in game.versions:
+		var given: String = version.get("pictures", {}).get(kind, "")
+		if given:
+			return given
+		var order := ["still", "film"]
+		if kind == "table" and version.system in VIDEO_FIRST:
+			order = ["film", "still"]
+		for form: String in order:
+			var path := _find_own(version, kind, form)
+			if path:
+				return path
+	return _find_shared(game, kind)
+
+
+func _find_own(version: Dictionary, kind: String, form: String) -> String:
+	var shelf: Dictionary = _own.get("%s/%s/%s" % [version.system.to_lower(), kind, form], {})
+	var file: String = version.file.to_lower()
+	for name: String in [version.description.to_lower(), file, file.get_basename()]:
+		if name in shelf:
+			return shelf[name]
+	return ""
+
+
+## Another program's folder may have the same machine under its full name.
+func _find_shared(game: Game, kind: String) -> String:
+	var found := ""
+	for version in game.versions:
+		var key := "%s/%s-%d" % [kind, _titles.key(version.title), game.year]
+		for item: Dictionary in _shared.get(key, []):
+			if _titles.same_maker(game.maker, item.maker, game.year):
+				if not item.film:
+					return item.path
+				if found.is_empty():
+					found = item.path
+	return found
+
+
+static func is_film(path: String) -> bool:
+	return path.get_extension().to_lower() in FILMS

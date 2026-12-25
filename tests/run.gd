@@ -1,0 +1,650 @@
+extends SceneTree
+## godot --headless -s tests/run.gd
+
+const App := preload("res://src/app.gd")
+const Art := preload("res://src/art.gd")
+const Game := preload("res://src/game.gd")
+const Glass := preload("res://src/glass.gd")
+const History := preload("res://src/history.gd")
+const Launch := preload("res://src/launch.gd")
+const Library := preload("res://src/library.gd")
+const Look := preload("res://src/look.gd")
+const Main := preload("res://src/main.gd")
+const Media := preload("res://src/media.gd")
+const Pictures := preload("res://src/pictures.gd")
+const Prepare := preload("res://src/prepare.gd")
+const Sheet := preload("res://src/sheet.gd")
+const Store := preload("res://src/store.gd")
+const Tiltburst := preload("res://src/tiltburst.gd")
+const Titles := preload("res://src/titles.gd")
+const Views := preload("res://src/views.gd")
+const Wall := preload("res://src/wall.gd")
+
+var checks := 0
+var failures := 0
+var folder := ""
+
+
+func check(good: bool, what: String) -> void:
+	checks += 1
+	if not good:
+		failures += 1
+		printerr("FAIL ", what)
+
+
+func same(got: Variant, wanted: Variant, what: String) -> void:
+	check(got == wanted, "%s: got %s, wanted %s" % [what, got, wanted])
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	folder = OS.get_cache_dir().path_join("inlane-test-%d" % OS.get_process_id())
+	_titles()
+	_dates()
+	_reading()
+	_library()
+	_views()
+	_moving()
+	_turning()
+	_pictures()
+	_preparing()
+	_launching()
+	_history()
+	_tiltburst()
+	await _app()
+	await _playing()
+	_broken()
+	_remove(folder)
+	print("%d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+func _titles() -> void:
+	var titles := Titles.new()
+	var read := titles.read("Gold Strike (Gottlieb 1975) - Margoni")
+	same([read.title, read.maker, read.year, read.note], ["Gold Strike", "Gottlieb", 1975, "Margoni"], "title with author")
+	same(titles.read("Original Flipper (Van der Meer) - Pinbotic").title, "Original Flipper", "author without a year")
+	same(titles.read("Star Wars - Droids", "Zen Studios", "2014").title, "Star Wars - Droids", "dash in a title")
+	same(titles.read("El Dorado - City Of Gold (Gottlieb 1984)").title, "El Dorado - City Of Gold", "dash before the maker")
+	same(titles.read("Universal - Jaws", "Zen Studios", "2017").title, "Jaws", "publisher in front")
+	same(titles.read("Spider-Man Classic_1.2.1", "Stern", "2007").title, "Spider-Man Classic", "version number")
+	same(titles.read("Black Knight 2000 (Williams 1989)").title, "Black Knight 2000", "number in a title")
+	same(titles.read("Indianapolis 500", "Midway", "1995").title, "Indianapolis 500", "number without brackets")
+	same(titles.read("Terminator 2: Judgment Day (Williams 1991)").title, "Terminator 2: Judgment Day", "colon")
+	same(titles.read("hpgf-052-DOF").title, "Harry Potter and the Goblet of Fire", "correction")
+	same(titles.read("x", "BALLY", "1997").maker, "Bally", "maker correction")
+	same(titles.key("The Machine - Bride of Pin-Bot"), titles.key("The Machine Bride of Pinbot"), "spelling")
+	same(titles.key("Motörhead"), "motorhead", "accents")
+	same(titles.sort_key("The Addams Family"), "addams family", "article")
+	same(titles.letter("The Addams Family"), "A", "letter after the article")
+	same(titles.letter("24"), "0–9", "digit")
+	check(titles.same_maker("Bally", "Midway", 1992), "one company")
+	check(titles.same_maker("Zen Studios", "Bally", 1996), "remake of an old machine")
+	check(not titles.same_maker("Zen Studios", "Stern", 2014), "two different games of the same year")
+	check(not titles.same_maker("Gottlieb", "Bally", 1971), "two makers")
+
+
+func _dates() -> void:
+	var american := Library.parse_date("12/1/2024 2:26:17 PM")
+	var european := Library.parse_date("01/12/2024 14:26:17")
+	same(american, european, "both ways to write a date")
+	same(Library.parse_date("12/24/2026 12:05:00 AM"), Library.parse_date("24/12/2026 00:05:00"), "midnight")
+	same(Library.parse_date("16/01/2021 21:02:40") > 0, true, "day above twelve")
+	for bad in ["", "x", "1/2 3", "99/99/2020 1:00", "1/2/2020"]:
+		same(Library.parse_date(bad), 0, "no date in '%s'" % bad)
+
+
+func _write(path: String, text: String) -> void:
+	_write_bytes(path, text.to_utf8_buffer())
+
+
+func _write_bytes(path: String, bytes: PackedByteArray) -> void:
+	var full := folder.path_join(path)
+	DirAccess.make_dir_recursive_absolute(full.get_base_dir())
+	var file := FileAccess.open(full, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+
+
+func _entry(file: String, description: String, maker := "", year := "", more := "") -> String:
+	return (
+		"<game name=\"%s\"><description>%s</description><manufacturer>%s</manufacturer><year>%s</year>%s</game>\n"
+		% [file, description, maker, year, more]
+	)
+
+
+func _reading() -> void:
+	_write_bytes("a.ini", PackedByteArray([0xEF, 0xBB, 0xBF]) + "[A]\r\nx=1\r\n".to_utf8_buffer() + PackedByteArray([0, 0, 0]) + "[B]\r\ny=2=3\r\n".to_utf8_buffer())
+	var read := Library.ini(Library.read_text(folder.path_join("a.ini")))
+	same(read, {"A": {"x": "1"}, "B": {"y": "2=3"}}, "zero bytes in the middle")
+	_write_bytes("b.txt", PackedByteArray([0x4D, 0x6F, 0x74, 0xF6]))
+	same(Library.read_text(folder.path_join("b.txt")), "Motö", "old Windows text")
+	same(Library.read_text(folder.path_join("none.txt")), "", "missing file")
+
+
+func _library() -> void:
+	_write("Config/PinballX.ini", "[FuturePinball]\nEnabled=True\n[VisualPinball]\nEnabled=True\n[PinballFX3]\nEnabled=true\n[PinballArcade]\nEnabled=False\n[System_1]\nName=MAME\nEnabled=True\n[System_2]\nName=Old\nEnabled=False\n[System_3]\nName=Inlane\nEnabled=True\n")
+	var many := ""
+	for i in 9:
+		many += _entry("t%d" % i, "Table %d (Gottlieb %d)" % [i, 1961 + i * 5], "Gottlieb", str(1961 + i * 5), "<type>EM</type>")
+	_write("Databases/Future Pinball/Future Pinball.xml", "<menu><!-- " + _entry("no", "Hidden") + " -->" + many
+		+ _entry("Gold Strike", "Gold Strike (Gottlieb 1975)", "Gottlieb", "1975")
+		+ _entry("Gold Strike M", "Gold Strike (Gottlieb 1975) - Margoni", "Gottlieb", "1975")
+		+ _entry("off", "Switched Off (Bally 1970)", "Bally", "1970", "<enabled>False</enabled>")
+		+ _entry("cat", "Cat &amp; Mouse&apos;s House", "", "") + "</menu>")
+	_write("Databases/Visual Pinball/Visual Pinball.xml", "<menu>" + _entry("TAF VP91X FS 2.0.1", "The Addams Family (Midway 1992)", "Midway", "1992", "<type>SS</type><alternateexe>VPinballX64.exe</alternateexe>")
+		+ _entry("twd", "The Walking Dead (Stern 2014)", "Stern", "2014") + "</menu>")
+	_write("Databases/Pinball FX3/Pinball FX3.xml", "<menu>" + _entry("TWD", "The Walking Dead", "Zen Studios", "2014")
+		+ _entry("BALLY_Addams", "Addams Family", "Bally", "1992") + "</menu>")
+	_write("Databases/MAME/MAME.xml", "<menu>" + _entry("1942", "1942 (Capcom 1984)", "Capcom", "1984") + "</menu>")
+	_write("Databases/Inlane/Inlane.xml", "<menu>" + _entry("Inlane", "Inlane") + "</menu>")
+	_write("Databases/Old/Old.xml", "<menu>" + _entry("old", "Old") + "</menu>")
+	_write("Databases/Statistics.ini", "[VisualPinball_TAF_VP91X_FS_201]\nlastplayed=2/21/2020 1:34:00 PM\ntimesplayed=16\nsecondsplayed=25489\nfavorite=True\nhighscore_1=LOU|8000000\n[PinballFX3_BALLY_Addams]\nlastplayed=3/1/2020 9:51:21 AM\ntimesplayed=2\nsecondsplayed=600\n[System_1_1942]\nlastplayed=3/1/2020 9:51:21 AM\ntimesplayed=1\nsecondsplayed=15\n")
+	var library := _open()
+	same(library.entries, 17, "entries that are switched on")
+	same(library.games.size(), 15, "tables after joining")
+	var addams := _game(library, "The Addams Family")
+	same(addams.versions.size(), 2, "joined with the remake")
+	same([addams.maker, addams.favourite, addams.starts, addams.kind], ["Bally", true, 18, "solid state"], "facts of a joined table")
+	same(addams.scores, [{"name": "LOU", "score": 8000000}] as Array[Dictionary], "scores")
+	same(addams.engines(), PackedStringArray(["Visual Pinball 9", "Pinball FX3"]), "programs")
+	same([addams.versions[0].program, addams.versions[1].program], ["VPinballX64.exe", ""], "a table's own program file")
+	same(_game(library, "Gold Strike").versions.size(), 2, "two authors of one table")
+	same(library.games.filter(func(g): return g.title == "The Walking Dead").size(), 2, "same name, different games")
+	same(_game(library, "1942").last_played, 0, "fifteen seconds are not a game")
+	same(_game(library, "1942").kind, "arcade game", "arcade")
+	check(_game(library, "Cat & Mouse's House") != null, "special characters")
+	var ids := {}
+	for game in library.games:
+		ids[Prepare.file_id(game)] = true
+	same(ids.size(), library.games.size(), "every table has its own pictures")
+
+
+func _open() -> Library:
+	var library := Library.new()
+	library.open(folder)
+	return library
+
+
+func _game(library: Library, title: String) -> Game:
+	for game in library.games:
+		if game.title == title:
+			return game
+	return null
+
+
+func _views() -> void:
+	var library := _open()
+	for view in [Views.LETTERS, Views.DECADES, Views.MAKERS, Views.SURPRISE, Views.MINE]:
+		var seen := {}
+		var twice := 0
+		for section in Views.arrange(view, library.games):
+			check(not section.games.is_empty(), "no empty sections in %s" % Views.NAMES[view])
+			for game in section.games:
+				twice += int(game in seen)
+				seen[game] = true
+		same(seen.size(), library.games.size(), "all tables in %s" % Views.NAMES[view])
+		same(twice, 1 if view == Views.MINE else 0, "repeats in %s" % Views.NAMES[view])
+	var names := Views.arrange(Views.MINE, library.games).map(func(s): return s.name)
+	same(names, ["Favourites", "Recently played", "Never played"], "sections of My tables")
+	same(Views.arrange(Views.DECADES, library.games)[0].name, "1960s", "oldest first")
+	same(Views.arrange(Views.DECADES, library.games)[-1].name, "Unknown", "no year last")
+	same(Views.arrange(Views.MAKERS, library.games).map(func(s): return s.name), ["Gottlieb", "Others"], "small makers together")
+
+
+func _moving() -> void:
+	var wall := Wall.new()
+	wall.size = Vector2(1080, 1552)
+	var games: Array[Game] = []
+	for i in 10:
+		games.append(Game.new())
+	wall.fill([{"name": "a", "games": games.slice(0, 6)}, {"name": "b", "games": games.slice(6)}])
+	# Rows: 0-3, 4-5, 6-9.
+	check(not wall.step(-1, false) and wall.index == 0, "holding stops at the start")
+	check(wall.step(-1, true) and wall.index == 9, "a press goes round")
+	check(wall.step(1, true) and wall.index == 0, "and back")
+	wall.select(3)
+	check(not wall.slide(1), "sideways stays in the row")
+	check(wall.climb(1) and wall.index == 5, "down to the nearest of a short row")
+	check(wall.climb(1) and wall.index == 7, "down into the next section")
+	check(not wall.climb(1), "nothing below")
+	check(wall.climb(-1) and wall.index == 5, "up")
+	check(wall.jump(1) and wall.index == 6, "next section")
+	check(wall.jump(1) and wall.index == 0, "sections go round")
+	check(wall.jump(-1) and wall.index == 6, "previous section")
+	wall.step(40, false)
+	same(wall.index, 9, "long steps stop at the end")
+	for at in 10:
+		wall.select(at)
+		wall.settle()
+		var box := wall.lit_rect()
+		check(box.position.y >= 0 and box.end.y <= wall.size.y and box.position.x >= 0 and box.end.x <= 1080, "lit table %d is fully visible" % at)
+	wall.fill([])
+	check(wall.current() == null and not wall.step(1, true) and not wall.climb(1) and not wall.jump(1), "empty wall")
+	wall.free()
+
+
+func _turning() -> void:
+	var item := Control.new()
+	var points := func() -> Array:
+		var turn := item.get_transform()
+		return [Vector2(540, 0), Vector2(540, 1920), Vector2(1080, 960)].map(func(p): return (turn * p).round())
+	Main.place(item, Vector2(1920, 1080))
+	same(points.call(), [Vector2(0, 540), Vector2(1920, 540), Vector2(960, 0)], "top at the left edge, player at the right")
+	Main.place(item, Vector2(1080, 1920))
+	same(points.call(), [Vector2(540, 0), Vector2(540, 1920), Vector2(1080, 960)], "upright screen")
+	Main.place(item, Vector2(3840, 2160))
+	same(points.call(), [Vector2(0, 1080), Vector2(3840, 1080), Vector2(1920, 0)], "larger screen")
+	item.free()
+
+
+func _pictures() -> void:
+	var wide := Image.create_empty(192, 108, false, Image.FORMAT_RGBA8)
+	wide.fill(Color.RED)
+	wide.fill_rect(Rect2i(182, 0, 10, 108), Color.BLUE)
+	var up := Pictures.upright(wide)
+	same(up.get_size(), Vector2i(108, 192), "turned upright")
+	check(up.get_pixel(50, 2).b > 0.9, "the right edge becomes the top")
+	var square := Image.create_empty(80, 72, false, Image.FORMAT_RGBA8)
+	same(Pictures.upright(square).get_size(), Vector2i(80, 72), "handheld pictures stay")
+	same(Pictures.cover(up, Pictures.TILE).get_size(), Pictures.TILE, "tile size")
+	same(Pictures.contain(up, Vector2i(54, 400)).get_size(), Vector2i(54, 96), "fits inside")
+	same(Pictures.contain(up, Vector2i(500, 500)).get_size(), Vector2i(108, 192), "no enlarging")
+	var logo := Image.create_empty(100, 100, false, Image.FORMAT_RGBA8)
+	logo.fill_rect(Rect2i(20, 40, 50, 10), Color(0.05, 0.05, 0.05))
+	same(Pictures.trimmed(logo).get_size(), Vector2i(50, 10), "transparent margin")
+	check(Pictures.brightness(logo) < 0.2, "dark logo")
+	same(Pictures.edged(Pictures.trimmed(logo), 2).get_size(), Vector2i(54, 14), "light edge")
+	var barred := Image.create_empty(192, 192, false, Image.FORMAT_RGBA8)
+	barred.fill(Color.BLACK)
+	barred.fill_rect(Rect2i(0, 48, 192, 96), Color.WHITE)
+	var cut := Pictures.without_bars(barred)
+	check(cut.get_width() == 192 and absi(cut.get_height() - 96) <= 4, "black bars: %s" % cut.get_size())
+	same(Look.number(8000000), "8,000,000", "large number")
+	same(Look.number(12), "12", "small number")
+	same(Glass._joined(PackedStringArray(["A", "B", "C"])), "A, B and C", "list of names")
+
+
+func _preparing() -> void:
+	var library := _open()
+	var picture := Image.create_empty(320, 180, false, Image.FORMAT_RGB8)
+	picture.fill(Color.GREEN)
+	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", picture.save_png_to_buffer())
+	_write_bytes("Media/Other/Wheel Images/The Addams Family (Bally 1992).png", picture.save_jpg_to_buffer())
+	_write("Media/Visual Pinball/Backglass Images/twd.png", "this is not a picture")
+	var before := _fingerprint()
+	var target := folder.path_join("pictures")
+	var prepare := Prepare.new(target, Media.new(folder, library.titles))
+	var black := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
+	_write_bytes("Media/Future Pinball/Backglass Images/Gold Strike.png", black.save_png_to_buffer())
+	for name in ["Table 1 (Gottlieb 1966)", "Table 2 (Gottlieb 1971)", "The Walking Dead"]:
+		_write("Media/Future Pinball/Table Videos/%s.mp4" % name, "the same film")
+	for name in ["Table 4", "Table 4 Classic", "Table 4 Remake"]:
+		_write("Media/Future Pinball/Table Videos/%s.mp4" % name, "a film of its own")
+	var media := Media.new(folder, library.titles)
+	media.scan()
+	same(media.find(_game(library, "Table 1"), "table"), "", "one film for three tables is a stand-in")
+	check(media._own["future pinball/table/film"].has("table 4 classic"), "variants may share a film")
+	_write_bytes("pictures/%s.tile.jpg" % Prepare.file_id(_game(library, "Table 1")), picture.save_jpg_to_buffer())
+	_write("pictures/0123456789abcdef.mark.webp", "left over")
+	_write("pictures/notes.txt", "not ours")
+	same(prepare.plan(library.games), 4, "pictures to prepare")
+	check(not FileAccess.file_exists(target.path_join("0123456789abcdef.mark.webp")), "pictures of unknown tables go")
+	check(FileAccess.file_exists(target.path_join("notes.txt")), "other files stay")
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	check(prepare.has(_game(library, "Gold Strike"), "table"), "picture found by description")
+	check(prepare.has(_game(library, "The Addams Family"), "logo"), "logo borrowed, with a wrong file ending")
+	same(prepare.problems.size(), 1, "damaged picture reported")
+	check(not prepare.has(_game(library, "Gold Strike"), "glass"), "a black picture is no picture")
+	check(not FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "Table 1")) + ".tile.jpg")), "old pictures are cleared away")
+	var base := target.path_join(Prepare.file_id(_game(library, "Gold Strike")))
+	same(Image.load_from_file(base + ".tile.jpg").get_size(), Pictures.TILE, "tile written")
+	var again := Prepare.new(target, Media.new(folder, library.titles))
+	same(again.plan(library.games), 0, "nothing to do the second time")
+	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", picture.save_png_to_buffer() + PackedByteArray([0]))
+	same(Prepare.new(target, Media.new(folder, library.titles)).plan(library.games), 1, "a changed picture is read again")
+	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", picture.save_png_to_buffer())
+	var cut := Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles))
+	cut.plan(library.games)
+	cut.start()
+	while cut._done < 4:
+		OS.delay_msec(5)
+	cut._saved_at = -Prepare.SAVE_EVERY * 2
+	cut.poll()
+	same(Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles)).plan(library.games), 0, "progress survives a sudden end")
+	cut.stop()
+	same(_fingerprint(), before, "PinballX's files are untouched")
+
+
+func _fingerprint() -> String:
+	var text := ""
+	for path in ["Config/PinballX.ini", "Databases/Statistics.ini", "Databases/Future Pinball/Future Pinball.xml"]:
+		text += FileAccess.get_md5(folder.path_join(path))
+	return text
+
+
+func _app() -> void:
+	var before := _fingerprint()
+	var path := folder.path_join("favourites.cfg")
+	var art := Art.new()
+	art.folder = folder.path_join("pictures")
+	root.add_child(art)
+	var app := App.new()
+	app.library = _open()
+	app.art = art
+	app.store = Store.new(path)
+	var seen: Array[Game] = []
+	app.lit.connect(func(game): seen.append(game))
+	root.add_child(app)
+	await process_frame
+	same(app.wall.current().title, "The Addams Family", "opens on the first favourite")
+	same(seen[-1], app.wall.current(), "backglass follows")
+	app.act("launch")
+	same([app.view, app.wall.current().title], [Views.LETTERS, "The Addams Family"], "the same table stays lit")
+	app.act("right")
+	same(app.wall.current().title, "Cat & Mouse's House", "right")
+	app.act("start")
+	check(app.sheet.is_open(), "start opens the table")
+	app.act("next")
+	app.act("launch")
+	same([app.view, app.sheet.is_open()], [Views.LETTERS, true], "other buttons do nothing on an open table")
+	same(app.sheet.choices().size(), 3, "no maker and no year, no such choices")
+	same(app.sheet.choice, 1, "tilt goes to the second row")
+	app.act("start")
+	check(not app.sheet.is_open(), "back to the wall")
+	app.show_view(Views.MINE, _game(app.library, "Table 3"))
+	app.act("start")
+	app.act("right")
+	app.act("right")
+	app.act("start")
+	check(_game(app.library, "Table 3").favourite, "added to favourites")
+	same(app.wall.sections[0].games.size(), 2, "favourites grew")
+	same(app.wall.current().title, "Table 3", "still on the same table")
+	app.act("right")
+	app.act("start")
+	same([app.view, app.wall.current().title, app.sheet.is_open()], [Views.MAKERS, "Table 3", false], "more by the maker")
+	app.act("start")
+	for i in 7:
+		app.act("right")
+	same(app.sheet.choice, 4, "stops at the last choice")
+	app.act("start")
+	same([app.view, app.wall.sections[app.wall.section()].name], [Views.DECADES, "1970s"], "more from the decade")
+	var fresh := _open()
+	Store.new(path).apply(fresh.games)
+	check(_game(fresh, "Table 3").favourite and _game(fresh, "The Addams Family").favourite, "favourites are kept")
+	Store.new(path).set_favourite(_game(fresh, "The Addams Family"), false)
+	var third := _open()
+	Store.new(path).apply(third.games)
+	check(not _game(third, "The Addams Family").favourite, "a favourite of PinballX can be removed here")
+	app.hold(1)
+	var start := app.wall.index
+	for i in 30:
+		app._process(0.05)
+	check(app.wall.index > start + 4, "holding moves on")
+	app.release(-1)
+	check(app._held == 1, "the other flipper does not stop it")
+	app.release(1)
+	start = app.wall.index
+	app._process(1.0)
+	same(app.wall.index, start, "letting go stops")
+	same(_fingerprint(), before, "PinballX's files are untouched by the app")
+	app.free()
+	art.free()
+
+
+func _launching() -> void:
+	var settings := Library.ini("""
+[VisualPinball]
+WorkingPath=C:\\Visual Pinball
+TablePath=C:\\Visual Pinball\\Tables
+Executable=VPinball992.exe
+Parameters=/play "[TABLEPATH]\\[TABLEFILE]"
+LaunchBeforeEnabled=True
+LaunchBeforeWorkingPath=C:\\Tools
+LaunchBeforeExecutable=ResetRotation.exe
+LaunchBeforeHideWindow=True
+LaunchBeforeWaitForExit=True
+LaunchAfterEnabled=False
+LaunchAfterExecutable=notepad.exe
+[PinballFX3]
+WorkingPath=C:\\Steam
+Executable=Steam.exe
+Parameters=-applaunch 442120 "-table_[TABLEFILE]"
+Process=Pinball FX3.exe
+[PinballArcade]
+Executable=PinballArcadeCabinet.exe
+[System_1]
+Name=MAME
+SystemType=0
+WorkingPath=C:\\MAME
+Executable=mame64.exe
+Parameters=[TABLEFILE]
+LaunchBeforeEnabled=True
+[System_3]
+Name=AdvanceMAME
+SystemType=0
+WorkingPath=C:\\advancemame\\
+Executable=D:\\else\\advmame.exe
+Parameters=[tablefilewoext]
+[System_4]
+Name=Empty
+""")
+	var files := ["C:\\Visual Pinball\\Tables\\TAF 2.0.1.vpt", "C:\\Visual Pinball\\Tables\\Full.vpt"]
+	var exists := func(path: String) -> bool: return path in files
+	var plan := func(section: String, file: String, broken := "", program := "") -> Dictionary:
+		return Launch.plan({"section": section, "file": file, "engine": "E", "broken": broken, "program": program}, settings, exists)
+	var fields: Dictionary = plan.call("VisualPinball", "TAF 2.0.1")
+	same(fields.exe, "C:\\Visual Pinball\\VPinball992.exe", "program")
+	same(fields.args, "/play \"C:\\Visual Pinball\\Tables\\TAF 2.0.1.vpt\"", "the ending of the file is found")
+	same(fields.dir, "C:\\Visual Pinball", "folder")
+	same([fields.before_exe, fields.before_args, fields.before_hide, fields.before_wait], ["C:\\Tools\\ResetRotation.exe", "", "1", "1"], "command before")
+	check("after_exe" not in fields, "a command that is switched off is left out")
+	check("process" not in fields, "no other program to wait for")
+	same(plan.call("VisualPinball", "Full.vpt").args, "/play \"C:\\Visual Pinball\\Tables\\Full.vpt\"", "a name that has its ending")
+	same(plan.call("VisualPinball", "gone"), {"problem": "The table file is missing: C:\\Visual Pinball\\Tables\\gone"}, "missing table")
+	fields = plan.call("VisualPinball", "Full.vpt", "", "VPinballX64.exe")
+	same([fields.exe, fields.args], ["C:\\Visual Pinball\\VPinballX64.exe", "/play \"C:\\Visual Pinball\\Tables\\Full.vpt\""], "a table that needs another version of the program")
+	same(plan.call("System_3", "mm.zip", "", "advmess.exe").exe, "D:\\else\\advmess.exe", "in the folder of the usual one")
+	same(plan.call("VisualPinball", "Full.vpt").exe, "C:\\Visual Pinball\\VPinball992.exe", "and only for that table")
+	fields = plan.call("PinballFX3", "WMS_Funhouse")
+	same([fields.args, fields.process], ["-applaunch 442120 \"-table_WMS_Funhouse\"", "Pinball FX3.exe"], "Steam")
+	check("before_exe" not in plan.call("System_1", "1942"), "a command without a program is left out")
+	same(plan.call("System_1", "1942").args, "1942", "names stay as they are")
+	fields = plan.call("System_3", "mm.zip")
+	same([fields.exe, fields.args], ["D:\\else\\advmame.exe", "mm"], "full path, and a name without its ending")
+	check("does not say" in plan.call("PinballArcade", "x").problem, "Pinball Arcade without a place in its menu")
+	same(Launch.walk("3x2", 50), "50000 13 2500 40 700 13 2500 0 200 39 200 39 200 40 700 13 1200 13 4000 0", "a walk through its menu")
+	same([Launch.walk("1x1", 9), Launch.walk("0x4", 9), Launch.walk("x", 9)], ["9000 13 2500 40 700 13 2500 0 700 13 1200 13 4000 0", "", ""], "the first table, and nonsense")
+	check("no program" in plan.call("System_4", "x").problem, "no program")
+	check("no program" in plan.call("System_9", "x").problem, "no section")
+	same(plan.call("System_1", "x", "Gone.").problem, "Gone.", "known to be broken")
+	same(Launch.line({"exe": "a\tb", "args": "x\ny"}), "play\texe=a b\targs=x y", "one line for the runner")
+
+
+func _history() -> void:
+	var path := folder.path_join("history.json")
+	var library := _open()
+	var game := _game(library, "Gold Strike")
+	var history := History.new(path)
+	history.apply(library.games)
+	same([game.starts, game.last_played], [0, 0], "nothing played")
+	check(history.add(game, game.versions[1], 20, 1000), "a short look")
+	same(game.starts, 0, "does not count")
+	check(history.add(game, game.versions[1], 100, 2000) and history.add(game, game.versions[1], 60, 3000), "two visits")
+	same([game.starts, game.seconds, game.last_played, game.versions[1].last], [2, 160, 3000, 3000], "count at once")
+	var again := _open()
+	game = _game(again, "Gold Strike")
+	History.new(path).apply(again.games)
+	same([game.starts, game.seconds, game.last_played, game.versions[1].last], [2, 160, 3000, 3000], "and after a restart")
+	var adams := _game(again, "The Addams Family")
+	var starts := adams.starts
+	check(History.new(path).add(adams, adams.versions[0], 50, 2000000000), "on top of PinballX's history")
+	same([adams.starts, adams.last_played], [starts + 1, 2000000000], "both add up")
+	_write("broken.json", "{\"a")
+	History.new(folder.path_join("broken.json")).apply(again.games)
+	_write("odd.json", "{\"Future Pinball/Gold Strike\": 7}")
+	History.new(folder.path_join("odd.json")).apply(again.games)
+	same(game.starts, 2, "a damaged file adds nothing")
+	check(not History.new(folder.path_join("no/such/history.json")).add(game, game.versions[0], 99, 5), "says when it cannot save")
+
+
+## A cabinet of its own, so that the counts in the other tests stay simple.
+func _tiltburst() -> void:
+	var usual := folder
+	folder = usual.path_join("with-tiltburst")
+	var place := folder.path_join("Tiltburst")
+	var entry := _entry("Tiltburst", "Tiltburst", "", "2026")
+	_write("Config/PinballX.ini", "[System_14]\nName=Tiltburst\nEnabled=True\nSystemType=0\nWorkingPath=%s\nExecutable=tiltburst.exe\nParameters=\n[System_15]\nName=PinPort\nEnabled=True\nWorkingPath=%s\nExecutable=PinPort.exe\n" % [place, place])
+	_write("Databases/Tiltburst/Tiltburst.xml", "<menu>" + entry + entry + "</menu>")
+	_write("Databases/PinPort/PinPort.xml", "<menu>" + _entry("PinPort", "PinPort", "", "2026") + "</menu>")
+	var library := _open()
+	same(library.games.map(func(game): return game.title), ["PinPort", "Tiltburst"], "without its tables the game itself is there")
+	_write("Tiltburst/tables/widows-wake/table.json", JSON.stringify({"meta": {"name": "Widow's Wake", "author": "Tiltburst"}}))
+	_write("Tiltburst/tables/night-hive/table.json", JSON.stringify({"meta": {"name": "Night Hive", "author": "Tiltburst"}}))
+	_write("Tiltburst/tables/plain/table.json", "{\"meta\": {}, \"playfield\": {}}")
+	_write("Tiltburst/tables/nameless/table.json", "{\"meta\": {\"name\": \"\", \"author\": \"Someone\"}}")
+	_write("Tiltburst/tables/damaged/table.json", "{\"meta\"")
+	_write("Tiltburst/tables/empty/rules.lua", "")
+	_write("Media/PinPort/readme.txt", "no pictures")
+	var painting := Image.create_empty(100, 200, false, Image.FORMAT_RGB8)
+	painting.fill(Color.RED)
+	painting.fill_rect(Rect2i(0, 40, 100, 80), Color.BLUE)
+	_write_bytes("Tiltburst/tables/night-hive/cabinet.png", painting.save_png_to_buffer())
+	library = _open()
+	same(library.games.map(func(game): return game.title), ["nameless", "Night Hive", "PinPort", "Widow's Wake"], "its tables take its place, once each")
+	var hive := _game(library, "Night Hive")
+	same([hive.origin(), hive.engines(), hive.versions.size()], ["Tiltburst 2026", PackedStringArray(["Tiltburst"]), 1], "facts of a table")
+	same(History.name_of(hive.versions[0]), "Tiltburst/night-hive", "every table has its own history")
+	var fields := Launch.plan(hive.versions[0], library.settings)
+	same(fields.exe.replace("\\", "/"), place.path_join("tiltburst.exe"), "one program for all")
+	same(fields.args, "--table \"night-hive\"", "told which table to open")
+	same(Launch.plan(_game(library, "PinPort").versions[0], library.settings).args, "", "other games are started as before")
+	var media := Media.new(folder, library.titles)
+	media.scan()
+	same([media.find(hive, "table"), media.find(hive, "logo")], [place.path_join("tables/night-hive/cabinet.png"), ""], "its painting is the picture")
+	same(media.find(_game(library, "Widow's Wake"), "table"), "", "a table without a painting")
+	var prepare := Prepare.new(folder.path_join("pictures"), media)
+	same(prepare.plan(library.games), 2, "playfield and backglass")
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	var base := folder.path_join("pictures").path_join(Prepare.file_id(hive))
+	var glass := Image.load_from_file(base + ".glass.jpg")
+	same(glass.get_size(), Vector2i(200, 160), "the backglass is the part with the main figure")
+	check(glass.get_pixel(100, 6).b > 0.8 and glass.get_pixel(100, 153).b > 0.8, "and nothing else")
+	check(Image.load_from_file(base + ".full.jpg").get_pixel(200, 20).r > 0.8, "the playfield is complete")
+	same(Tiltburst.tables({"executable": "tiltburst.exe"}), [] as Array[Dictionary], "an entry without a folder")
+	check(not Tiltburst.is_painting(folder.path_join("Media/PinPort/Backglass Images/cabinet.png")), "a backglass that has the same file name stays whole")
+	folder = usual
+
+
+func _playing() -> void:
+	var art := Art.new()
+	art.folder = folder.path_join("pictures")
+	root.add_child(art)
+	var app := App.new()
+	app.library = _open()
+	app.art = art
+	app.store = Store.new(folder.path_join("f2.cfg"))
+	app.history = History.new(folder.path_join("h2.json"))
+	app.sheet.ask = func(version): return "" if version.engine != "Pinball FX3" else "Not here."
+	app.can_play = true
+	var asked := []
+	var left := [0]
+	app.play.connect(func(game, version): asked.append([game.title, version.engine, version.file]))
+	app.leave.connect(func(): left[0] += 1)
+	root.add_child(app)
+	await process_frame
+	app.show_view(Views.MINE, _game(app.library, "The Walking Dead"))
+	app.act("start")
+	same(app.sheet.choices()[0].lines, ["Play"], "one version, one word")
+	app.act("start")
+	same(asked, [["The Walking Dead", "Visual Pinball 9", "twd"]], "start twice plays")
+	for action in ["start", "right", "exit", "launch"]:
+		app.act(action)
+	same([asked.size(), app.sheet.is_open(), left[0]], [1, true, 0], "buttons belong to the game")
+	app.played(app.sheet.game.versions[0], 0, "It did not start.")
+	same([app.sheet.busy, app.sheet.problem, app.sheet.game.starts], ["", "It did not start.", 0], "says what happened")
+	app.act("start")
+	same([asked.size(), app.sheet.problem], [2, ""], "and tries again")
+	app.played(app.sheet.game.versions[0], 200)
+	same([app.sheet.game.starts, app.wall.current().title], [1, "The Walking Dead"], "played")
+	same(app.wall.sections[app.wall.section()].name, "Recently played", "the wall behind it is up to date")
+	app.act("exit")
+	same([app.sheet.is_open(), app.leaving.visible], [false, false], "exit closes the table")
+	app.show_view(Views.LETTERS, _game(app.library, "Gold Strike"))
+	app.act("start")
+	same(app.sheet.choices().slice(0, 2).map(func(c): return c.lines), [["Play", "Version 1"], ["Play", "Margoni"]], "two versions of one program")
+	app.act("right")
+	app.act("start")
+	same(asked[-1][2], "Gold Strike M", "the second version")
+	app.played(app.sheet.game.versions[1], 300)
+	app.act("exit")
+	app.act("start")
+	same(app.sheet.choice, 1, "opens on the version played last")
+	app.act("down")
+	same(app.sheet.choices()[app.sheet.choice].lines[0], "More by", "down goes to the choice below")
+	app.act("up")
+	same(app.sheet.choice, 1, "and up again")
+	app.act("up")
+	same(app.sheet.choice, 1, "nothing above")
+	app.act("exit")
+	app.sheet.ask = func(_version): return "Not here."
+	app.act("start")
+	same([app.sheet.choices()[0].lines[0], app.sheet.refusal, app.sheet.choice], ["Back to", "Not here.", 0], "a table that cannot be started")
+	app.act("exit")
+	app.act("exit")
+	check(app.leaving.visible, "exit on the wall asks")
+	app.act("start")
+	same([app.leaving.visible, left[0]], [false, 0], "stay is the first choice")
+	app.act("exit")
+	app.act("exit")
+	same([app.leaving.visible, left[0]], [false, 0], "exit twice stays as well")
+	app.act("exit")
+	app.act("right")
+	app.act("start")
+	same([left[0], app.leaving.waiting], [1, true], "go to PinballX")
+	app.act("start")
+	app.act("exit")
+	same(left[0], 1, "only once")
+	app.stay("It did not open.")
+	app.act("exit")
+	check(not app.leaving.visible, "can stay after a failure")
+	app.can_play = false
+	app.act("exit")
+	same(left[0], 2, "without the runner there is no question")
+	app.free()
+	art.free()
+
+
+func _broken() -> void:
+	var library := Library.new()
+	check(not library.open(folder.path_join("nothing")), "no PinballX")
+	check("not found" in library.problem, "says so")
+	_write("empty/Config/PinballX.ini", "[System_1]\nName=X\nEnabled=True\n")
+	check(not library.open(folder.path_join("empty")), "no lists")
+	check("no tables" in library.problem, "says so too")
+	var app := App.new()
+	var art := Art.new()
+	app.library = library
+	app.art = art
+	app.store = Store.new(folder.path_join("f.cfg"))
+	root.add_child(app)
+	for action in ["left", "right", "start", "launch", "up", "next"]:
+		app.act(action)
+	check(app.problem != "", "stays on the message")
+	app.free()
+	art.free()
+
+
+func _remove(path: String) -> void:
+	for sub in DirAccess.get_directories_at(path):
+		_remove(path.path_join(sub))
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	DirAccess.remove_absolute(path)

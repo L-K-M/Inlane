@@ -1,0 +1,117 @@
+extends SceneTree
+## Sends real key and trackball events to the whole program. Needs a window,
+## because headless Godot drops input:
+## INLANE_TEST_LOG=FILE godot -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner tests/fake_runner.py
+
+var failures := 0
+var main: Node
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func same(got: Variant, wanted: Variant, what: String) -> void:
+	if got != wanted:
+		failures += 1
+		printerr("FAIL %s: got %s, wanted %s" % [what, got, wanted])
+
+
+func key(code: Key, pressed: bool, location := KEY_LOCATION_UNSPECIFIED, echo := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.location = location
+	event.pressed = pressed
+	event.echo = echo
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func tap(code: Key, location := KEY_LOCATION_UNSPECIFIED) -> void:
+	key(code, true, location)
+	key(code, false, location)
+
+
+func _run() -> void:
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var app: Control = main.app
+	var wall: Control = app.wall
+	same(wall.index, 0, "start")
+	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
+	same(wall.index, 1, "right flipper")
+	tap(KEY_SHIFT, KEY_LOCATION_LEFT)
+	same(wall.index, 0, "left flipper")
+	tap(KEY_ALT, KEY_LOCATION_LEFT)
+	same(wall.section(), 1, "right tilt")
+	tap(KEY_CTRL, KEY_LOCATION_LEFT)
+	same(wall.section(), 0, "left tilt")
+	key(KEY_1, true, KEY_LOCATION_UNSPECIFIED, true)
+	same(app.sheet.is_open(), false, "repeated key is ignored")
+	tap(KEY_1)
+	same(app.sheet.is_open(), true, "start")
+	tap(KEY_Q)
+	same(app.sheet.is_open(), false, "exit closes the table")
+	for i in 5:
+		tap(KEY_SPACE)
+		same(app.view, (i + 1) % 5, "launch")
+	key(KEY_SHIFT, true, KEY_LOCATION_RIGHT)
+	same(app._held, 1, "holding")
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	same(app._held, 0, "losing the focus lets go")
+	key(KEY_SHIFT, false, KEY_LOCATION_RIGHT)
+	var before: int = wall.index
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	main._roll = Vector2.ZERO
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		main._trackball(Vector2(0, 0))
+		same(wall.index, before, "empty trackball reports do nothing")
+		main._trackball(Vector2(0, 70))
+		same(wall.cells[wall.index].row > wall.cells[before].row, true, "trackball down")
+		main._trackball(Vector2(0, -70))
+		main._trackball(Vector2(5, 0))
+		same(wall.cells[wall.index].row, wall.cells[before].row, "and up")
+	else:
+		print("no trackball test without a screen")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await _playing(app)
+	print("keys: %d failures" % failures)
+	tap(KEY_Q)
+	same(app.leaving.visible, true, "exit asks")
+	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
+	tap(KEY_1)
+	await create_timer(3.0).timeout
+	printerr("FAIL did not leave")
+	quit(1)
+
+
+## The stand-in for the runner plays every table for half a second.
+func _playing(app: Control) -> void:
+	for game in app.library.games:
+		if app.sheet.ask.call(game.versions[0]) == "":
+			app.show_view(1, game)
+			break
+	var game: RefCounted = app.wall.current()
+	var starts: int = game.starts
+	tap(KEY_1)
+	tap(KEY_1)
+	same(app.sheet.busy, "Starting", "start twice plays")
+	tap(KEY_Q)
+	same(app.sheet.is_open(), true, "the exit button belongs to the game")
+	var seen := []
+	for i in 300:
+		if app.sheet.busy not in seen:
+			seen.append(app.sheet.busy)
+		if app.sheet.busy == "":
+			break
+		await process_frame
+	same(seen.has("Playing"), true, "playing")
+	same([app.sheet.busy, app.sheet.problem, game.starts], ["", "", starts + 1], "played")
+	tap(KEY_Q)
+	same(app.sheet.is_open(), true, "a late press of exit does nothing")
+	await create_timer(1.5).timeout
+	tap(KEY_Q)
+	same(app.sheet.is_open(), false, "and then it closes the table")

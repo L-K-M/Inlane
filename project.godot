@@ -1,0 +1,25 @@
+config_version=5
+
+[application]
+config/name="Inlane"
+config/description="Menu for a virtual pinball cabinet"
+config/version="0.2.0"
+config/icon="res://icon.svg"
+run/main_scene="res://main.tscn"
+run/low_processor_mode=true
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Inlane"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.063, 0.067, 0.075, 1)
+
+[display]
+window/size/viewport_width=540
+window/size/viewport_height=960
+window/subwindows/embed_subwindows=false
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.063, 0.067, 0.075, 1)
+textures/vram_compression/import_etc2_astc=true

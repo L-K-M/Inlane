@@ -1,0 +1,53 @@
+{
+  "titles": {
+    "hpgf-052-DOF": "Harry Potter and the Goblet of Fire",
+    "STTNG (Williams 1993) 1.4": "Star Trek: The Next Generation",
+    "DC (Stern 2012)": "AC/DC",
+    "Al's Garage Band goes on a World": "Al's Garage Band Goes on a World Tour",
+    "Attack From Mars (Bally 1995)": "Attack from Mars",
+    "Clash, The (Original 2018) SSF": "The Clash",
+    "Eath Wind Fire - Remake": "Earth Wind Fire",
+    "Gottlieb Pinbal Hall of Fame": "Gottlieb Pinball Hall of Fame",
+    "Japenese Pinball": "Japanese Pinball",
+    "The Pinball Hall of Fame - The WIlliams Collection": "Pinball Hall of Fame: The Williams Collection",
+    "harley quinn (HauntFreaks 2017)": "Harley Quinn",
+    "pulp fiction": "Pulp Fiction",
+    "skate and destroy": "Skate and Destroy",
+    "Star Wars - AHCH - to Island": "Star Wars - Ahch-To Island",
+    "Star Wars - Battle of Mimbam": "Star Wars - Battle of Mimban",
+    "Star Wars - Might of the first order": "Star Wars - Might of the First Order",
+    "Star Wars - Rouge One": "Star Wars - Rogue One",
+    "Star Wars - The last Jedi": "Star Wars - The Last Jedi",
+    "Universal - ET": "E.T.",
+    "19xx: The War Againist Destiny (Capcom 1996)": "19XX: The War Against Destiny",
+    "Doctor Dude (Bally 1990)": "Dr. Dude and His Excellent Ray",
+    "Dr. Dude And His Excellent Ray (Midway 1990)": "Dr. Dude and His Excellent Ray",
+    "Bride Of Pin-Bot (Williams 1991)": "The Machine: Bride of Pin-Bot",
+    "The Machine Bride of Pinbot (Williams 1991)(uw jf dark)(FS)": "The Machine: Bride of Pin-Bot",
+    "The Machine - Bride of Pin-Bot (Williams 1991)": "The Machine: Bride of Pin-Bot",
+    "Twilight Zone Skitso Mod (Midway 1993)": "Twilight Zone",
+    "Occult Pinball Action": "Demon's Tilt",
+    "Citadel - Sorcerers Lair": "Sorcerer's Lair",
+    "Amusement Park": "Adventure Land"
+  },
+  "makers": {
+    "BALLY": "Bally",
+    "(Gottlieb": "Gottlieb",
+    "Alvin G. and Company (1991-1994)": "Alvin G",
+    "Original": "",
+    "Alpha Denshi Co.": "Alpha Denshi"
+  },
+  "ignored_pictures": [
+    "AdvanceMAME/Table Images/exerion.png",
+    "Pinball Arcade FreeCamMod/Table Videos/High Roller Casino.mp4",
+    "Pinball FX3/Table Images/Looter.png",
+    "Pinball FX3/Table Images/MARVEL_Guardians.png",
+    "Pinball FX3/Table Images/WMS_Medieval_Madness.png",
+    "Pinball FX3/Table Images/WMS_Tales_of_the_Arabian_Nights.png",
+    "Pinball FX3/Wheel Images/Citadel - Sorcerers Lair.png",
+    "Pinball FX3/Wheel Images/Marvel - A-Force.png"
+  ],
+  "broken": {
+    "Pinball Arcade FreeCamMod": "This add-on for Pinball Arcade no longer works, because its author's server is gone."
+  }
+}

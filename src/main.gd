@@ -1,0 +1,390 @@
+extends Node
+## Opens the two screens and turns buttons into actions.
+
+const App := preload("res://src/app.gd")
+const Art := preload("res://src/art.gd")
+const Game := preload("res://src/game.gd")
+const Glass := preload("res://src/glass.gd")
+const History := preload("res://src/history.gd")
+const Launch := preload("res://src/launch.gd")
+const Library := preload("res://src/library.gd")
+const Media := preload("res://src/media.gd")
+const Prepare := preload("res://src/prepare.gd")
+const Runner := preload("res://src/runner.gd")
+const Store := preload("res://src/store.gd")
+const PINBALLX := "C:/PinballX"
+const PICTURES := "user://pictures"
+## How far the trackball rolls for one step, and how fast it forgets.
+const ROLL := 42.0
+const ROLL_REST := 0.25
+## The button that ended a table must not also close the menu under it.
+const EXIT_REST := 1500
+## While a table runs, Inlane only waits. This is its pause between looks.
+const SLEEP_IN_GAME := 50000
+
+var app := App.new()
+var art := Art.new()
+var glass := Glass.new()
+var library := Library.new()
+var prepare: Prepare
+var runner := Runner.new()
+var _cabinet := true
+var _companion: Window
+var _version := {}
+var _game_open := false
+var _exit_after := 0
+## Pictures that were still missing when a table was started.
+var _pictures_wait := false
+## Why no table can be started at all, or "".
+var _no_play := ""
+var _menu := []
+## Where the playfield window was before a game.
+var _window_was := Rect2i()
+var _roll := Vector2.ZERO
+var _rolled_at := 0
+var _shown := ""
+var _planning := -1
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var folder := PINBALLX
+	if "--pinballx" in args:
+		folder = args[args.find("--pinballx") + 1]
+	var pictures := ProjectSettings.globalize_path(PICTURES)
+	if "--pictures" in args:
+		pictures = args[args.find("--pictures") + 1]
+	library.open(folder)
+	prepare = Prepare.new(pictures, Media.new(folder, library.titles))
+	if "--prepare" in args:
+		_prepare_only()
+		return
+	art.folder = pictures
+	add_child(art)
+	app.library = library
+	app.art = art
+	app.store = Store.new()
+	app.history = History.new()
+	app.sheet.ask = _refusal
+	app.play.connect(_play)
+	app.leave.connect(_ask_for_pinballx)
+	glass.art = art
+	app.lit.connect(glass.show_table)
+	app.changed.connect(glass.refresh)
+	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
+	_cabinet = "--desktop" not in args
+	runner.said.connect(_on_runner)
+	_menu = [folder.replace("/", "\\") + "\\PinballX.exe"]
+	if "--runner" in args:
+		runner.open(args[args.find("--runner") + 1], _menu)
+	elif _cabinet:
+		runner.open("", _menu)
+	app.can_play = runner.is_open()
+	if not app.can_play:
+		_no_play = "Tables can't be started, because a part of Inlane is missing: %s" % Runner.HELPER
+	_open_screens(_cabinet)
+	if runner.is_open():
+		var handles := PackedStringArray(["windows"])
+		for window: Window in [get_window(), _companion]:
+			handles.append(str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE, window.get_window_id()) if window else 0))
+		runner.send("\t".join(handles))
+		runner.send("takeover\tstartup" if "--startup" in args else "takeover")
+	if not library.games.is_empty():
+		_start_preparing.call_deferred()
+
+
+## Fills the picture folder without opening a window, then ends.
+func _prepare_only() -> void:
+	if library.games.is_empty():
+		printerr(library.problem)
+		get_tree().quit(1)
+		return
+	var work := prepare.plan(library.games)
+	print("%d tables, %d pictures to prepare" % [library.games.size(), work])
+	prepare.start()
+	var said := 0
+	while not prepare.poll():
+		if prepare._done >= said + 100:
+			said = prepare._done
+			print("%d of %d" % [said, work])
+		OS.delay_msec(100)
+	print("Finished. %d could not be read." % prepare.problems.size())
+	for path in prepare.problems:
+		print("  ", path)
+	get_tree().quit()
+
+
+## Comparing thousands of files takes a moment, so it happens on the side.
+func _start_preparing() -> void:
+	_planning = WorkerThreadPool.add_task(prepare.plan.bind(library.games), false, "Compare pictures")
+
+
+func _open_screens(cabinet: bool) -> void:
+	var window := get_window()
+	window.title = "Inlane"
+	add_child(app)
+	if not cabinet:
+		window.size = Vector2i(540, 960)
+		_fit()
+		window.size_changed.connect(_fit)
+		_open_glass(Rect2i(window.position + Vector2i(560, 0), Vector2i(720, 720)), false)
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	var primary := DisplayServer.get_primary_screen()
+	window.current_screen = primary
+	window.mode = Window.MODE_FULLSCREEN
+	window.size_changed.connect(_fit)
+	_fit()
+	for screen in DisplayServer.get_screen_count():
+		if screen != primary:
+			_open_glass(Rect2i(DisplayServer.screen_get_position(screen), DisplayServer.screen_get_size(screen)), true)
+			break
+	window.grab_focus()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _open_glass(area: Rect2i, cabinet: bool) -> void:
+	var companion := Window.new()
+	companion.visible = false
+	companion.initial_position = Window.WINDOW_INITIAL_POSITION_ABSOLUTE
+	companion.title = "Inlane Backglass"
+	companion.unfocusable = cabinet
+	companion.borderless = cabinet
+	companion.position = area.position
+	companion.size = area.size
+	add_child(companion)
+	glass.set_anchors_preset(Control.PRESET_FULL_RECT)
+	companion.add_child(glass)
+	companion.show()
+	_companion = companion
+
+
+## A game may have turned the screen or changed its size.
+func _place_screens() -> void:
+	if not _cabinet:
+		return
+	var window := get_window()
+	var primary := DisplayServer.get_primary_screen()
+	if Rect2i(window.position, window.size) != _window_was:
+		window.mode = Window.MODE_WINDOWED
+		window.current_screen = primary
+		window.mode = Window.MODE_FULLSCREEN
+	_fit()
+	for screen in DisplayServer.get_screen_count():
+		if screen != primary and _companion:
+			_companion.position = DisplayServer.screen_get_position(screen)
+			_companion.size = DisplayServer.screen_get_size(screen)
+			break
+
+
+## The cabinet's screen lies on its side: the top of the table is at the left
+## edge of the Windows screen, the player stands at the right edge.
+func _fit() -> void:
+	place(app, Vector2(get_window().size))
+
+
+static func place(app: Control, area: Vector2) -> void:
+	if area.x > area.y:
+		var scale := minf(area.y / App.SIZE.x, area.x / App.SIZE.y)
+		app.rotation = -PI / 2
+		app.scale = Vector2.ONE * scale
+		app.position = Vector2((area.x - App.SIZE.y * scale) / 2, (area.y + App.SIZE.x * scale) / 2)
+	else:
+		var scale := minf(area.x / App.SIZE.x, area.y / App.SIZE.y)
+		app.rotation = 0.0
+		app.scale = Vector2.ONE * scale
+		app.position = (area - App.SIZE * scale) / 2
+
+
+func _process(_delta: float) -> void:
+	runner.poll()
+	if _planning >= 0 and not _game_open and WorkerThreadPool.is_task_completed(_planning):
+		_finish_planning()
+		prepare.start()
+	if prepare == null or not prepare.is_running():
+		return
+	var over := prepare.poll()
+	var note := "" if over else "Preparing pictures, %d of %d" % [prepare._done, prepare._jobs.size()]
+	if note != _shown:
+		_shown = note
+		app.console.note = note
+		app.console.queue_redraw()
+		art.forget_missing()
+		app.wall.queue_redraw()
+
+
+func _finish_planning() -> void:
+	if _planning >= 0:
+		WorkerThreadPool.wait_for_task_completion(_planning)
+		_planning = -1
+
+
+## Why this version of a table cannot be started, or "".
+func _refusal(version: Dictionary) -> String:
+	if _no_play:
+		return _no_play
+	return Launch.plan(version, library.settings).get("problem", "")
+
+
+func _play(_game: Game, version: Dictionary) -> void:
+	_version = version
+	_game_open = true
+	_window_was = Rect2i(get_window().position, get_window().size)
+	_pictures_wait = prepare.is_running()
+	if _pictures_wait:
+		prepare.stop()
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if _cabinet else Input.MOUSE_MODE_VISIBLE
+	if not runner.send(Launch.line(Launch.plan(version, library.settings))):
+		_over(0, "%s could not be started. Try once more." % version.engine)
+
+
+func _on_runner(event: PackedStringArray) -> void:
+	match event[0]:
+		"playing":
+			_say_busy("Playing")
+			OS.low_processor_usage_mode_sleep_usec = SLEEP_IN_GAME
+		"closing":
+			_say_busy("Closing")
+		"ended":
+			_over(event[1].to_int(), _reason(event[2]))
+		"lost":
+			_cannot("Tables can't be started, because a part of Inlane has stopped. Leave and open Inlane again.")
+			if _game_open:
+				_over(0, "Inlane lost track of this table.")
+		"took":
+			if event.size() > 1:
+				_cannot("Tables can't be started, because PinballX is still open. Restart the PC.")
+		"pinballx":
+			match event[1]:
+				"failed":
+					app.stay("PinballX did not open. Try once more, or press Exit to stay here.")
+				"ready", "here":
+					_leave(true)
+
+
+func _cannot(reason: String) -> void:
+	_no_play = reason
+	app.can_play = false
+
+
+func _say_busy(text: String) -> void:
+	if _game_open:
+		app.sheet.busy = text
+		app.sheet.queue_redraw()
+
+
+func _reason(how: String) -> String:
+	match how.get_slice(" ", 0):
+		"missing":
+			return "%s could not be started (Windows error %s)." % [_version.engine, how.get_slice(" ", 1)]
+		"never":
+			return "%s did not open. Try once more." % _version.engine
+		"early":
+			return "%s closed before the table was ready." % _version.engine
+		"stuck":
+			return "%s does not close. Restart the PC if it stays on the screen." % _version.engine
+	return ""
+
+
+func _over(seconds: int, reason: String) -> void:
+	_game_open = false
+	_exit_after = Time.get_ticks_msec() + EXIT_REST
+	OS.low_processor_usage_mode_sleep_usec = ProjectSettings.get_setting("application/run/low_processor_mode_sleep_usec")
+	app.played(_version, seconds, reason)
+	_place_screens()
+	if _cabinet:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if _pictures_wait:
+		_pictures_wait = false
+		_start_preparing()
+
+
+func _input(event: InputEvent) -> void:
+	if _game_open:
+		return
+	if event is InputEventKey and not event.echo:
+		_key(event)
+	elif event is InputEventMouseMotion:
+		_trackball(event.relative)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		app.act("start")
+
+
+func _key(event: InputEventKey) -> void:
+	var right := event.location == KEY_LOCATION_RIGHT
+	match event.keycode:
+		KEY_SHIFT:
+			_flipper(1 if right else -1, event.pressed)
+		KEY_LEFT:
+			_flipper(-1, event.pressed)
+		KEY_RIGHT:
+			_flipper(1, event.pressed)
+		KEY_UP:
+			_press("up", event.pressed)
+		KEY_DOWN:
+			_press("down", event.pressed)
+		KEY_CTRL:
+			_press("previous", event.pressed)
+		KEY_ALT:
+			_press("next", event.pressed)
+		KEY_1, KEY_ENTER:
+			_press("start", event.pressed)
+		KEY_SPACE:
+			_press("launch", event.pressed)
+		KEY_Q, KEY_ESCAPE:
+			if event.pressed and Time.get_ticks_msec() >= _exit_after:
+				app.act("exit")
+
+
+func _press(action: String, pressed: bool) -> void:
+	if pressed:
+		app.act(action)
+
+
+func _flipper(direction: int, pressed: bool) -> void:
+	if pressed:
+		app.act("right" if direction > 0 else "left")
+		app.hold(direction)
+	else:
+		app.release(direction)
+
+
+func _trackball(by: Vector2) -> void:
+	if by == Vector2.ZERO or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _rolled_at > ROLL_REST * 1000:
+		_roll = Vector2.ZERO
+	_rolled_at = now
+	_roll += by
+	if absf(_roll.x) >= ROLL and absf(_roll.x) > absf(_roll.y):
+		app.act("slide_right" if _roll.x > 0 else "slide_left")
+		_roll = Vector2.ZERO
+	elif absf(_roll.y) >= ROLL * 1.4:
+		app.act("down" if _roll.y > 0 else "up")
+		_roll = Vector2.ZERO
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_leave(false)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		app.let_go()
+
+
+## The runner opens PinballX first, so that the screens are never empty.
+func _ask_for_pinballx() -> void:
+	if not runner.is_open() and _cabinet:
+		runner.open("", _menu)
+	if not runner.send("pinballx"):
+		_leave(true)
+
+
+## Without a word to the runner, it opens PinballX when Inlane is gone.
+func _leave(on_purpose: bool) -> void:
+	_finish_planning()
+	if prepare and prepare.is_running():
+		prepare.stop()
+	if on_purpose:
+		runner.send("bye")
+	get_tree().quit()

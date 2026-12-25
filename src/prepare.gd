@@ -1,0 +1,277 @@
+extends RefCounted
+## Fills the picture folder: for each table a tile, a full playfield, two
+## sizes of its logo and its backglass. Only new or changed artwork is read.
+
+signal progressed(done: int, total: int)
+signal finished
+
+const Game := preload("res://src/game.gd")
+const Media := preload("res://src/media.gd")
+const Pictures := preload("res://src/pictures.gd")
+const Tiltburst := preload("res://src/tiltburst.gd")
+const INDEX := "index.json"
+const FILES := {
+	"table": [".tile.jpg", ".full.jpg"],
+	"glass": [".glass.jpg"],
+	"logo": [".mark.webp", ".logo.webp"],
+}
+## Raise this when the sizes or the treatment of pictures change.
+const RECIPE := 5
+const WORKERS := 4
+## Progress is saved this often, because PinballX can end the program any time.
+const SAVE_EVERY := 4000
+
+var folder := ""
+var film_tool := ""
+var problems := PackedStringArray()
+var _media: Media
+var _index := {}
+var _jobs: Array[Dictionary] = []
+var _lock := Mutex.new()
+var _next := 0
+var _done := 0
+var _tasks: Array[int] = []
+var _stop := false
+var _saved_at := 0
+var _saved_done := 0
+
+
+func _init(cache: String, media: Media) -> void:
+	folder = cache
+	_media = media
+	film_tool = _find_film_tool()
+	DirAccess.make_dir_recursive_absolute(folder)
+	var text := _text(folder.path_join(INDEX))
+	var saved: Variant = JSON.parse_string(text) if text else null
+	if saved is Dictionary and saved.get("recipe") == float(RECIPE):
+		_index = saved.pictures
+
+
+static func _text(path: String) -> String:
+	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+
+
+static func file_id(game: Game) -> String:
+	return game.id.md5_text().left(16)
+
+
+func has(game: Game, kind: String) -> bool:
+	return _index.get(file_id(game) + "/" + kind, "none") not in ["none", "failed", "blank"]
+
+
+## Compares the artwork with what is there already. Returns the work left.
+func plan(games: Array[Game]) -> int:
+	_media.scan()
+	_jobs.clear()
+	_next = 0
+	_done = 0
+	_clear_strangers(games)
+	for game in games:
+		for kind: String in Media.KINDS:
+			var source := _media.find(game, kind)
+			var key := file_id(game) + "/" + kind
+			if source.is_empty():
+				if _index.get(key, "") != "none":
+					_remove(key)
+				_index[key] = "none"
+				_index.erase(key + ".from")
+				continue
+			var stamp := "%s|%d|%d" % [
+				source, FileAccess.get_modified_time(source), FileAccess.get_size(source)
+			]
+			if _index.get(key + ".from", "") != stamp:
+				_jobs.append({"key": key, "kind": kind, "source": source, "stamp": stamp})
+	return _jobs.size()
+
+
+func start() -> void:
+	_stop = false
+	for i in mini(WORKERS, _jobs.size()):
+		_tasks.append(WorkerThreadPool.add_task(_work.bind(i), false, "Pictures"))
+
+
+func is_running() -> bool:
+	return not _tasks.is_empty()
+
+
+func stop() -> void:
+	_stop = true
+	for task in _tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	_tasks.clear()
+	save()
+
+
+## Call from the main thread until it returns true.
+func poll() -> bool:
+	for task: int in _tasks.duplicate():
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+			_tasks.erase(task)
+	progressed.emit(_done, _jobs.size())
+	if _done > _saved_done and Time.get_ticks_msec() - _saved_at > SAVE_EVERY:
+		_saved_done = _done
+		_saved_at = Time.get_ticks_msec()
+		save()
+	if _tasks.is_empty():
+		save()
+		finished.emit()
+		return true
+	return false
+
+
+func save() -> void:
+	_lock.lock()
+	var text := JSON.stringify({"recipe": RECIPE, "pictures": _index})
+	_lock.unlock()
+	var path := folder.path_join(INDEX)
+	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
+	if file:
+		file.store_string(text)
+		file.close()
+		DirAccess.rename_absolute(path + ".new", path)
+
+
+func _work(worker: int) -> void:
+	while not _stop:
+		_lock.lock()
+		var at := _next
+		_next += 1
+		_lock.unlock()
+		if at >= _jobs.size():
+			return
+		var job := _jobs[at]
+		var result := _make(job, worker)
+		_lock.lock()
+		_index[job.key] = result
+		_index[job.key + ".from"] = job.stamp
+		if result == "failed":
+			problems.append(job.source)
+		_done += 1
+		_lock.unlock()
+
+
+func _make(job: Dictionary, worker: int) -> String:
+	var image: Image
+	if Media.is_film(job.source):
+		image = _frame(job.source, worker)
+	else:
+		image = Pictures.open(job.source)
+	if image == null:
+		_remove(job.key)
+		return "failed"
+	var base := folder.path_join(String(job.key).get_slice("/", 0))
+	if job.kind != "logo" and Pictures.is_blank(_flat(image)):
+		_remove(job.key)
+		return "blank"
+	match job.kind:
+		"table":
+			image = Pictures.upright(image)
+			_flat(Pictures.cover(image, Pictures.TILE)).save_jpg(base + ".tile.jpg", 0.9)
+			_flat(Pictures.contain(image, Pictures.FULL, 4.0)).save_jpg(base + ".full.jpg", 0.88)
+		"glass":
+			if Tiltburst.is_painting(job.source):
+				image = Pictures.figure(image)
+			image = Pictures.without_bars(_flat(image))
+			_flat(Pictures.contain(image, Pictures.GLASS, 2.0)).save_jpg(base + ".glass.jpg", 0.88)
+		"logo":
+			image = Pictures.trimmed(image)
+			var dark := Pictures.brightness(image) < 0.2
+			for size in {"mark": Pictures.MARK, "logo": Pictures.LOGO}:
+				var box: Vector2i = Pictures.MARK if size == "mark" else Pictures.LOGO
+				var logo := Pictures.contain(image, box - Vector2i.ONE * 8, 2.0)
+				if dark:
+					logo = Pictures.edged(logo, 2 if size == "mark" else 4)
+				logo.save_webp("%s.%s.webp" % [base, size], true, 0.92)
+	return "ready"
+
+
+## A table that left the lists takes its pictures along.
+func _clear_strangers(games: Array[Game]) -> void:
+	var known := {}
+	for game in games:
+		known[file_id(game)] = true
+	for key: String in _index.keys():
+		if key.get_slice("/", 0) not in known:
+			_index.erase(key)
+	for file in DirAccess.get_files_at(folder):
+		var ours := FILES.values().any(func(endings): return endings.any(func(ending): return file.ends_with(ending)))
+		if ours and file.get_slice(".", 0) not in known:
+			DirAccess.remove_absolute(folder.path_join(file))
+
+
+## Pictures of a table that no longer has any must not stay behind.
+func _remove(key: String) -> void:
+	for ending: String in FILES[key.get_slice("/", 1)]:
+		var path := folder.path_join(key.get_slice("/", 0)) + ending
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+
+
+static func _flat(image: Image) -> Image:
+	if image.get_format() == Image.FORMAT_RGB8:
+		return image
+	var back := Image.create_empty(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+	back.fill(Color.BLACK)
+	back.blend_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i.ZERO)
+	back.convert(Image.FORMAT_RGB8)
+	return back
+
+
+## Takes the most typical picture of a video, which skips titles and close-ups.
+func _frame(source: String, worker: int) -> Image:
+	if film_tool.is_empty():
+		return null
+	if "MAME/" in source:
+		var busy := _busiest_frame(source, worker)
+		if busy:
+			return busy
+	var target := folder.path_join("frame%d.png" % worker)
+	for filter in ["thumbnail=40", "null"]:
+		DirAccess.remove_absolute(target)
+		var arguments := ["-v", "error", "-nostdin", "-y", "-threads", "2"]
+		if filter != "null":
+			arguments.append_array(["-skip_frame", "nokey"])
+		arguments.append_array(["-i", _native(source), "-an", "-vf", filter, "-frames:v", "1", _native(target)])
+		OS.execute(film_tool, arguments)
+		if FileAccess.file_exists(target):
+			var image := Pictures.open(target)
+			DirAccess.remove_absolute(target)
+			if image:
+				return image
+	return null
+
+
+## Arcade games show lists of scores half of the time. The picture with the
+## most detail is one of the game itself.
+func _busiest_frame(source: String, worker: int) -> Image:
+	var pattern := folder.path_join("look%d-" % worker)
+	OS.execute(film_tool, [
+		"-v", "error", "-nostdin", "-y", "-threads", "2", "-i", _native(source), "-an",
+		"-vf", "fps=1/3", "-frames:v", "14", "-q:v", "4", _native(pattern) + "%02d.jpg",
+	])
+	var best := ""
+	var most := 0
+	for i in range(1, 15):
+		var path := pattern + "%02d.jpg" % i
+		if FileAccess.file_exists(path) and FileAccess.get_size(path) > most:
+			most = FileAccess.get_size(path)
+			best = path
+	var image: Image = Pictures.open(best) if best else null
+	for i in range(1, 15):
+		DirAccess.remove_absolute(pattern + "%02d.jpg" % i)
+	return image
+
+
+static func _native(path: String) -> String:
+	return path.replace("/", "\\") if OS.get_name() == "Windows" else path
+
+
+static func _find_film_tool() -> String:
+	var beside := OS.get_executable_path().get_base_dir().path_join("ffmpeg/ffmpeg.exe")
+	if FileAccess.file_exists(beside):
+		return beside
+	for path in ["/opt/homebrew/bin/ffmpeg", "/usr/bin/ffmpeg"]:
+		if FileAccess.file_exists(path):
+			return path
+	return ""

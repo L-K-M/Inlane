@@ -1,0 +1,117 @@
+extends Control
+## The upright screen: the backglass of the lit table, and what is known
+## about it. Draws for 1920 x 1920 and scales to any other size.
+
+const Game := preload("res://src/game.gd")
+const Art := preload("res://src/art.gd")
+const Look := preload("res://src/look.gd")
+const SIDE := 1920.0
+const PICTURE := Rect2(0, 0, 1920, 1330)
+const MARGIN := 90.0
+const MONTHS := [
+	"January", "February", "March", "April", "May", "June", "July",
+	"August", "September", "October", "November", "December",
+]
+## Wait this long before loading, so that running along the wall stays smooth.
+const PAUSE := 0.14
+
+var art: Art
+var _game: Game
+var _next: Game
+var _wait := 0.0
+var _fade := 1.0
+
+
+func show_table(game: Game) -> void:
+	_next = game
+	_wait = PAUSE
+
+
+func refresh() -> void:
+	queue_redraw()
+
+
+func settle() -> void:
+	_wait = 0.0
+	_game = _next
+	_fade = 1.0
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _next != _game:
+		_wait -= delta
+		if _wait <= 0.0:
+			_game = _next
+			_fade = 0.0
+			queue_redraw()
+	elif _fade < 1.0 and _is_loaded():
+		_fade = minf(1.0, _fade + delta * 6.0)
+		queue_redraw()
+
+
+func _is_loaded() -> bool:
+	return (
+		art.texture(_game, "glass") != null
+		or (not art.may_have(_game, "glass") and (art.texture(_game, "logo") != null or not art.may_have(_game, "logo")))
+	)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Look.BACK)
+	if _game == null:
+		return
+	var scale_ := minf(size.x, size.y) / SIDE
+	draw_set_transform((size - Vector2.ONE * SIDE * scale_) / 2, 0.0, Vector2.ONE * scale_)
+	var picture := art.texture(_game, "glass")
+	if picture:
+		draw_texture_rect(picture, Look.placed(picture.get_size(), PICTURE, 2.0), false, Color(1, 1, 1, _fade))
+	elif not art.may_have(_game, "glass"):
+		var logo := art.texture(_game, "logo")
+		if logo:
+			draw_texture_rect(logo, Look.placed(logo.get_size(), PICTURE.grow(-150), 1.6), false, Color(1, 1, 1, _fade))
+	_draw_facts()
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_facts() -> void:
+	var scores := _game.scores.slice(0, 3)
+	var room := SIDE - MARGIN * 2
+	var left := room if scores.is_empty() else 1080.0
+	var points := Look.fitted(Look.BOLD, _game.title, room, 150, 84)
+	var y := PICTURE.end.y + 128
+	Look.line(self, Look.BOLD, _game.title, Vector2(MARGIN, y), points, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room)
+	var lines := PackedStringArray()
+	var origin := ", ".join(Array([_game.origin(), _game.kind]).filter(func(part): return part != ""))
+	if origin:
+		lines.append(origin.left(1).to_upper() + origin.substr(1))
+	lines.append(_history())
+	lines.append("On this cabinet in " + _joined(_game.engines()))
+	y += 134
+	for i in lines.size():
+		var size_ := Look.fitted(Look.MEDIUM, lines[i], left, 66, 40)
+		Look.line(self, Look.MEDIUM, lines[i], Vector2(MARGIN, y), size_, Look.TEXT if i == 0 else Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, left)
+		y += 88
+	y = PICTURE.end.y + 128 + 134
+	for i in scores.size():
+		var x := MARGIN + left + 40
+		var width := room - left - 40
+		Look.line(self, Look.MEDIUM, scores[i].name, Vector2(x, y), 66, Look.QUIET)
+		Look.line(self, Look.SEMIBOLD, Look.number(scores[i].score), Vector2(x, y), 66, Look.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, width)
+		y += 88
+
+
+func _history() -> String:
+	if _game.last_played == 0:
+		return "Never played"
+	var date := Time.get_date_dict_from_unix_time(_game.last_played)
+	var times := _game.history()
+	return "%s, last on %d %s %d" % [
+		times.left(1).to_upper() + times.substr(1), date.day, MONTHS[date.month - 1], date.year
+	]
+
+
+static func _joined(names: PackedStringArray) -> String:
+	if names.size() < 2:
+		return "".join(names)
+	return ", ".join(names.slice(0, -1)) + " and " + names[-1]

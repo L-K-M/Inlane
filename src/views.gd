@@ -1,0 +1,90 @@
+extends RefCounted
+## The ways to arrange the wall. Each one is a list of named sections. The
+## program that runs a table is never one of them.
+
+const Game := preload("res://src/game.gd")
+const Library := preload("res://src/library.gd")
+const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Surprise me"]
+enum { MINE, LETTERS, DECADES, MAKERS, SURPRISE }
+const RECENT := 12
+## Smaller makers share a section at the end.
+const SMALLEST_MAKER := 4
+
+
+static func arrange(view: int, games: Array[Game]) -> Array[Dictionary]:
+	match view:
+		MINE:
+			return _mine(games)
+		LETTERS:
+			return _grouped(games, func(game): return game.letter)
+		DECADES:
+			return _decades(games)
+		MAKERS:
+			return _makers(games)
+	var mixed := games.duplicate()
+	mixed.shuffle()
+	return [_section("Surprise me", mixed)]
+
+
+static func _section(name: String, games: Array) -> Dictionary:
+	return {"name": name, "games": games}
+
+
+static func _mine(games: Array[Game]) -> Array[Dictionary]:
+	var played := games.filter(func(game): return game.last_played > 0)
+	played.sort_custom(func(a, b): return a.last_played > b.last_played)
+	var sections: Array[Dictionary] = [
+		_section("Favourites", games.filter(func(game): return game.favourite)),
+		_section("Recently played", played.slice(0, RECENT)),
+		_section("Played earlier", played.slice(RECENT)),
+		_section("Never played", games.filter(func(game): return game.last_played == 0)),
+	]
+	return sections.filter(func(section): return not section.games.is_empty())
+
+
+static func _grouped(games: Array, name_of: Callable) -> Array[Dictionary]:
+	var sections: Array[Dictionary] = []
+	var by_name := {}
+	for game in games:
+		var name: String = name_of.call(game)
+		if name not in by_name:
+			by_name[name] = _section(name, [])
+			sections.append(by_name[name])
+		by_name[name].games.append(game)
+	return sections
+
+
+static func _decades(games: Array[Game]) -> Array[Dictionary]:
+	var dated := games.filter(func(game): return game.year > 0)
+	dated.sort_custom(func(a, b): return a.year < b.year if a.year != b.year else Library.before(a, b))
+	var sections := _grouped(dated, decade_name)
+	var undated := games.filter(func(game): return game.year == 0)
+	if not undated.is_empty():
+		sections.append(_section("Unknown", undated))
+	return sections
+
+
+static func decade_name(game: Game) -> String:
+	return "%ds" % game.decade() if game.year else "Unknown"
+
+
+static func _makers(games: Array[Game]) -> Array[Dictionary]:
+	var all := _grouped(games, func(game): return game.maker)
+	var large: Array[Dictionary] = []
+	var rest: Array[Game] = []
+	for section in all:
+		if section.games.size() >= SMALLEST_MAKER and section.name:
+			large.append(section)
+		else:
+			rest.append_array(section.games)
+	large.sort_custom(func(a, b): return a.name.naturalnocasecmp_to(b.name) < 0)
+	rest.sort_custom(
+		func(a, b):
+			if (a.maker == "") != (b.maker == ""):
+				return b.maker == ""
+			var order: int = a.maker.naturalnocasecmp_to(b.maker)
+			return order < 0 if order != 0 else Library.before(a, b)
+	)
+	if not rest.is_empty():
+		large.append(_section("Others", rest))
+	return large

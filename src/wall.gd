@@ -1,0 +1,239 @@
+extends Control
+## The wall of tables: four across, in sections, with one of them lit.
+
+const Game := preload("res://src/game.gd")
+const Art := preload("res://src/art.gd")
+const Look := preload("res://src/look.gd")
+const COLUMNS := 4
+const MARGIN := 28.0
+const GAP := 16.0
+const TILE := Vector2(244, 366)
+const HEADING := 118.0
+const GROW := 0.14
+const DIM := 0.74
+
+var art: Art
+var sections: Array[Dictionary] = []
+var cells: Array[Dictionary] = []
+var index := 0
+var scroll := 0.0
+var _starts := PackedInt32Array()
+var _headings: Array[Dictionary] = []
+var _length := 0.0
+var _glow := {}
+var _shade := Look.shade(Color(0.03, 0.03, 0.04, 0.0), Color(0.03, 0.03, 0.04, 0.86))
+
+
+func fill(new_sections: Array[Dictionary]) -> void:
+	sections = new_sections
+	cells.clear()
+	_starts.clear()
+	_headings.clear()
+	_glow.clear()
+	var y := 0.0
+	var row := 0
+	for at in sections.size():
+		_starts.append(cells.size())
+		_headings.append({"y": y, "name": sections[at].name, "count": sections[at].games.size()})
+		y += HEADING
+		var column := 0
+		for game: Game in sections[at].games:
+			if column == COLUMNS:
+				column = 0
+				row += 1
+				y += TILE.y + GAP
+			cells.append({
+				"game": game, "section": at, "row": row, "column": column,
+				"rect": Rect2(MARGIN + column * (TILE.x + GAP), y, TILE.x, TILE.y),
+			})
+			column += 1
+		row += 1
+		y += TILE.y + GAP * 2
+	_length = y
+	index = clampi(index, 0, maxi(0, cells.size() - 1))
+	queue_redraw()
+
+
+func current() -> Game:
+	return cells[index].game if index < cells.size() else null
+
+
+func section() -> int:
+	return cells[index].section if index < cells.size() else 0
+
+
+func find(game: Game, in_section := -1) -> int:
+	for at in cells.size():
+		if cells[at].game == game and (in_section < 0 or cells[at].section == in_section):
+			return at
+	return -1
+
+
+func select(at: int) -> bool:
+	if at < 0 or at >= cells.size() or at == index:
+		return false
+	index = at
+	# Lit at once, so that the light keeps up with a held flipper.
+	_glow[at] = maxf(_glow.get(at, 0.0), 0.7)
+	queue_redraw()
+	return true
+
+
+## One table on. A single press at the end goes round, holding stops there.
+func step(by: int, around: bool) -> bool:
+	if cells.is_empty():
+		return false
+	var to := index + by
+	return select(posmod(to, cells.size()) if around else clampi(to, 0, cells.size() - 1))
+
+
+## Up or down to the nearest table in the next row.
+func climb(by: int) -> bool:
+	if cells.is_empty():
+		return false
+	var from := cells[index]
+	var best := -1
+	var at := index
+	while at >= 0 and at < cells.size():
+		var cell := cells[at]
+		if cell.row == from.row + by:
+			if best < 0 or absi(cell.column - from.column) < absi(cells[best].column - from.column):
+				best = at
+		elif absi(cell.row - from.row) > 1:
+			break
+		at += by
+	return select(best)
+
+
+func slide(by: int) -> bool:
+	var to := index + by
+	if to < 0 or to >= cells.size() or cells[to].row != cells[index].row:
+		return false
+	return select(to)
+
+
+func jump(by: int) -> bool:
+	if _starts.is_empty():
+		return false
+	return select(_starts[posmod(section() + by, _starts.size())])
+
+
+## Where the lit tile is drawn, in this control's coordinates.
+func lit_rect() -> Rect2:
+	return _rect(index, 1.0)
+
+
+func settle() -> void:
+	scroll = _wanted()
+	for at in _glow.keys():
+		_glow[at] = 1.0 if at == index else 0.0
+	_glow[index] = 1.0
+	queue_redraw()
+
+
+func _wanted() -> float:
+	if cells.is_empty():
+		return 0.0
+	var tile: Rect2 = cells[index].rect
+	return clampf(tile.get_center().y - size.y * 0.5, 0.0, maxf(0.0, _length - size.y + GAP))
+
+
+func _process(delta: float) -> void:
+	var moving := false
+	var wanted := _wanted()
+	if absf(wanted - scroll) > 0.5:
+		scroll = lerpf(scroll, wanted, 1.0 - exp(-16.0 * delta))
+		moving = true
+	elif scroll != wanted:
+		scroll = wanted
+		moving = true
+	if index < cells.size() and index not in _glow:
+		_glow[index] = 0.0
+	for at: int in _glow.keys():
+		var goal := 1.0 if at == index else 0.0
+		if _glow[at] != goal:
+			_glow[at] = move_toward(_glow[at], goal, delta * 9.0)
+			moving = true
+		elif goal == 0.0:
+			_glow.erase(at)
+	if moving:
+		queue_redraw()
+
+
+func _rect(at: int, glow: float) -> Rect2:
+	var tile: Rect2 = cells[at].rect
+	tile.position.y -= scroll
+	var growth := TILE * GROW * glow
+	tile = Rect2(tile.position - growth / 2, tile.size + growth)
+	# A tile at the edge grows inwards.
+	tile.position.x = clampf(tile.position.x, 8.0, size.x - 8.0 - tile.size.x)
+	return tile
+
+
+func _draw() -> void:
+	for heading in _headings:
+		var y: float = heading.y - scroll + 48
+		if y < -HEADING or y > size.y + HEADING:
+			continue
+		var room := size.x - MARGIN * 2
+		Look.line(self, Look.BOLD, heading.name, Vector2(MARGIN, y), 58, Look.TEXT)
+		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
+		Look.line(self, Look.MEDIUM, count, Vector2(MARGIN, y), 34, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, room)
+	var lit: Array[int] = []
+	for at in cells.size():
+		var y: float = cells[at].rect.position.y - scroll
+		if y > size.y + TILE.y:
+			break
+		if y < -TILE.y * 2:
+			continue
+		if _glow.get(at, 0.0) > 0.0:
+			lit.append(at)
+		else:
+			_draw_tile(at, 0.0)
+	lit.sort_custom(func(a, b): return _glow[a] < _glow[b])
+	for at in lit:
+		_draw_tile(at, _glow[at])
+
+
+func _draw_tile(at: int, glow: float) -> void:
+	var game: Game = cells[at].game
+	var box := _rect(at, glow)
+	var scale := box.size.x / TILE.x
+	if glow > 0.0:
+		draw_rect(box.grow(18 * glow), Color(0, 0, 0, 0.55 * glow))
+	draw_rect(box, Look.PANEL)
+	var light := lerpf(DIM, 1.0, glow)
+	var picture := art.texture(game, "tile")
+	var mark := art.texture(game, "mark")
+	if picture:
+		draw_texture_rect(picture, box, false, Color(light, light, light))
+	var words := Rect2(box.position + Vector2(8, 0) * scale, box.size - Vector2(16, 0) * scale)
+	if picture:
+		var foot := Rect2(box.position.x, box.position.y + box.size.y * 0.5, box.size.x, box.size.y * 0.5)
+		draw_texture_rect(_shade, foot, false)
+		words = Rect2(words.position.x, box.end.y - 162 * scale, words.size.x, 152 * scale)
+	if mark:
+		var place := Look.placed(mark.get_size(), words, scale)
+		if picture:
+			place.position.y = words.end.y - place.size.y
+		draw_texture_rect(mark, place, false, Color(1, 1, 1, lerpf(0.88, 1.0, glow)))
+	elif not art.may_have(game, "mark"):
+		_draw_title(game.title, words, scale, picture != null)
+	if game.favourite:
+		Look.star(self, box.position + Vector2(26, 28) * scale, 19 * scale, Color(0, 0, 0, 0.6))
+		Look.star(self, box.position + Vector2(26, 28) * scale, 14 * scale)
+	if glow > 0.0:
+		draw_rect(box.grow(1), Color(Look.LIT, glow), false, 7.0)
+
+
+func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void:
+	var size_ := int(38 * scale)
+	var paragraph := TextParagraph.new()
+	paragraph.width = box.size.x
+	paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	paragraph.max_lines_visible = 4
+	paragraph.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	paragraph.add_string(title, Look.BOLD, size_)
+	var height := paragraph.get_size().y
+	var y := box.end.y - height if at_foot else box.get_center().y - height / 2
+	paragraph.draw(get_canvas_item(), Vector2(box.position.x, y), Look.TEXT)
