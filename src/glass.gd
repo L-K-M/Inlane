@@ -86,12 +86,15 @@ func _draw_facts() -> void:
 	if origin:
 		lines.append(origin.left(1).to_upper() + origin.substr(1))
 	lines.append(_history())
-	lines.append("On this cabinet in " + _joined(_game.engines()))
 	y += 134
 	for i in lines.size():
 		var size_ := Look.fitted(Look.MEDIUM, lines[i], left, 66, 40)
 		Look.line(self, Look.MEDIUM, lines[i], Vector2(MARGIN, y), size_, Look.TEXT if i == 0 else Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, left)
 		y += 88
+	var programs := _programs(_game.engines(), left)
+	for row in programs.rows:
+		Look.line(self, Look.MEDIUM, row, Vector2(MARGIN, y), programs.size, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, left)
+		y += 72
 	y = PICTURE.end.y + 128 + 134
 	for i in scores.size():
 		var x := MARGIN + left + 40
@@ -109,6 +112,24 @@ func _history() -> String:
 	return "%s, last on %d %s %d" % [
 		times.left(1).to_upper() + times.substr(1), date.day, MONTHS[date.month - 1], date.year
 	]
+
+
+## Beside the scores there is only room for about two programs. More of them
+## continue on a second row, and a program's name is never split.
+static func _programs(names: PackedStringArray, room: float) -> Dictionary:
+	var whole := PackedStringArray()
+	for name_ in names:
+		whole.append(name_.replace(" ", Look.TIED))
+	var text := "On this cabinet in " + _joined(whole)
+	var size_ := Look.fitted(Look.MEDIUM, text, room, 66, 56)
+	if Look.width(Look.MEDIUM, text, size_) <= room:
+		return {"size": size_, "rows": PackedStringArray([text])}
+	size_ = 66
+	var rows := Look.wrapped(Look.MEDIUM, text, room, size_)
+	while rows.size() > 2 and size_ > 40:
+		size_ -= 1
+		rows = Look.wrapped(Look.MEDIUM, text, room, size_)
+	return {"size": size_, "rows": rows}
 
 
 static func _joined(names: PackedStringArray) -> String:

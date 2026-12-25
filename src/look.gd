@@ -15,6 +15,8 @@ const STAR := Color("ffc83d")
 const MEDIUM := preload("res://fonts/BarlowCondensed-Medium.ttf")
 const SEMIBOLD := preload("res://fonts/BarlowCondensed-SemiBold.ttf")
 const BOLD := preload("res://fonts/BarlowCondensed-Bold.ttf")
+## A space at which no row ends.
+const TIED := "\u00a0"
 
 
 static func width(font: Font, text: String, size: int) -> float:
@@ -25,6 +27,18 @@ static func width(font: Font, text: String, size: int) -> float:
 static func fitted(font: Font, text: String, room: float, size: int, least: int) -> int:
 	var natural := width(font, text, size)
 	return size if natural <= room else maxi(least, floori(size * room / natural))
+
+
+## The text in rows that fit, broken at spaces.
+static func wrapped(font: Font, text: String, room: float, size: int) -> PackedStringArray:
+	var rows := PackedStringArray()
+	for word in text.split(" ", false):
+		var longer := word if rows.is_empty() else rows[-1] + " " + word
+		if rows.is_empty() or width(font, longer, size) > room:
+			rows.append(word)
+		else:
+			rows[-1] = longer
+	return rows
 
 
 ## Draws one line whose capitals are centred on y.

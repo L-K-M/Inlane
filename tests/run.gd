@@ -266,6 +266,26 @@ func _pictures() -> void:
 	same(Look.number(8000000), "8,000,000", "large number")
 	same(Look.number(12), "12", "small number")
 	same(Glass._joined(PackedStringArray(["A", "B", "C"])), "A, B and C", "list of names")
+	_programs_fit()
+
+
+func _programs_fit() -> void:
+	var all := PackedStringArray(["Visual Pinball X", "Visual Pinball 9", "Pinball Arcade", "Pinball FX3", "Future Pinball", "Zaccaria Pinball"])
+	for room in [1080.0, 1740.0]:
+		for count in range(1, all.size() + 1):
+			var names := all.slice(0, count)
+			var programs := Glass._programs(names, room)
+			var what := "%d programs in %d" % [count, room]
+			var plain := " ".join(programs.rows).replace(Look.TIED, " ")
+			same(plain, "On this cabinet in " + Glass._joined(names), what + ": nothing is missing")
+			check(programs.rows.size() <= 2, what + ": at most two rows")
+			for row in programs.rows:
+				check(Look.width(Look.MEDIUM, row, programs.size) <= room, what + ": fits")
+	same(Glass._programs(all.slice(0, 1), 1080.0).size, 66, "one program is not made smaller")
+	var four := Glass._programs(all.slice(0, 4), 1080.0)
+	check(four.rows.size() == 2 and four.size >= 56, "four programs stay large: %d" % four.size)
+	for name_ in all.slice(0, 4):
+		check(Array(four.rows).any(func(row): return name_.replace(" ", Look.TIED) in row), "%s is not split" % name_)
 
 
 func _preparing() -> void:
