@@ -80,6 +80,9 @@ var problem := ""
 ## What the plunger can shoot for right now, as lists of tables in the order of the plates.
 var _pools: Array[Array] = []
 var _shots: Array[Game] = []
+## For each table, whether each of its versions can start, as far as it was looked at.
+var _refused := {}
+var _refused_by: Callable
 ## Tables the cabinet can dress up as, in the order in which they come.
 var _parade: Array[Game] = []
 ## The next one while its pictures are being read, and since when.
@@ -382,9 +385,28 @@ func pools() -> Array[Array]:
 	return lists
 
 
-## Tables that nobody asked for have to be real ones that can be played.
+## Tables that nobody asked for have to be real ones that can be played. Why a version cannot start is
+## remembered, because the answer looks for files, and it is looked for on every pull.
 func _can_be_suggested(game: Game) -> bool:
-	return game.kind != "arcade game" and not game.versions.all(func(version): return sheet.ask.call(version) != "")
+	if game.kind == "arcade game":
+		return false
+	if _refused_by != sheet.ask:
+		forget_refusals()
+		_refused_by = sheet.ask
+	var known: Array = _refused.get_or_add(game, [])
+	while known.size() < game.versions.size():
+		known.append(null)
+	for i in game.versions.size():
+		if known[i] == null:
+			known[i] = sheet.ask.call(game.versions[i]) != ""
+		if not known[i]:
+			return true
+	return false
+
+
+## After a game, or when the runner is lost, files may have changed.
+func forget_refusals() -> void:
+	_refused.clear()
 
 
 ## One step back: out of a question, out of a table, out of Inlane.
@@ -560,6 +582,7 @@ func _by_id(id: String) -> Game:
 
 ## The table is over, or did not start and there is a reason to show.
 func played(version: Dictionary, seconds: int, reason := "") -> void:
+	forget_refusals()
 	var game := sheet.game
 	sheet.busy = ""
 	sheet.problem = reason
