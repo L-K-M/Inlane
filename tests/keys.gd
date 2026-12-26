@@ -347,7 +347,9 @@ func _playing(app: Control) -> void:
 			break
 	var game: RefCounted = app.wall.current()
 	var starts: int = game.starts
+	main.notes._notes[app.library.titles.key(game.title)] = {"": "Mind the ramp."}
 	tap(KEY_1)
+	same(app.sheet.advice, "Mind the ramp.", "the owner's note is on the table")
 	app.hold(1, true)
 	tap(KEY_1)
 	same(app.sheet.busy, "Starting", "start twice plays")

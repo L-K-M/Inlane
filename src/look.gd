@@ -12,7 +12,7 @@ const QUIET := Color("b9b3a4")
 const STAR := Color("ffc94d")
 ## The same by day and by night: ink on what is lit, and paper.
 const INK := Color("1a1815")
-const PAPER := Color("eae7dc")
+const PAPER := Color("cfcabc")
 const BLUE := Color("1f4fa3")
 ## A lamp behind print. Beside enamel it needs an ink frame, because both are light.
 const FILL := Color("ffc94d")

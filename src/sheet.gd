@@ -15,6 +15,9 @@ const LOGO := Rect2(90, 260, 900, 900)
 const TITLE_Y := 1526.0
 const FACTS_Y := 1592.0
 const EXIT_Y := 1886.0
+## The owner's note: how wide a row is, and how many rows there are at most.
+const NOTE_ROOM := 700.0
+const NOTE_ROWS := 3
 enum { PLAY, BACK, FAVOURITE, MAKER, DECADE }
 
 var art: Art
@@ -38,6 +41,8 @@ var patience := ""
 var refusal := ""
 ## Says for a version why it cannot be started, or "".
 var ask := func(_version: Dictionary) -> String: return ""
+## Says for a version what the owner has noted, or "".
+var advise := func(_game: Game, _version: Dictionary) -> String: return ""
 var _playable: Array[Dictionary] = []
 var _from := Rect2()
 var _wanted := 0.0
@@ -70,7 +75,13 @@ func open(new_game: Game, from: Rect2) -> void:
 		refusal = ""
 	choice = 0
 	version_at = _latest()
+	_find_advice()
 	queue_redraw()
+
+
+## A note can be about one program only.
+func _find_advice() -> void:
+	advice = advise.call(game, game.versions[0] if _playable.is_empty() else _playable[version_at])
 
 
 ## The version that was played last is the one to play again.
@@ -137,6 +148,7 @@ func turn(by: int) -> bool:
 		return false
 	version_at = posmod(version_at + by, _playable.size())
 	choice = 0
+	_find_advice()
 	queue_redraw()
 	return true
 
@@ -233,8 +245,8 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 	# The apron grows for a second row.
 	var up := Look.alarm_height(problem, room) - 58.0 if failed else 0.0
 	Look.apron(self, Rect2(0, APRON - up, size.x, size.y - APRON + up + 60), DIP, fade)
-	if advice:
-		_draw_advice(fade)
+	if advice and not idle:
+		_draw_advice(fade, up)
 	if not has_picture:
 		var size_ := "logo" if art.may_have(game, "logo") else "glass"
 		var picture := art.texture(game, size_)
@@ -258,17 +270,38 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 
 
 ## A card on the glass, where owners tape theirs.
-func _draw_advice(fade: float) -> void:
+func _draw_advice(fade: float, up: float) -> void:
 	var points := 40
-	var rows := Look.wrapped(Look.SEMIBOLD, advice, 700, points)
+	while points > 32 and not _fits(advice, points):
+		points -= 1
+	var rows := note_rows(advice, points)
 	var width := 0.0
 	for row in rows:
 		width = maxf(width, Look.width(Look.SEMIBOLD, row, points))
-	var box := Rect2(MARGIN, APRON - 34 - rows.size() * 50 - 36, width + 64, rows.size() * 50 + 36)
+	var box := Rect2(MARGIN, APRON - up - 34 - rows.size() * 50 - 36, width + 64, rows.size() * 50 + 36)
 	Look.plate(self, box, Color(Look.PAPER, fade), 4)
 	Look.plate(self, box.grow(-8), Color.TRANSPARENT, 4, 3, Color(Look.BLUE, fade))
 	for i in rows.size():
 		Look.line(self, Look.SEMIBOLD, rows[i], Vector2(box.position.x + 32, box.position.y + 43 + i * 50), points, Color(Look.BLUE, fade))
+
+
+static func _fits(text: String, points: int) -> bool:
+	var rows := Look.wrapped(Look.SEMIBOLD, text, NOTE_ROOM, points)
+	return rows.size() <= NOTE_ROWS and Array(rows).all(func(row): return Look.width(Look.SEMIBOLD, row, points) <= NOTE_ROOM)
+
+
+## The rows of a note. What does not fit is cut, and the last row says so.
+static func note_rows(text: String, points: int) -> PackedStringArray:
+	var rows := Look.wrapped(Look.SEMIBOLD, text, NOTE_ROOM, points)
+	var cut := rows.size() > NOTE_ROWS
+	rows = rows.slice(0, NOTE_ROWS)
+	for i in rows.size():
+		var row := rows[i]
+		var more := "…" if cut and i == rows.size() - 1 or Look.width(Look.SEMIBOLD, row, points) > NOTE_ROOM else ""
+		while row and Look.width(Look.SEMIBOLD, row + more, points) > NOTE_ROOM:
+			row = row.left(-1)
+		rows[i] = row.strip_edges(false) + more
+	return rows
 
 
 func _draw_idle(fade: float) -> void:

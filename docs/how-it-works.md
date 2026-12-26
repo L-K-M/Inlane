@@ -83,9 +83,21 @@ quiet_to=8
 
 A value that is missing, has the wrong type, is negative or is no hour of the day counts as the one above.
 
+## Notes
+
+The owner can tell players something about a table. It appears as a card on the opened table, above the apron, and stays there while the table starts. Write `%APPDATA%\Inlane\notes.cfg` by hand:
+
+```ini
+[Jurassic Park]
+text="Takes 40 seconds to load. Then press Start."
+program="Pinball Arcade"
+```
+
+The heading is the title of the table. "The", capitals and punctuation do not matter. `program` is optional. With it, the note is only shown for that program, and a table can have several notes, one below the other, for different programs. There is room for about 150 letters, and what does not fit is cut. Inlane reads the file when it starts. If a note does not appear because of a mistake in it, `%APPDATA%\Inlane\logs\godot.log` says for which table.
+
 ## Sounds
 
-Inlane sounds like the parts of an old machine: three chimes for the sections, a relay for Launch, Exit and a table that opens, a score reel while Tilt is held, and the knocker when the plunger finds a table that nobody has played. Choosing a table with the flippers, the spinner or the trackball is silent, and so is everything while a game runs or while the cabinet shows other tables.
+Inlane sounds like the parts of an old machine: three chimes for the sections, a score reel while Tilt is held, a relay for Launch, Exit and a table that opens, a starting machine for PLAY, and a chime after a game. When the plunger's ball lands, a chime means a favourite or a table that was played before, and the knocker one that nobody has played. Choosing a table with the flippers, the spinner or the trackball is silent, and so is everything while a game runs or while the cabinet shows other tables.
 
 `src/app.gd` only reports what happened. `src/sound.gd` knows which sound that is and whether it may be heard. The files in `sounds` are computed by `python3 tools/sounds.py sounds`, not recorded. To change a sound or its level, change the script and run it again.
 
@@ -105,6 +117,7 @@ godot --headless --path . -s tests/plunger.gd                      # pulls and s
 godot --headless --path . -s tests/idle.gd                         # when other tables are shown
 godot --headless --path . -s tests/settings.gd                     # the owner's settings
 godot --headless --path . -s tests/sound.gd                        # what sounds when, and how loud
+godot --headless --path . -s tests/notes.gd                        # the owner's notes
 godot --path . -- --desktop --pinballx FOLDER --pictures FOLDER    # two windows
 INLANE_TEST_LOG=/tmp/log godot --path . -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner $PWD/tests/fake_runner.py
 godot --path . --fixed-fps 60 -s tests/flash.gd -- FOLDER PICTURES # how much of the wall flashes

@@ -11,6 +11,7 @@ const Launch := preload("res://src/launch.gd")
 const Library := preload("res://src/library.gd")
 const Look := preload("res://src/look.gd")
 const Media := preload("res://src/media.gd")
+const Notes := preload("res://src/notes.gd")
 const Plunger := preload("res://src/plunger.gd")
 const Prepare := preload("res://src/prepare.gd")
 const Runner := preload("res://src/runner.gd")
@@ -50,6 +51,7 @@ var prepare: Prepare
 var runner := Runner.new()
 var settings := Settings.new()
 var sound := Sound.new()
+var notes: Notes
 var _cabinet := true
 var _companion: Window
 var _version := {}
@@ -103,6 +105,9 @@ func _ready() -> void:
 	app.store = Store.new()
 	app.history = History.new()
 	app.sheet.ask = _refusal
+	# Kept here, because a Callable does not keep its object.
+	notes = Notes.new(library.titles)
+	app.sheet.advise = notes.about
 	app.play.connect(_play)
 	app.leave.connect(_ask_for_pinballx)
 	app.shutdown.connect(_ask_for_shutdown)
