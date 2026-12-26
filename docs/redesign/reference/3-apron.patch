@@ -1,0 +1,427 @@
+diff --git a/src/app.gd b/src/app.gd
+index 92747a3..5e9b4d9 100644
+--- a/src/app.gd
++++ b/src/app.gd
+@@ -64,7 +64,7 @@ func _ready() -> void:
+ 	wall.clip_contents = true
+ 	wall.art = art
+ 	sheet.art = art
+-	wall.size = Vector2(SIZE.x, SIZE.y - CONSOLE)
++	wall.size = Vector2(SIZE.x, SIZE.y - CONSOLE + Console.DIP)
+ 	console.position = Vector2(0, SIZE.y - CONSOLE)
+ 	console.size = Vector2(SIZE.x, CONSOLE)
+ 	sheet.size = SIZE
+diff --git a/src/console.gd b/src/console.gd
+index 42034b1..978c0b1 100644
+--- a/src/console.gd
++++ b/src/console.gd
+@@ -1,22 +1,31 @@
+ extends Control
+-## The strip nearest to the player. Start opens the lit table, Tilt changes
+-## section and Launch changes the way the whole wall is arranged.
++## The apron: the painted steel nearest to the player. Black plates are real
++## buttons, and red plates say where you are.
+ 
+ const Game := preload("res://src/game.gd")
+ const Look := preload("res://src/look.gd")
++const Plunger := preload("res://src/plunger.gd")
+ const Views := preload("res://src/views.gd")
+ const MARGIN := 28.0
+-const TITLE_Y := 58.0
+-const FACTS_Y := 123.0
++## How far the upper edge dips in the middle.
++const DIP := 34.0
++const TITLE_Y := 82.0
++const FACTS_Y := 143.0
++const RULE_Y := 173.0
+ const STRIP_Y := 211.0
+-const LANES_Y := 308.0
+-const SECTION_SIZE := 38
++const LANES_Y := 278.0
++const HAND_Y := 338.0
++const SECTION_SIZE := 40
+ const COMPACT_SIZE := 34
++const VIEW_SIZE := 36
+ const TILT_GAP := 14.0
++const SHOTS := ["A FAVOURITE", "PLAYED BEFORE", "NEVER PLAYED"]
+ 
+ var view := 0
+ ## Work that goes on in the background. It takes the place of the count.
+ var note := ""
++## How far the plunger is pulled, 0 to 1.
++var pull := 0.0
+ var _game: Game
+ var _place := Vector2i.ZERO
+ var _names := PackedStringArray()
+@@ -41,14 +50,13 @@ func show_sections(names: PackedStringArray) -> void:
+ 
+ 
+ func _strip_margin() -> float:
+-	return MARGIN + Look.cap_size("Tilt", 32, 1).x + TILT_GAP
++	return MARGIN + Look.key_width("TILT", 32, true) + TILT_GAP
+ 
+ 
+ func _measure(points: int) -> PackedFloat32Array:
+ 	var widths := PackedFloat32Array()
+ 	for label in _names:
+-		var padding := 12 if label.length() < 4 else 32
+-		widths.append(Look.width(Look.SEMIBOLD, label, points) + padding)
++		widths.append(Look.width(Look.SEMIBOLD, label, points) + (10 if label.length() < 4 else 28))
+ 	return widths
+ 
+ 
+@@ -67,29 +75,32 @@ func show_table(game: Game, section: int, place: Vector2i) -> void:
+ 
+ 
+ func _draw() -> void:
+-	draw_rect(Rect2(Vector2.ZERO, size), Look.BACK)
++	Look.apron(self, Rect2(Vector2.ZERO, size), DIP)
++	if pull > 0.0:
++		_draw_pull()
++		return
+ 	if _game:
+ 		_draw_table()
+ 	_draw_sections()
+-	_draw_lanes()
++	_draw_views()
++	Look.hands(self, HAND_Y, "FLIPPER BUTTONS CHOOSE A TABLE", 34)
+ 
+ 
+ func _draw_table() -> void:
+ 	var right := size.x - MARGIN
+-	var room := right - MARGIN
+ 	var left := MARGIN
+ 	if _game.favourite:
+-		Look.star(self, Vector2(left + 24, TITLE_Y - 2), 24)
+-		left += 62
+-	var edge := Look.start_hint(self, "Open", Vector2(right, TITLE_Y))
+-	Look.title(self, _game.title, Vector2(left, TITLE_Y), edge - left - 24, 76)
++		Look.star(self, Vector2(left + 24, TITLE_Y - 2), 25, Look.red)
++		left += 60
++	var verb := Look.width(Look.SEMIBOLD, "opens", 38)
++	Look.line(self, Look.SEMIBOLD, "opens", Vector2(right - verb, TITLE_Y), 38, Look.letters)
++	var edge := right - verb - 14 - Look.key_width("START", 34)
++	Look.key(self, "START", Vector2(edge, TITLE_Y), 34)
++	var room := edge - 28 - left
++	Look.line(self, Look.BOLD, _game.title, Vector2(left, TITLE_Y), Look.fitted(Look.BOLD, _game.title, room, 82, 40), Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
+ 	var aside := note if note else "%s of %s" % [Look.number(_place.x), Look.number(_place.y)]
+-	var aside_size := 30 if note else 38
+-	Look.line(self, Look.MEDIUM, aside, Vector2(MARGIN, FACTS_Y), aside_size, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, room)
+-	room -= Look.width(Look.MEDIUM, aside, aside_size) + 32
+-	var facts := _game.facts()
+-	var points := Look.fitted(Look.MEDIUM, facts, room, 38, 28)
+-	Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, FACTS_Y), points, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, room)
++	Look.line(self, Look.MEDIUM, aside, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
++	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN - Look.width(Look.MEDIUM, aside, 38) - 24, 38)
+ 
+ 
+ ## Keep as many whole sections as fit, expanding from the one in use.
+@@ -119,47 +130,53 @@ func _visible_sections(room: float) -> Vector2i:
+ func _draw_sections() -> void:
+ 	if _names.is_empty():
+ 		return
+-	draw_rect(Rect2(0, STRIP_Y - 46, size.x, 92), Look.PANEL)
++	draw_rect(Rect2(MARGIN, RULE_Y, size.x - MARGIN * 2, 2), Color(Look.letters, 0.35))
+ 	var side := MARGIN
+ 	var shuffle := view == Views.SURPRISE
+ 	if _names.size() > 1 or shuffle:
+-		var cap := Look.cap_size("Tilt", 32, 1).x
+-		Look.cap(self, "Tilt", Vector2(side + cap / 2, STRIP_Y), 32, -1)
+-		Look.cap(self, "Tilt", Vector2(size.x - side - cap / 2, STRIP_Y), 32, 1)
++		Look.key(self, "TILT", Vector2(MARGIN, STRIP_Y), 32, -1)
++		Look.key(self, "TILT", Vector2(size.x - MARGIN - Look.key_width("TILT", 32, true), STRIP_Y), 32, 1)
+ 		side = _strip_margin()
+ 	var room := size.x - side * 2
+ 	if _names.size() == 1:
+ 		var text := "Shuffle again" if shuffle else _names[0]
+-		Look.line(self, Look.SEMIBOLD, text, Vector2(side, STRIP_Y), Look.fitted(Look.SEMIBOLD, text, room, 40, 28), Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, room)
++		Look.line(self, Look.SEMIBOLD, text, Vector2(side, STRIP_Y), Look.fitted(Look.SEMIBOLD, text, room, 40, 28), Look.letters, HORIZONTAL_ALIGNMENT_CENTER, room)
+ 		return
+ 	var span := _visible_sections(room)
+ 	var total := minf(room, _total(_widths.slice(span.x, span.y + 1)))
+ 	var count := span.y - span.x + 1
+-	var gap := minf(40.0, (room - total) / count)
++	var gap := minf(26.0, (room - total) / count)
+ 	var x := (size.x - total - gap * (count - 1)) / 2
+ 	for i in range(span.x, span.y + 1):
+ 		var width := minf(room, _widths[i])
+ 		if i == _section:
+-			Look.insert(self, Rect2(x, STRIP_Y - 29, width, 58), Look.LIT)
+-		var points := Look.fitted(Look.SEMIBOLD, _names[i], width - 12, _section_size, 26)
+-		Look.line(self, Look.SEMIBOLD, _names[i], Vector2(x, STRIP_Y), points,
+-			Look.INK if i == _section else Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, width)
++			Look.plate(self, Rect2(x - 3, STRIP_Y - 28, width + 6, 56), Look.here)
++		Look.line(self, Look.SEMIBOLD, _names[i], Vector2(x, STRIP_Y), Look.fitted(Look.SEMIBOLD, _names[i], width - 8, _section_size, 26),
++			Color.WHITE if i == _section else Look.letters, HORIZONTAL_ALIGNMENT_CENTER, width)
+ 		x += width + gap
+ 
+ 
+-func _draw_lanes() -> void:
+-	const POINTS := 36
+-	var cap := Look.cap_size("Launch", 32, 1).x
+-	Look.cap(self, "Launch", Vector2(MARGIN + cap / 2, LANES_Y), 32, 1)
+-	var x := MARGIN + cap + 34
++func _draw_views() -> void:
++	Look.key(self, "LAUNCH", Vector2(MARGIN, LANES_Y), 32, 1)
++	var x := MARGIN + Look.key_width("LAUNCH", 32, true) + 20
+ 	var spare := size.x - MARGIN - x
+ 	for label in Views.NAMES:
+-		spare -= Look.width(Look.SEMIBOLD, label, POINTS)
+-	var gap := spare / (Views.NAMES.size() - 1)
++		spare -= Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 28
++	var gap := minf(26.0, spare / (Views.NAMES.size() - 1))
+ 	for i in Views.NAMES.size():
+ 		var label: String = Views.NAMES[i]
+-		var width := Look.width(Look.SEMIBOLD, label, POINTS)
+-		Look.line(self, Look.SEMIBOLD, label, Vector2(x, LANES_Y), POINTS, Look.LIT if i == view else Look.QUIET)
++		var width := Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 28
+ 		if i == view:
+-			Look.insert(self, Rect2(x, LANES_Y + 33, width, 7), Look.LIT)
++			Look.plate(self, Rect2(x, LANES_Y - 26, width, 52), Look.here)
++		Look.line(self, Look.SEMIBOLD, label, Vector2(x, LANES_Y), VIEW_SIZE, Color.WHITE if i == view else Look.letters, HORIZONTAL_ALIGNMENT_CENTER, width)
+ 		x += width + gap
++
++
++func _draw_pull() -> void:
++	Look.line(self, Look.BOLD, "Let go to shoot for a table", Vector2(MARGIN, 92), 82, Look.letters)
++	Look.line(self, Look.MEDIUM, "Pull a little for one you know, all the way for one you have never played.", Vector2(MARGIN, 158), 38, Look.faint)
++	var width := (size.x - MARGIN * 2 - 32) / 3
++	for i in 3:
++		var box := Rect2(MARGIN + i * (width + 16), 204, width, 132)
++		Look.choice(self, box, i == Plunger.zone(pull))
++		Look.line(self, Look.lamp(900), SHOTS[i], Vector2(box.position.x, box.get_center().y), Look.fitted(Look.lamp(900), SHOTS[i], width - 30, 66, 30), Look.on_choice(i == Plunger.zone(pull)), HORIZONTAL_ALIGNMENT_CENTER, width)
+diff --git a/src/leave.gd b/src/leave.gd
+index 6d37365..2befffc 100644
+--- a/src/leave.gd
++++ b/src/leave.gd
+@@ -2,7 +2,8 @@ extends Control
+ ## The exit button also ends games. Both questions start on the safe choice.
+ 
+ const Look := preload("res://src/look.gd")
+-const MARGIN := 40.0
++const MARGIN := 28.0
++const DIP := 34.0
+ const BUTTONS := Rect2(28, 204, 1024, 132)
+ enum { STAY, GO, POWER, CANCEL, SHUT_DOWN }
+ const LABELS := ["Stay here", "Go to PinballX", "Shut down PC", "Cancel", "Shut down PC"]
+@@ -31,8 +32,7 @@ func step(by: int) -> void:
+ 
+ 
+ func _draw() -> void:
+-	draw_rect(Rect2(Vector2.ZERO, size), Look.BACK)
+-	draw_rect(Rect2(0, 0, size.x, 3), Look.RAIL)
++	Look.apron(self, Rect2(Vector2.ZERO, size), DIP)
+ 	var room := size.x - MARGIN * 2
+ 	var confirming := choice >= CANCEL
+ 	var title := "Leave Inlane?"
+@@ -47,11 +47,11 @@ func _draw() -> void:
+ 		text = "To come back, choose Inlane in PinballX."
+ 	elif choice == POWER:
+ 		text = "Inlane will ask you to confirm before the PC turns off."
+-	Look.line(self, Look.BOLD, title, Vector2(MARGIN, 72), 76, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room)
++	Look.line(self, Look.BOLD, title, Vector2(MARGIN, 92), 82, Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
+ 	if problem and not waiting:
+-		Look.problem(self, problem, Vector2(MARGIN, 146), room, 40)
++		Look.alarm(self, problem, Vector2(MARGIN, 128), room)
+ 	else:
+-		Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 146), 40, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, room)
++		Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 156), 40, Look.faint, HORIZONTAL_ALIGNMENT_LEFT, room)
+ 	if waiting:
+ 		return
+ 	var first := CANCEL if confirming else STAY
+@@ -59,4 +59,5 @@ func _draw() -> void:
+ 	var width := (BUTTONS.size.x - 16.0 * (count - 1)) / count
+ 	for i in count:
+ 		var box := Rect2(BUTTONS.position + Vector2(i * (width + 16.0), 0), Vector2(width, BUTTONS.size.y))
+-		Look.button(self, box, [LABELS[first + i]], [48], first + i == choice)
++		Look.choice(self, box, first + i == choice)
++		Look.line(self, Look.SEMIBOLD, LABELS[first + i], Vector2(box.position.x, box.get_center().y), 48, Look.on_choice(first + i == choice), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+diff --git a/src/plunger.gd b/src/plunger.gd
+new file mode 100644
+index 0000000..3a8b2d0
+--- /dev/null
++++ b/src/plunger.gd
+@@ -0,0 +1,83 @@
++extends RefCounted
++## Turns the position of a real spring plunger into a pull and a shot. Knows nothing about
++## devices: feed it every reported position, from 0 at rest to 1 all the way back.
++
++enum { NOTHING, PULL, SHOT, EASED }
++## Closer to rest than this is no pull.
++const SLACK := 0.12
++const HOME := 0.06
++## A released plunger is home in about 30 ms. A hand that eases it back needs ten times as long.
++const SNAP := 60
++## Afterwards the spring bounces, almost as far as it was pulled.
++const BOUNCE := 700
++## A short, a longer and a full pull choose from different tables. Where one zone ends and the
++## next begins, for one, two and three of them.
++const ZONES := [[], [0.55], [0.4, 0.75]]
++
++## Where it is now, and where it was held when it was let go.
++var pull := 0.0
++var held := 0.0
++var _pulling := false
++var _ignoring := false
++var _deaf_until := 0
++## Times and positions of the last moments.
++var _track: Array[Vector2] = []
++
++
++func move(at: float, now: int) -> int:
++	at = clampf(at, 0.0, 1.0)
++	if _ignoring and at < SLACK:
++		_ignoring = false
++		_deaf_until = now + BOUNCE
++	if _ignoring or now < _deaf_until:
++		return NOTHING
++	if not _pulling and at < SLACK:
++		_track.clear()
++		return NOTHING
++	_track.append(Vector2(now, at))
++	while _track.size() > 2 and _track[1].x <= now - SNAP * 2:
++		_track.pop_front()
++	_pulling = true
++	pull = at
++	var before := _at(now - SNAP)
++	# It stood still or was still on its way back, and suddenly half of the way is gone.
++	if before >= SLACK and at <= before * 0.5 and before >= _at(now - SNAP * 2) * 0.85:
++		held = before
++		for mark in _track:
++			held = maxf(held, mark.y)
++		_deaf_until = now + BOUNCE
++		_rest()
++		return SHOT
++	if at <= HOME:
++		_rest()
++		return EASED
++	return PULL
++
++
++static func zone(at: float, count := 3) -> int:
++	return ZONES[count - 1].filter(func(limit): return at >= limit).size()
++
++
++## Nothing counts until the plunger has been at rest once, for example after a game.
++func ignore() -> void:
++	_ignoring = true
++	_rest()
++
++
++func is_pulled() -> bool:
++	return _pulling
++
++
++func _rest() -> void:
++	_pulling = false
++	pull = 0.0
++	_track.clear()
++
++
++## A device only reports changes, so a report counts until the next one.
++func _at(time: int) -> float:
++	var value := 0.0
++	for mark in _track:
++		if mark.x <= time:
++			value = mark.y
++	return value
+diff --git a/src/wall.gd b/src/wall.gd
+index b885a84..6062e9d 100644
+--- a/src/wall.gd
++++ b/src/wall.gd
+@@ -26,7 +26,7 @@ const GLOOM := [0.0, 0.6, 1.0]
+ const DARKEST := 0.33
+ const HALO := 16.0
+ ## The apron covers this much of the wall at the sides.
+-const COVERED := 0.0
++const COVERED := 34.0
+ 
+ var art: Art
+ var sections: Array[Dictionary] = []
+diff --git a/tests/plunger.gd b/tests/plunger.gd
+new file mode 100644
+index 0000000..1e84bc0
+--- /dev/null
++++ b/tests/plunger.gd
+@@ -0,0 +1,65 @@
++extends SceneTree
++## godot --headless --path . -s tests/plunger.gd
++
++const Plunger := preload("res://src/plunger.gd")
++## The device reports every 6 ms and swallows changes under 5 %.
++const REPORT := 6
++var checks := 0
++var failures := 0
++
++
++func _initialize() -> void:
++	for frame in [7, 16, 33]:
++		for depth in [0.2, 0.5, 0.9, 1.0]:
++			for late in 5:
++				var shot := _play(func(t): return depth * minf(1.0, t / 300.0) if t < 900 + late else _spring(depth, t - 900 - late), frame)
++				_check(shot.said == [Plunger.SHOT] and absf(shot.held - depth) < 0.06, "one shot from %.1f, frames of %d ms: %s" % [depth, frame, shot])
++			for over in [300, 600, 1500]:
++				var eased := _play(func(t): return depth * minf(1.0, t / 300.0) if t < 900 else depth * maxf(0.0, 1.0 - (t - 900) / float(over)), frame)
++				_check(eased.said == [Plunger.EASED], "eased back from %.1f in %d ms, frames of %d ms: %s" % [depth, over, frame, eased])
++		var later := _play(func(t): return 0.9 if t < 600 else 0.9 - 0.5 * minf(1.0, (t - 600) / 250.0) if t < 1300 else _spring(0.4, t - 1300), frame)
++		_check(later.said == [Plunger.SHOT] and absf(later.held - 0.4) < 0.06, "shoots from where it was held last: %s" % later)
++		var quick := _play(func(t): return 0.8 * t / 180.0 if t < 180 else _spring(0.8, t - 180), frame)
++		_check(quick.said == [Plunger.SHOT] and quick.held > 0.7, "pulled and let go at once: %s" % quick)
++		var shaken := _play(func(t): return 0.1 if int(t / 50) % 2 else 0.0, frame)
++		_check(shaken.said.is_empty(), "small movements are nothing: %s" % shaken)
++	for count in [1, 2, 3]:
++		var zones := [0.12, 0.39, 0.4, 0.54, 0.55, 0.74, 0.75, 1.0].map(func(at): return Plunger.zone(at, count))
++		_check(zones == [[], [0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 1, 1, 1], [0, 0, 1, 1, 1, 1, 2, 2]][count], "%d zones: %s" % [count, zones])
++	var held := Plunger.new()
++	held.ignore()
++	_check(held.move(0.9, 1000) == Plunger.NOTHING and held.move(0.0, 1040) == Plunger.NOTHING, "a plunger that was held during a game does nothing")
++	_check(held.move(0.7, 1070) == Plunger.NOTHING, "nor does its bounce")
++	_check(held.move(0.0, 1100) == Plunger.NOTHING and held.move(0.5, 2000) == Plunger.PULL, "until it has been at rest")
++	print("%d checks, %d failures" % [checks, failures])
++	quit(int(failures > 0))
++
++
++## Home after 30 ms, then bouncing back to 84 % and fading.
++func _spring(from: float, t: float) -> float:
++	return from * absf(cos(t / 30.0 * PI / 2)) * pow(0.84, floorf((t / 30.0 + 1.0) / 2.0)) if t < 600 else 0.0
++
++
++## All reports of a frame arrive together, with the time of the frame.
++func _play(curve: Callable, frame: int) -> Dictionary:
++	var plunger := Plunger.new()
++	var said := []
++	var last := 0.0
++	var held := 0.0
++	for t in range(0, 3000, REPORT):
++		var at := snappedf(curve.call(t), 0.05)
++		if at == last:
++			continue
++		last = at
++		var what := plunger.move(at, 1000 + ceili(float(t) / frame) * frame)
++		if what in [Plunger.SHOT, Plunger.EASED]:
++			said.append(what)
++			held = plunger.held
++	return {"said": said, "held": held}
++
++
++func _check(ok: bool, what: String) -> void:
++	checks += 1
++	if not ok:
++		failures += 1
++		printerr("FAIL ", what)
+diff --git a/tests/shots.gd b/tests/shots.gd
+index 59f0af9..4deb8ca 100644
+--- a/tests/shots.gd
++++ b/tests/shots.gd
+@@ -64,6 +64,11 @@ func _run() -> void:
+ 			app.sheet.problem = action.substr(4).replace("_", " ")
+ 		elif action.begins_with("busy:"):
+ 			app.sheet.busy = action.substr(5)
++		elif action.begins_with("pull:"):
++			app.console.pull = action.substr(5).to_float()
++			app.console.queue_redraw()
++			app.wall.dusk = 0.45
++			app.wall.queue_redraw()
+ 		elif action == "rush":
+ 			# As if the flipper had been held for two seconds, without the next step.
+ 			app.hold(1)

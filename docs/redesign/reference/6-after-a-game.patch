@@ -1,0 +1,125 @@
+diff --git a/src/app.gd b/src/app.gd
+index 98c05fa..d420b10 100644
+--- a/src/app.gd
++++ b/src/app.gd
+@@ -8,6 +8,8 @@ signal changed
+ signal play(game: Game, version: Dictionary)
+ signal leave
+ signal shutdown
++## Two lit rows on the backglass, or none.
++signal says(rows: PackedStringArray)
+ 
+ const Game := preload("res://src/game.gd")
+ const Library := preload("res://src/library.gd")
+@@ -193,6 +195,7 @@ func _exit() -> void:
+ 	if leaving.visible:
+ 		leaving.visible = false
+ 	elif sheet.is_open():
++		_forget_game()
+ 		sheet.close(wall.lit_rect())
+ 	elif can_play:
+ 		leaving.open()
+@@ -247,6 +250,7 @@ func _act_on_sheet(action: String) -> void:
+ 			var chosen: Dictionary = sheet.choices()[sheet.choice]
+ 			sheet.problem = ""
+ 			if chosen.id == Sheet.PLAY:
++				_forget_game()
+ 				sheet.busy = "Starting"
+ 				sheet.patience = "Pinball Arcade needs about a minute." if chosen.version.section == Launch.MENU_WALK else ""
+ 				sheet.queue_redraw()
+@@ -267,9 +271,11 @@ func _choose(id: int) -> void:
+ 			sheet.queue_redraw()
+ 			_refill()
+ 		Sheet.MAKER:
++			_forget_game()
+ 			show_view(Views.MAKERS, game)
+ 			sheet.close(wall.lit_rect())
+ 		Sheet.DECADE:
++			_forget_game()
+ 			show_view(Views.DECADES, game)
+ 			sheet.close(wall.lit_rect())
+ 
+@@ -279,6 +285,10 @@ func played(version: Dictionary, seconds: int, reason := "") -> void:
+ 	var game := sheet.game
+ 	sheet.busy = ""
+ 	sheet.problem = reason
++	sheet.choice = 0
++	if reason.is_empty() and seconds >= History.SHORTEST:
++		sheet.after = maxi(1, roundi(seconds / 60.0))
++		says.emit(PackedStringArray(["GAME", "OVER"]))
+ 	if history and reason.is_empty():
+ 		if not history.add(game, version, seconds):
+ 			sheet.problem = "This visit could not be saved in the play history."
+@@ -286,6 +296,12 @@ func played(version: Dictionary, seconds: int, reason := "") -> void:
+ 	sheet.queue_redraw()
+ 
+ 
++func _forget_game() -> void:
++	if sheet.after:
++		sheet.after = 0
++		says.emit(PackedStringArray())
++
++
+ ## Favourites have their own section, so the wall behind the sheet changes.
+ func _refill() -> void:
+ 	if view != Views.MINE:
+diff --git a/src/main.gd b/src/main.gd
+index a6ba1d2..f330747 100644
+--- a/src/main.gd
++++ b/src/main.gd
+@@ -87,6 +87,7 @@ func _ready() -> void:
+ 	glass.art = art
+ 	app.lit.connect(glass.show_table)
+ 	app.changed.connect(glass.refresh)
++	app.says.connect(_say_lit)
+ 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
+ 	_cabinet = "--desktop" not in args
+ 	runner.said.connect(_on_runner)
+@@ -142,6 +143,11 @@ func _prepare_only() -> void:
+ 	get_tree().quit()
+ 
+ 
++func _say_lit(rows: PackedStringArray) -> void:
++	glass.word = rows
++	glass.refresh()
++
++
+ ## Comparing thousands of files takes a moment, so it happens on the side.
+ func _start_preparing() -> void:
+ 	_planning = WorkerThreadPool.add_task(prepare.plan.bind(library.games), false, "Compare pictures")
+diff --git a/src/sheet.gd b/src/sheet.gd
+index fdec040..1091c91 100644
+--- a/src/sheet.gd
++++ b/src/sheet.gd
+@@ -51,6 +51,7 @@ func open(new_game: Game, from: Rect2) -> void:
+ 	busy = ""
+ 	patience = ""
+ 	refusal = ""
++	after = 0
+ 	_playable.clear()
+ 	for version in game.versions:
+ 		var reason: String = ask.call(version)
+diff --git a/tests/run.gd b/tests/run.gd
+index e51897f..ad51188 100644
+--- a/tests/run.gd
++++ b/tests/run.gd
+@@ -889,11 +889,19 @@ func _playing() -> void:
+ 	same([app.sheet.busy, app.sheet.problem, app.sheet.game.starts], ["", "It did not start.", 0], "says what happened")
+ 	app.act("start")
+ 	same([asked.size(), app.sheet.problem], [2, ""], "and tries again")
++	var said := []
++	app.says.connect(func(rows): said.append(" ".join(rows)))
++	app.played(app.sheet.game.versions[0], 20)
++	same([app.sheet.after, said], [0, []], "a short look is no game")
++	app.act("start")
++	app.sheet.choice = 1
+ 	app.played(app.sheet.game.versions[0], 200)
+ 	same([app.sheet.game.starts, app.wall.current().title], [1, "The Walking Dead"], "played")
++	same([app.sheet.after, app.sheet.choice, said], [3, 0, ["GAME OVER"]], "says how long, and offers another go")
+ 	same(app.wall.sections[app.wall.section()].name, "Recently played", "the wall behind it is up to date")
+ 	app.act("exit")
+ 	same([app.sheet.is_open(), app.leaving.visible], [false, false], "exit closes the table")
++	same([app.sheet.after, said[-1]], [0, ""], "and the game is forgotten")
+ 	app.show_view(Views.LETTERS, _game(app.library, "Gold Strike"))
+ 	app.act("start")
+ 	same(app.sheet._playable.map(func(v): return v.note), ["", "Margoni"], "two versions of one program")

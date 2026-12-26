@@ -1,0 +1,776 @@
+diff --git a/src/app.gd b/src/app.gd
+index 6b6ca55..92747a3 100644
+--- a/src/app.gd
++++ b/src/app.gd
+@@ -24,7 +24,16 @@ const Leave := preload("res://src/leave.gd")
+ const SIZE := Vector2(1080, 1920)
+ const CONSOLE := 368.0
+ ## Holding a flipper: seconds held, then steps per second and tables per step.
+-const HOLD := [[0.32, 10.0, 1], [1.3, 20.0, 1], [2.8, 14.0, 4]]
++const HOLD := [[0.32, 7.0, 1], [1.3, 20.0, 1], [2.8, 14.0, 4]]
++## Holding Tilt: seconds until it repeats, then sections per second.
++const HOLD_TILT := [0.4, 5.0]
++## A wall that changes more than three times a second flashes. Steps closer together than this
++## make it darker, whichever control they come from.
++const PAUSE := 0.35
++## A jump to another section changes everything at once.
++const PAUSE_JUMP := 0.5
++## Steps closer together than this need the darkest wall.
++const FAST := 0.14
+ 
+ var library: Library
+ var art: Art
+@@ -38,8 +47,14 @@ var console := Console.new()
+ var sheet := Sheet.new()
+ var leaving := Leave.new()
+ var problem := ""
++## Controls that are held, as direction and whether it is Tilt. The one pressed last counts.
++var _down: Array[Vector2i] = []
+ var _held := 0
+ var _held_for := 0.0
++var _by_section := false
++var _since_step := 1.0
++var _gap := PAUSE
++var _row := 0
+ var _due := 0.0
+ 
+ 
+@@ -154,22 +169,25 @@ func act(action: String) -> void:
+ 		"previous", "next":
+ 			if view == Views.SURPRISE:
+ 				show_view(view)
++				_pace(true)
+ 			else:
+ 				moved = wall.jump(1 if action == "next" else -1)
+ 		"launch":
+-			_held = 0
++			let_go()
+ 			var next := (view + 1) % Views.NAMES.size()
+ 			show_view(next, null if next == Views.RATINGS else wall.current())
++			_pace(true)
+ 		"start":
+-			_held = 0
++			let_go()
+ 			sheet.open(wall.current(), wall.lit_rect())
+ 	if moved:
+ 		_moved()
++		_pace(action in ["previous", "next"])
+ 
+ 
+ ## One step back: out of a question, out of a table, out of Inlane.
+ func _exit() -> void:
+-	_held = 0
++	let_go()
+ 	if sheet.busy or leaving.waiting:
+ 		return
+ 	if leaving.visible:
+@@ -274,33 +292,70 @@ func _refill() -> void:
+ 	show_view(view, game, section)
+ 
+ 
+-## Flippers repeat while they are held, slowly at first.
+-func hold(direction: int) -> void:
+-	_held = direction
++## Darkens the wall when steps follow each other too fast. _process brings the light back.
++func _pace(jump := false) -> void:
++	if _since_step > (PAUSE_JUMP if jump else PAUSE):
++		_row = 0
++		_gap = PAUSE
++		wall.pace = Wall.Pace.REST
++	else:
++		_gap = lerpf(_gap, _since_step, 0.4)
++	_since_step = 0.0
++	_row += 1
++	if jump and _row > 1 or _row > 3 and _gap < FAST:
++		wall.pace = Wall.Pace.RUSH
++	elif _row > 3 and wall.pace == Wall.Pace.REST:
++		wall.pace = Wall.Pace.SCAN
++
++
++## Flippers and Tilt repeat while they are held. Flippers start slowly.
++func hold(direction: int, by_section := false) -> void:
++	_down.erase(Vector2i(direction, int(by_section)))
++	_down.append(Vector2i(direction, int(by_section)))
++	_repeat()
++
++
++func _repeat() -> void:
++	_held = _down[-1].x if not _down.is_empty() else 0
++	_by_section = not _down.is_empty() and _down[-1].y == 1
+ 	_held_for = 0.0
+-	_due = HOLD[0][0]
++	_due = HOLD_TILT[0] if _by_section else HOLD[0][0]
+ 
+ 
+ func let_go() -> void:
++	_down.clear()
+ 	_held = 0
+ 
+ 
+-func release(direction: int) -> void:
+-	if _held == direction:
+-		_held = 0
++func release(direction: int, by_section := false) -> void:
++	var control := Vector2i(direction, int(by_section))
++	var leads := not _down.is_empty() and _down[-1] == control
++	_down.erase(control)
++	if leads:
++		_repeat()
+ 
+ 
+ func _process(delta: float) -> void:
++	_since_step += delta
++	if _held == 0 and _since_step > PAUSE_JUMP:
++		wall.pace = Wall.Pace.REST
+ 	if _held == 0 or problem or sheet.is_open() or leaving.visible:
+ 		return
+ 	_held_for += delta
+ 	if _held_for < _due:
+ 		return
++	if _by_section:
++		_due = _held_for + 1.0 / HOLD_TILT[1]
++		if wall.sections.size() > 1 and wall.jump(_held):
++			_moved()
++			_pace(true)
++		return
+ 	var pace: Array = HOLD[0]
+ 	for stage in HOLD:
+ 		if _held_for >= stage[0]:
+ 			pace = stage
+ 	_due = _held_for + 1.0 / pace[1]
++	wall.pace = Wall.Pace.RUSH if _held_for >= HOLD[1][0] else Wall.Pace.SCAN
+ 	if wall.step(_held * pace[2], false):
+ 		_moved()
+ 
+diff --git a/src/art.gd b/src/art.gd
+index 84b2a1f..2795004 100644
+--- a/src/art.gd
++++ b/src/art.gd
+@@ -18,11 +18,14 @@ const LARGE := ["full", "logo", "glass"]
+ const KEEP := 12
+ const AT_ONCE := 8
+ const UPLOADS := 6
++## How far a logo's shadow reaches beyond the logo.
++const SHADOW := 24
+ 
+ var folder := ""
+ var _ready_ones := {}
+ ## What a picture says about itself: its exposure, or the panel colour of a logo.
+ var _traits := {}
++var _shadows := {}
+ var _missing := {}
+ var _revision := 0
+ var _waiting: Array[String] = []
+@@ -58,6 +61,11 @@ func panel(game: Game) -> Color:
+ 	return _traits.get(Prepare.file_id(game) + FILES.mark, Look.PANEL)
+ 
+ 
++## Lies under the logo, so that it stands out from any playfield.
++func shadow(game: Game) -> Texture2D:
++	return _shadows.get(Prepare.file_id(game) + FILES.mark)
++
++
+ ## New pictures may have been written for tables that had none.
+ func forget_missing() -> void:
+ 	_missing.clear()
+@@ -91,6 +99,8 @@ func _take(item: Dictionary) -> void:
+ 			_missing[name] = true
+ 	else:
+ 		_ready_ones[name] = ImageTexture.create_from_image(item.image)
++		if item.shadow:
++			_shadows[name] = ImageTexture.create_from_image(item.shadow)
+ 		if item.trait != null:
+ 			_traits[name] = item.trait
+ 		if size in LARGE:
+@@ -121,8 +131,9 @@ func _read(name: String, revision: int) -> void:
+ 		trait_ = Pictures.exposure(image, 0.95)
+ 	elif image and name.ends_with(FILES.mark) and not FileAccess.file_exists(path.trim_suffix(FILES.mark) + FILES.tile):
+ 		trait_ = Pictures.panel(image)
++	var dark: Image = _shadow(image) if image and name.ends_with(FILES.mark) else null
+ 	_lock.lock()
+-	_loaded.append({"name": name, "image": image, "trait": trait_, "revision": revision})
++	_loaded.append({"name": name, "image": image, "trait": trait_, "revision": revision, "shadow": dark})
+ 	_lock.unlock()
+ 
+ 
+@@ -131,3 +142,19 @@ func _exit_tree() -> void:
+ 	for name: String in _loading:
+ 		WorkerThreadPool.wait_for_task_completion(_loading[name])
+ 	_loading.clear()
++
++
++## A soft dark copy of the logo's own shape. A quarter of the size is enough for a blur.
++static func _shadow(logo: Image) -> Image:
++	var dark := logo.duplicate() as Image
++	dark.convert(Image.FORMAT_RGBA8)
++	dark.adjust_bcs(0.0, 1.0, 1.0)
++	var room := Image.create_empty(dark.get_width() + SHADOW * 2, dark.get_height() + SHADOW * 2, false, Image.FORMAT_RGBA8)
++	room.blit_rect(dark, Rect2i(Vector2i.ZERO, dark.get_size()), Vector2i(SHADOW, SHADOW))
++	var full := (room.get_size() / 4).max(Vector2i(2, 2))
++	room.resize(maxi(2, room.get_width() / 10), maxi(2, room.get_height() / 10), Image.INTERPOLATE_BILINEAR)
++	room.resize(full.x, full.y, Image.INTERPOLATE_CUBIC)
++	var out := Image.create_empty(full.x, full.y, false, Image.FORMAT_RGBA8)
++	for i in 3:
++		out.blend_rect(room, Rect2i(Vector2i.ZERO, full), Vector2i.ZERO)
++	return out
+diff --git a/src/main.gd b/src/main.gd
+index 5d899c3..a6ba1d2 100644
+--- a/src/main.gd
++++ b/src/main.gd
+@@ -383,9 +383,9 @@ func _key(event: InputEventKey) -> void:
+ 		KEY_DOWN:
+ 			_press("down", event.pressed)
+ 		KEY_CTRL:
+-			_press("previous", event.pressed)
++			_tilt(-1, event.pressed)
+ 		KEY_ALT:
+-			_press("next", event.pressed)
++			_tilt(1, event.pressed)
+ 		KEY_1, KEY_ENTER:
+ 			_press("start", event.pressed)
+ 		KEY_SPACE:
+@@ -408,6 +408,14 @@ func _flipper(direction: int, pressed: bool) -> void:
+ 		app.release(direction)
+ 
+ 
++func _tilt(direction: int, pressed: bool) -> void:
++	if pressed:
++		app.act("next" if direction > 0 else "previous")
++		app.hold(direction, true)
++	else:
++		app.release(direction, true)
++
++
+ ## The trackball moves in all directions, the spinner from table to table like a held flipper.
+ func _turn(by: Vector2) -> void:
+ 	if by == Vector2.ZERO or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+diff --git a/src/views.gd b/src/views.gd
+index 1ad0728..197ab08 100644
+--- a/src/views.gd
++++ b/src/views.gd
+@@ -24,16 +24,26 @@ static func arrange(view: int, games: Array[Game]) -> Array[Dictionary]:
+ 			return _makers(games)
+ 		RATINGS:
+ 			var ranked := games.duplicate()
+-			ranked.sort_custom(func(a, b): return a.rating > b.rating if a.rating != b.rating else Library.before(a, b))
++			# One person's stars must not outrank the machines that hundreds of people rated.
++			ranked.sort_custom(func(a, b):
++				if _rank(a) != _rank(b):
++					return _rank(a) < _rank(b)
++				return a.rating > b.rating if a.rating != b.rating else Library.before(a, b))
+ 			return _grouped(ranked, _band)
+ 	var mixed := games.duplicate()
+ 	mixed.shuffle()
+ 	return [_section("Surprise me", mixed)]
+ 
+ 
++static func _rank(game: Game) -> int:
++	return 2 if game.rating == 0 else int(game.rating_source != "IPDB")
++
++
+ static func _band(game: Game) -> String:
+ 	if game.rating == 0:
+ 		return "Unrated"
++	if game.rating_source != "IPDB":
++		return "PinballX stars"
+ 	if game.rating >= 9:
+ 		return "9–10"
+ 	if game.rating < 6:
+diff --git a/src/wall.gd b/src/wall.gd
+index d5a193c..b885a84 100644
+--- a/src/wall.gd
++++ b/src/wall.gd
+@@ -14,21 +14,35 @@ const HEADING := 118.0
+ ## More room above a heading than below it, so that it belongs to what follows.
+ const BETWEEN := 64.0
+ const GROW := 0.12
+-## Unlit tables are a little darker, but every playfield can still be recognised.
+-const DIM := 0.72
+-const HALO := 10.0
++## The lit table lights its neighbours. Far tables are darker, but every one can still be recognised.
++const NEAR := 0.94
++const FAR := 0.62
++## While tables rush past, their pictures would flash. They go dark, and a large sign says where
++## you are. SCAN is the slow start of a held flipper.
++enum Pace { REST, SCAN, RUSH }
++const GLOOM := [0.0, 0.6, 1.0]
++## The brightness left at the darkest. A change of 0.33 in the picture is less than a tenth of
++## full luminance, which does not count as a flash.
++const DARKEST := 0.33
++const HALO := 16.0
++## The apron covers this much of the wall at the sides.
++const COVERED := 0.0
+ 
+ var art: Art
+ var sections: Array[Dictionary] = []
+ var cells: Array[Dictionary] = []
+ var index := 0
++var pace := Pace.REST
++var gloom := 0.0
++## Dimmed for a question or the plunger, 1 is normal.
++var dusk := 1.0
+ var scroll := 0.0
+ var _starts := PackedInt32Array()
+ var _headings: Array[Dictionary] = []
+ var _length := 0.0
+ var _glow := {}
+ var _show_ratings := false
+-## Only behind the logo. The playfield above it stays clear.
++## Only behind a name that stands in for a missing logo.
+ var _shade := Look.shade(Color(0.03, 0.03, 0.04, 0.0), Color(0.03, 0.03, 0.04, 0.78), 0.6)
+ 
+ 
+@@ -158,11 +172,14 @@ func _wanted() -> float:
+ 	if cells.is_empty():
+ 		return 0.0
+ 	var tile: Rect2 = cells[index].rect
+-	return clampf(tile.get_center().y - size.y * 0.5, 0.0, maxf(0.0, _length - size.y + GAP))
++	return clampf(tile.get_center().y - size.y * 0.5, 0.0, maxf(0.0, _length + COVERED - size.y + GAP))
+ 
+ 
+ func _process(delta: float) -> void:
+ 	var moving := false
++	if gloom != GLOOM[pace]:
++		gloom = move_toward(gloom, GLOOM[pace], delta / (0.24 if pace == Pace.REST else 0.12))
++		moving = true
+ 	var wanted := _wanted()
+ 	if absf(wanted - scroll) > 0.5:
+ 		scroll = lerpf(scroll, wanted, 1.0 - exp(-16.0 * delta))
+@@ -189,20 +206,21 @@ func _rect(at: int, glow: float) -> Rect2:
+ 	var growth := TILE * GROW * glow
+ 	tile = Rect2(tile.position - growth / 2, tile.size + growth)
+ 	# A tile at the edge grows inwards.
+-	tile.position.x = clampf(tile.position.x, 8.0, size.x - 8.0 - tile.size.x)
++	tile.position.x = clampf(tile.position.x, 16.0, size.x - 16.0 - tile.size.x)
+ 	return tile
+ 
+ 
+ func _draw() -> void:
+-	for heading in _headings:
++	for number in _headings.size():
++		var heading: Dictionary = _headings[number]
+ 		var y: float = heading.y - scroll + 48
+ 		if y < -HEADING or y > size.y + HEADING:
+ 			continue
+ 		var room := size.x - MARGIN * 2
+ 		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
+-		var beside := room - Look.width(Look.MEDIUM, count, 34) - 32
+-		Look.line(self, Look.BOLD, heading.name, Vector2(MARGIN, y), Look.fitted(Look.BOLD, heading.name, beside, 58, 30), Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, beside)
+-		Look.line(self, Look.MEDIUM, count, Vector2(MARGIN, y), 34, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, room)
++		var beside := room - Look.width(Look.MEDIUM, count, 40) - 32
++		Look.line(self, Look.lamp(), heading.name, Vector2(MARGIN, y), Look.fitted(Look.lamp(), heading.name, beside, 68, 30), Look.LIT if number == section() else Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, beside)
++		Look.line(self, Look.MEDIUM, count, Vector2(MARGIN, y), 40, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, room)
+ 	var lit: Array[int] = []
+ 	for at in cells.size():
+ 		var y: float = cells[at].rect.position.y - scroll
+@@ -217,6 +235,11 @@ func _draw() -> void:
+ 	lit.sort_custom(func(a, b): return _glow[a] < _glow[b])
+ 	for at in lit:
+ 		_draw_tile(at, _glow[at])
++	var sign_ := smoothstep(0.65, 1.0, gloom)
++	if sign_ > 0.0:
++		var name_: String = sections[section()].name
++		var points := Look.fitted(Look.lamp(850), name_, size.x - 120, 560, 120)
++		Look.line(self, Look.lamp(850), name_, Vector2(0, size.y * 0.46), points, Color(Look.LIT, sign_), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+ 
+ 
+ func _draw_tile(at: int, glow: float) -> void:
+@@ -230,20 +253,29 @@ func _draw_tile(at: int, glow: float) -> void:
+ 	var detail := not art.may_have(game, "tile") and not art.may_have(game, "mark")
+ 	if detail:
+ 		picture = art.texture(game, "detail")
+-	draw_rect(box, Look.PANEL if picture else art.panel(game))
+-	var light := art.exposure(game, "detail" if detail else "tile") * lerpf(DIM, 1.0, glow)
++	var under := Look.PANEL if picture else art.panel(game)
++	var dark := lerpf(1.0, DARKEST, gloom) * dusk
++	draw_rect(box, Color(under.r * dark, under.g * dark, under.b * dark))
++	var way: Vector2 = cells[at].rect.get_center() - cells[index].rect.get_center()
++	var away := smoothstep(0.8, 3.4, (way / (TILE + Vector2.ONE * GAP)).length())
++	var light := art.exposure(game, "detail" if detail else "tile") * lerpf(lerpf(NEAR, FAR, away), 1.0, glow) * dark
+ 	if picture:
+ 		draw_texture_rect(picture, box, false, Color(light, light, light))
+ 	var words := Rect2(box.position + Vector2(8, 0) * scale, box.size - Vector2(16, 0) * scale)
+ 	if picture:
+-		var foot := Rect2(box.position.x, box.position.y + box.size.y * 0.5, box.size.x, box.size.y * 0.5)
+-		draw_texture_rect(_shade, foot, false)
++		if mark == null:
++			draw_texture_rect(_shade, Rect2(box.position.x, box.get_center().y, box.size.x, box.size.y * 0.5), false)
+ 		words = Rect2(words.position.x, box.end.y - 162 * scale, words.size.x, 152 * scale)
+ 	if mark:
+ 		var place := Look.placed(mark.get_size(), words, scale)
+ 		if picture:
+ 			place.position.y = words.end.y - place.size.y
+-		draw_texture_rect(mark, place, false, Color(1, 1, 1, lerpf(0.88, 1.0, glow)))
++			var shadow := art.shadow(game)
++			if shadow:
++				var margin := place.size / mark.get_size() * Art.SHADOW
++				draw_texture_rect(shadow, Rect2(place.position - margin, place.size + margin * 2), false)
++		var on := lerpf(lerpf(1.0, 0.75, away), 1.0, glow) * dark
++		draw_texture_rect(mark, place, false, Color(on, on, on))
+ 	else:
+ 		# A name also stands in for the artwork while it loads.
+ 		_draw_title(game.title, words, scale, picture != null)
+@@ -253,24 +285,21 @@ func _draw_tile(at: int, glow: float) -> void:
+ 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
+ 		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65))
+ 		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale)
++	glow *= 1.0 - smoothstep(0.65, 1.0, gloom)
+ 	if glow > 0.0:
+-		draw_rect(box.grow(1), Color(Look.LIT, glow), false, 7.0)
++		draw_rect(box.grow(4), Color(0, 0, 0, glow), false, 6.0)
++		draw_rect(box.grow(10), Color(Look.LIT, glow), false, 10.0)
+ 
+ 
+-## In Ratings the exact score and its source are useful before selecting a table.
++## In Ratings the score is what you compare. The heading says where it comes from.
+ func _draw_rating(game: Game, box: Rect2, scale: float) -> void:
+-	var points := roundi(28 * scale)
++	var points := roundi(44 * scale)
+ 	var score := "%.1f" % game.rating
+-	var value_width := Look.width(Look.BOLD, score, points + 7)
+-	var source_width := Look.width(Look.MEDIUM, game.rating_source, points)
+-	var width := source_width + value_width + 30 * scale
++	var width := Look.width(Look.BOLD, score, points) + 24 * scale
+ 	# Stay below the frame of a selected table in the preceding row.
+-	var plate := Rect2(box.end.x - width, box.position.y + 16 * scale, width, 48 * scale)
++	var plate := Rect2(box.end.x - width, box.position.y + 16 * scale, width, 58 * scale)
+ 	draw_rect(plate, Color(Look.INK, 0.94))
+-	var at := Vector2(plate.position.x + 10 * scale, plate.get_center().y)
+-	Look.line(self, Look.MEDIUM, game.rating_source, at, points, Look.QUIET)
+-	at.x += source_width + 10 * scale
+-	Look.line(self, Look.BOLD, score, at, points + 7, Look.LIT)
++	Look.line(self, Look.BOLD, score, plate.position + Vector2(12 * scale, plate.size.y / 2), points, Look.LIT)
+ 
+ 
+ func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void:
+diff --git a/tests/flash.gd b/tests/flash.gd
+new file mode 100644
+index 0000000..7181ca3
+--- /dev/null
++++ b/tests/flash.gd
+@@ -0,0 +1,134 @@
++extends SceneTree
++## Runs along the wall with every control and measures how much of the wall flashes, after WCAG 2.2, 2.3.1.
++## Needs a screen: godot --path . --fixed-fps 60 -s tests/flash.gd -- PINBALLX_FOLDER PICTURES
++## This is a rough check with our own code and not a certified test such as Harding's.
++
++const App := preload("res://src/app.gd")
++const Art := preload("res://src/art.gd")
++const Library := preload("res://src/library.gd")
++const Store := preload("res://src/store.gd")
++## Three times halved, so that every pixel counts.
++const CELL := 8
++const GRID := Vector2i(1080 / CELL, 1552 / CELL)
++## Ten degrees of the player's view are about 288 pixels wide near the apron.
++const FIELD := 18
++## Seconds after the press, and what the flipper does then.
++const PARTS := [[0.37, 1.3, "slow"], [1.35, 2.8, "fast"], [2.85, 4.8, "fastest"]]
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var args := OS.get_cmdline_user_args()
++	var library := Library.new()
++	library.open(args[0])
++	var art := Art.new()
++	art.folder = args[1]
++	root.add_child(art)
++	var app := App.new()
++	app.library = library
++	app.art = art
++	app.store = Store.new("user://flash-favourites.cfg")
++	var screen := SubViewport.new()
++	screen.size = Vector2i(1080, 1920)
++	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	screen.add_child(app)
++	root.add_child(screen)
++	app.show_view(app.Views.LETTERS)
++	app.settle()
++	for cell in app.wall.cells.slice(0, 420):
++		for size in ["tile", "mark"]:
++			art.texture(cell.game, size)
++	while not (art._waiting.is_empty() and art._loading.is_empty() and art._loaded.is_empty()):
++		await process_frame
++	var frames: Array[PackedFloat32Array] = []
++	app.act("right")
++	app.hold(1)
++	for i in 290:
++		await process_frame
++		frames.append(_luminance(screen.get_texture().get_image()))
++	var failed := false
++	for part in PARTS:
++		failed = _judge(part[2], frames.slice(int(part[0] * 60), int(part[1] * 60))) or failed
++	app.let_go()
++	app.wall.select(0)
++	app.settle()
++	for i in 60:
++		await process_frame
++	frames.clear()
++	app.act("next")
++	app.hold(1, true)
++	for i in 150:
++		await process_frame
++		frames.append(_luminance(screen.get_texture().get_image()))
++	failed = _judge("tilt", frames) or failed
++	app.let_go()
++	# Frames between two steps: tapping a flipper, turning the spinner, spinning it hard.
++	for run in [["tapping", "right", 12], ["spinner", "spin_right", 7], ["fast spinner", "spin_right", 3], ["launch", "launch", 15]]:
++		app.wall.select(0)
++		app.settle()
++		for i in 60:
++			await process_frame
++		frames.clear()
++		for i in 180:
++			if i % run[2] == 0:
++				app.act(run[1])
++			await process_frame
++			frames.append(_luminance(screen.get_texture().get_image()))
++		failed = _judge(run[0], frames) or failed
++	quit(int(failed))
++
++
++func _judge(what: String, frames: Array[PackedFloat32Array]) -> bool:
++	var share := _worst_field(frames)
++	print("%s: %d%% of a 10 degree field flashes more than 3 times a second, 25%% is the limit" % [what, roundi(share * 100)])
++	return share > 0.25
++
++
++func _luminance(image: Image) -> PackedFloat32Array:
++	var row := image.get_region(Rect2i(0, 0, GRID.x * CELL, GRID.y * CELL))
++	# Godot converts to linear light in eight bits only, so that comes first.
++	row.convert(Image.FORMAT_RGB8)
++	row.srgb_to_linear()
++	row.convert(Image.FORMAT_RGBF)
++	for i in 3:
++		row.shrink_x2()
++	var light := PackedFloat32Array()
++	var data := row.get_data().to_float32_array()
++	for i in GRID.x * GRID.y:
++		light.append(data[i * 3] * 0.2126 + data[i * 3 + 1] * 0.7152 + data[i * 3 + 2] * 0.0722)
++	return light
++
++
++## A flash is a pair of opposite changes of at least a tenth, with the darker side below 0.8.
++func _worst_field(frames: Array[PackedFloat32Array]) -> float:
++	var often := PackedByteArray()
++	for at in GRID.x * GRID.y:
++		var turn := frames[0][at]
++		var way := 0
++		var changes := 0
++		for frame in frames:
++			var now := frame[at]
++			if way <= 0 and now - turn >= 0.1 and turn < 0.8 or way >= 0 and turn - now >= 0.1 and now < 0.8:
++				way = 1 if now > turn else -1
++				changes += 1
++				turn = now
++			elif way > 0:
++				turn = maxf(turn, now)
++			elif way < 0:
++				turn = minf(turn, now)
++		often.append(int(changes / 2.0 / (frames.size() / 60.0) > 3.0))
++	var worst := 0.0
++	for y in range(FIELD, GRID.y - FIELD, 6):
++		for x in range(FIELD, GRID.x - FIELD, 6):
++			var inside := 0
++			var flashing := 0
++			for v in range(-FIELD, FIELD + 1):
++				for u in range(-FIELD, FIELD + 1):
++					if u * u + v * v <= FIELD * FIELD:
++						inside += 1
++						flashing += often[(y + v) * GRID.x + x + u]
++			worst = maxf(worst, float(flashing) / inside)
++	return worst
+diff --git a/tests/keys.gd b/tests/keys.gd
+index 94dc6d3..5934d81 100644
+--- a/tests/keys.gd
++++ b/tests/keys.gd
+@@ -50,6 +50,11 @@ func _run() -> void:
+ 	same(wall.section(), 1, "right tilt")
+ 	tap(KEY_CTRL, KEY_LOCATION_LEFT)
+ 	same(wall.section(), 0, "left tilt")
++	key(KEY_ALT, true, KEY_LOCATION_LEFT)
++	same([app._held, app._by_section], [1, true], "tilt is held")
++	key(KEY_ALT, false, KEY_LOCATION_LEFT)
++	same(app._held, 0, "and let go")
++	tap(KEY_CTRL, KEY_LOCATION_LEFT)
+ 	key(KEY_1, true, KEY_LOCATION_UNSPECIFIED, true)
+ 	same(app.sheet.is_open(), false, "repeated key is ignored")
+ 	tap(KEY_1)
+diff --git a/tests/rest.gd b/tests/rest.gd
+new file mode 100644
+index 0000000..ead917f
+--- /dev/null
++++ b/tests/rest.gd
+@@ -0,0 +1,45 @@
++extends SceneTree
++## Counts how often the screens are drawn. The menu stands open for hours, so at rest it must
++## not draw at all. Needs a screen:
++## godot --path . -s tests/rest.gd -- --desktop --pinballx FOLDER --pictures FOLDER
++
++var main: Node
++var failures := 0
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++## Waits and returns how many frames were drawn meanwhile.
++func _drawn(seconds: float) -> int:
++	var before := Engine.get_frames_drawn()
++	await create_timer(seconds).timeout
++	return Engine.get_frames_drawn() - before
++
++
++func _expect(good: bool, what: String) -> void:
++	print("ok   " if good else "FAIL ", what)
++	failures += int(not good)
++
++
++func _run() -> void:
++	main = load("res://main.tscn").instantiate()
++	root.add_child(main)
++	# Pictures are compared and loaded first.
++	await create_timer(6.0).timeout
++	var still: int = await _drawn(2.0)
++	_expect(still <= 2, "%d frames in two seconds on the wall at rest" % still)
++	main.app.act("right")
++	main.app.hold(1)
++	var running: int = await _drawn(4.0)
++	main.app.release(1)
++	print("     %d frames a second while a flipper is held" % (running / 4))
++	await create_timer(3.0).timeout
++	still = await _drawn(2.0)
++	_expect(still <= 2, "%d frames in two seconds after a fast run" % still)
++	main.app.act("start")
++	await create_timer(3.0).timeout
++	still = await _drawn(2.0)
++	_expect(still <= 2, "%d frames in two seconds on an opened table" % still)
++	quit(failures)
+diff --git a/tests/run.gd b/tests/run.gd
+index cc4f5ba..f9238a0 100644
+--- a/tests/run.gd
++++ b/tests/run.gd
+@@ -209,8 +209,9 @@ func _ratings() -> void:
+ 		same(_game(library, title).rating_text(), "", "no mismatched, out-of-range or ambiguous rating for " + title)
+ 	var original := library.games.duplicate()
+ 	var sections := Views.arrange(Views.RATINGS, library.games)
+-	same(sections.map(func(s): return s.name), ["9–10", "8–8.9", "Unrated"], "ratings skip empty bands")
+-	same(sections[1].games.map(func(g): return g.title), ["The Ace", "Bee", "Cat"], "highest decimal rating first")
++	same(sections.map(func(s): return s.name), ["8–8.9", "PinballX stars", "Unrated"], "ratings skip empty bands")
++	same(sections[0].games.map(func(g): return g.title), ["The Ace", "Bee"], "highest decimal rating first")
++	same(sections[1].games.map(func(g): return g.title), ["Goat", "Cat"], "one person's stars come after all IPDB scores")
+ 	same(sections[-1].games.map(func(g): return g.title), ["Dog", "Eel", "Fox"], "unrated remain alphabetical")
+ 	same(library.games, original, "ranking leaves the library in order")
+ 	library.open(folder.path_join("rated"), "")
+@@ -273,7 +274,7 @@ func _moving() -> void:
+ 		wall.select(at)
+ 		wall.settle()
+ 		var box := wall.lit_rect()
+-		check(box.position.y >= 0 and box.end.y <= wall.size.y and box.position.x >= 0 and box.end.x <= 1080, "lit table %d is fully visible" % at)
++		check(box.position.y >= 0 and box.end.y <= wall.size.y - Wall.COVERED and box.position.x >= 0 and box.end.x <= 1080, "lit table %d is fully visible" % at)
+ 	wall.fill([{"name": "many", "games": games + games + games}, {"name": "last", "games": games}])
+ 	wall.select(0)
+ 	wall.settle()
+@@ -282,7 +283,7 @@ func _moving() -> void:
+ 	check(screen.encloses(wall.lit_rect()), "a distant section is visible at once")
+ 	wall.select(wall.cells.size() - 1)
+ 	wall.settle()
+-	check(screen.encloses(wall.lit_rect().grow(5)), "the last table's frame clears the console")
++	check(screen.grow_side(SIDE_BOTTOM, -Wall.COVERED).encloses(wall.lit_rect().grow(5)), "the last table's frame clears the apron")
+ 	wall.step(1, true)
+ 	check(screen.encloses(wall.lit_rect()), "wrapping back to the start skips the intervening rows")
+ 	wall.fill([])
+@@ -639,6 +640,53 @@ func _app() -> void:
+ 	start = app.wall.index
+ 	app._process(1.0)
+ 	same(app.wall.index, start, "letting go stops")
++	var section := app.wall.section()
++	app.act("previous")
++	same(app.wall.pace, Wall.Pace.REST, "a single jump leaves the light on")
++	app.hold(-1, true)
++	# The first repeat comes after 0.4 seconds, then there are five in a second.
++	for i in 22:
++		app._process(0.05)
++	same(app.wall.section(), posmod(section - 5, app.wall.sections.size()), "holding tilt goes on from section to section")
++	same(app.wall.pace, Wall.Pace.RUSH, "in the dark, because every step changes the whole wall")
++	app.release(-1)
++	check(app._held == -1, "a flipper does not stop it")
++	app.hold(-1)
++	check(not app._by_section, "the control pressed last counts")
++	app.release(-1)
++	check(app._held == -1 and app._by_section, "then the one that is still held goes on")
++	for i in 22:
++		app._process(0.05)
++	same(app.wall.pace, Wall.Pace.RUSH, "and darkens the wall again")
++	app.release(-1, true)
++	app._process(0.6)
++	same([app._held, app.wall.pace], [0, Wall.Pace.REST], "letting go turns the light on again")
++	app.hold(1)
++	for i in 10:
++		app._process(0.05)
++	same(app.wall.pace, Wall.Pace.SCAN, "a held flipper dims the wall")
++	app.act("start")
++	app._process(0.05)
++	same(app.wall.pace, Wall.Pace.REST, "opening a table ends that")
++	app.act("exit")
++	for pause in [[0.4, Wall.Pace.REST], [0.2, Wall.Pace.SCAN], [0.05, Wall.Pace.RUSH]]:
++		app._process(1.0)
++		app.wall.select(0)
++		for i in 8:
++			app.act("spin_right")
++			app._process(pause[0])
++		same(app.wall.pace, pause[1], "a spinner with %s seconds between steps" % pause[0])
++	for i in 3:
++		app.act("spin_right")
++		app._process(0.4)
++	same(app.wall.pace, Wall.Pace.REST, "slowing down is enough for the light to come back")
++	app._process(1.0)
++	app.act("launch")
++	same(app.wall.pace, Wall.Pace.REST, "another order leaves the light on")
++	app._process(0.2)
++	app.act("launch")
++	same(app.wall.pace, Wall.Pace.RUSH, "but not two of them at once")
++	app._process(1.0)
+ 	app.show_view(Views.SURPRISE)
+ 	app.wall.select(3)
+ 	var orders := {}
+@@ -649,6 +697,8 @@ func _app() -> void:
+ 	check(orders.size() > 1, "and shuffles them again")
+ 	same(_fingerprint(), before, "PinballX's files are untouched by the app")
+ 	app.free()
++	# It waits for pictures that are still being read when it leaves the tree.
++	root.remove_child(art)
+ 	art.free()
+ 
+ 
+@@ -889,6 +939,8 @@ func _playing() -> void:
+ 	app.act("exit")
+ 	same(left[0], 2, "without the runner there is no question")
+ 	app.free()
++	# It waits for pictures that are still being read when it leaves the tree.
++	root.remove_child(art)
+ 	art.free()
+ 
+ 
+diff --git a/tests/shots.gd b/tests/shots.gd
+index c2e9543..59f0af9 100644
+--- a/tests/shots.gd
++++ b/tests/shots.gd
+@@ -64,6 +64,13 @@ func _run() -> void:
+ 			app.sheet.problem = action.substr(4).replace("_", " ")
+ 		elif action.begins_with("busy:"):
+ 			app.sheet.busy = action.substr(5)
++		elif action == "rush":
++			# As if the flipper had been held for two seconds, without the next step.
++			app.hold(1)
++			app._due = INF
++			app.wall.pace = app.wall.Pace.RUSH
++			app.wall.gloom = 1.0
++			app.wall.queue_redraw()
+ 		elif action == "night":
+ 			Look.set_night(true)
+ 			for part: Control in [app.console, app.leaving, app.sheet, glass]:
