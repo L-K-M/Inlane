@@ -118,7 +118,7 @@ func find(game: Game, kind: String) -> String:
 func _find_own(version: Dictionary, kind: String, form: String) -> String:
 	var shelf: Dictionary = _own.get("%s/%s/%s" % [version.system.to_lower(), kind, form], {})
 	var file: String = version.file.to_lower()
-	var names := [version.description, file, file.get_basename(), version.description.replace(":", "")]
+	var names := [version.description, file, file.get_basename(), version.description.replace(":", ""), version.get("title", "")]
 	names.append_array(_titles.picture_names.get(version.system + "/" + version.description, []))
 	for name: String in names:
 		if name.to_lower() in shelf:
