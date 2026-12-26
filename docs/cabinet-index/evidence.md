@@ -63,7 +63,7 @@ See [the commands](../how-it-works.md#development).
   Included day, night, 100%, 200%, related selection and paged reading. Four frames after
   a move the glass PNG was byte-identical to the prior selection. It had changed 35 frames
   later. Controlled out-of-order deliveries and clock priority are in the headless suite.
-- Every two-second rest sample drew zero frames, including after a run, Details,
+- The standard two-second rest samples drew zero frames, including after a run, Details,
   Display, large print, attract and sleep. The original 24 flash cases peaked at 12%.
 - The Windows runner suite passed 24 scenarios with stand-ins. The Windows build contained
   x64 Inlane, the PCK with the new screens, the runner, ffmpeg, its DLLs and licences.
@@ -126,5 +126,21 @@ the inspector alone does not enable accessibility updates. Invoke the one focuse
 machine, inspect the table, tap Launch and inspect Details, then press Exit. The first
 Windows check found that hiding unused buttons left the previous actions exposed to
 UI Automation. The fix removes inactive controls and notices from the tree. The key
-test now counts attached controls on Details. Expect one focused reading stop, then
-the table's actions again on Exit.
+test now counts attached controls on Details. Repeating the inspection on the installed
+fix found one machine, four table actions, one Details reading stop and four actions on
+return. Each surface had exactly one focus and all bounds were inside the rotated screen.
+The same launch and Q check passed again, including restored focus. This verifies the
+Windows control tree. Narrator speech and physical play remain separate checks.
+
+An extra run with accessibility forced on recorded 14 frames during one attract sample.
+Four repeats with random selection each drew zero frames. The original run did not log
+whether the first candidate had both pictures. To remove that uncertainty the test
+now starts with a known illustrated pair and checks both screens before sampling.
+The three-second settling period, two-second sample and redraw limits are unchanged.
+Controlled missing and late arrivals remain in the headless suite.
+The revised rest test passed with zero redraws in every sample in both normal mode and
+forced accessibility mode. Attract and sleep also passed with the one-picture fixture.
+
+The cabinet was returned to ordinary startup after testing. Its 13 installed files matched
+the Windows build of `d70ad2f` by SHA-256. The final change after that build affects only
+this record and the rest test.

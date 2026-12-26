@@ -75,8 +75,17 @@ func _run() -> void:
 				main.app.act("exit")
 				main.app.act("exit")
 	if "idle" in only or "dark" in only:
-		# Any table will do here, with or without a program for it.
+		# Time a stationary pair. Random candidates without pictures can spend
+		# the start of the measurement still waiting for a different machine.
 		main.app.sheet.ask = func(_version: Dictionary) -> String: return ""
+		for game in main.library.games:
+			if main.prepare.has(game, "table") and main.prepare.has(game, "glass") and main.app._can_be_suggested(game):
+				main.app._parade.assign([game])
+				break
+		if main.app._parade.is_empty():
+			_expect(false, "fixture needs a prepared playfield and glass pair")
+			quit(1)
+			return
 		main._in_front = func() -> bool: return true
 		# The usual times, whatever this computer has in its settings.
 		main._idle.after = 180.0
@@ -85,6 +94,7 @@ func _run() -> void:
 		main._idle._touched = Time.get_ticks_msec() / 1000.0 - main._idle.after
 		await create_timer(3.0).timeout
 	if "idle" in only:
+		_expect(main.app.sheet.idle and main.glass._game == main.app.sheet.game, "both screens reached the idle table before sampling")
 		# The clock may turn over in between, on both screens.
 		var still: int = await _drawn(2.0)
 		_expect(main.app.sheet.idle and still <= 4, "%d frames in two seconds as another table" % still)
