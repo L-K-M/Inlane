@@ -162,8 +162,22 @@ static func plate(on: CanvasItem, box: Rect2, color: Color, radius := 6, edge :=
 	on.draw_style_box(style, box)
 
 
+## Cache of measured string widths, keyed by font, text and size. Fonts never
+## change at runtime, so entries stay valid for the lifetime of the program.
+## Capped so that one-off intermediate strings from wrapped() and clipped()
+## cannot grow it without bound.
+const WIDTH_CACHE_MAX := 65536
+static var _widths := {}
+
+
 static func width(font: Font, text: String, size: int) -> float:
-	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var key := "%d:%d:%s" % [font.get_instance_id(), size, text]
+	if key in _widths:
+		return _widths[key]
+	var result := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	if _widths.size() < WIDTH_CACHE_MAX:
+		_widths[key] = result
+	return result
 
 
 ## The largest size at which the text fits, down to a limit.
@@ -172,10 +186,16 @@ static func fitted(font: Font, text: String, room: float, size: int, least: int)
 	if natural <= room:
 		return size
 	# Glyph widths round separately, so check the actual run after scaling.
-	var points := maxi(least, floori(size * room / natural))
-	while points > least and width(font, text, points) > room:
-		points -= 1
-	return points
+	# Binary search between the lower bound and the scaled estimate.
+	var low := least
+	var high := maxi(least, mini(size, floori(size * room / natural) + 1))
+	while low < high:
+		var mid := ceili((low + high) * 0.5)
+		if width(font, text, mid) <= room:
+			low = mid
+		else:
+			high = mid - 1
+	return low
 
 
 ## Keep accents, emoji sequences and other grapheme clusters together.
