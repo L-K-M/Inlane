@@ -19,6 +19,12 @@ const ROLL := 42.0
 const ROLL_REST := 0.25
 ## The button that ended a table must not also close the menu under it.
 const EXIT_REST := 1500
+## Start can be wired to the VirtuaPin plunger controller, USB 1234:0111. Godot has no names for
+## the buttons of this device and counts them from 0, so its button 9 is 8 here.
+const CONTROLLER := "3412000011010000"
+const CONTROLLER_START := 8
+## Worn contacts also open for some milliseconds while the button is held.
+const FLICKER := 40
 ## While a table runs, Inlane only waits. This is its pause between looks.
 const SLEEP_IN_GAME := 50000
 
@@ -42,6 +48,7 @@ var _menu := []
 var _window_was := Rect2i()
 var _roll := Vector2.ZERO
 var _rolled_at := 0
+var _start_moved := 0
 var _shown := ""
 var _planning := -1
 
@@ -83,6 +90,9 @@ func _ready() -> void:
 	if not app.can_play:
 		_no_play = "Tables can't be started, because a part of Inlane is missing: %s" % Runner.HELPER
 	_open_screens(_cabinet)
+	Input.joy_connection_changed.connect(_say_controller)
+	for device in Input.get_connected_joypads():
+		_say_controller(device, true)
 	if runner.is_open():
 		var handles := PackedStringArray(["windows"])
 		for window: Window in [get_window(), _companion]:
@@ -308,6 +318,28 @@ func _input(event: InputEvent) -> void:
 		_trackball(event.relative)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		app.act("start")
+	elif event is InputEventJoypadButton and event.button_index == CONTROLLER_START \
+			and is_controller(Input.get_joy_guid(event.device)):
+		_controller_start(event.pressed)
+
+
+## Only for the log, in case a cabinet's Start button does nothing.
+func _say_controller(device: int, connected: bool) -> void:
+	if connected:
+		var guid := Input.get_joy_guid(device)
+		print("%s: %s, %s" % ["Start button on" if is_controller(guid) else "Controller", Input.get_joy_name(device), guid])
+
+
+static func is_controller(guid: String) -> bool:
+	return CONTROLLER in guid
+
+
+func _controller_start(pressed: bool) -> void:
+	var now := Time.get_ticks_msec()
+	var flickers := now - _start_moved < FLICKER
+	_start_moved = now
+	if not flickers:
+		_press("start", pressed)
 
 
 func _key(event: InputEventKey) -> void:

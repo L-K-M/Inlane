@@ -54,6 +54,7 @@ func _run() -> void:
 	_launching()
 	_history()
 	_tiltburst()
+	_controller()
 	await _app()
 	await _playing()
 	_broken()
@@ -346,6 +347,14 @@ func _fingerprint() -> String:
 	for path in ["Config/PinballX.ini", "Databases/Statistics.ini", "Databases/Future Pinball/Future Pinball.xml"]:
 		text += FileAccess.get_md5(folder.path_join(path))
 	return text
+
+
+## The numbers in the middle are the maker and the product, 1234:0111. The two after "0300" are a
+## checksum of the name.
+func _controller() -> void:
+	check(Main.is_controller("0300ab12341200001101000000000000"), "the plunger controller")
+	check(not Main.is_controller("030000005e0400008e02000000000000"), "a gamepad is none")
+	check(not Main.is_controller(""), "nor is a device that is gone")
 
 
 func _app() -> void:

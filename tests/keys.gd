@@ -55,6 +55,7 @@ func _run() -> void:
 	same(app.sheet.is_open(), true, "start")
 	tap(KEY_Q)
 	same(app.sheet.is_open(), false, "exit closes the table")
+	await _controller(app)
 	for i in 5:
 		tap(KEY_SPACE)
 		same(app.view, (i + 1) % 5, "launch")
@@ -86,6 +87,26 @@ func _run() -> void:
 	await create_timer(3.0).timeout
 	printerr("FAIL did not leave")
 	quit(1)
+
+
+## Start on the plunger controller. Its contacts flicker, and each press counts once.
+func _controller(app: Control) -> void:
+	var button := InputEventJoypadButton.new()
+	button.device = 7
+	button.button_index = 8 as JoyButton
+	button.pressed = true
+	Input.parse_input_event(button)
+	Input.flush_buffered_events()
+	same(app.sheet.is_open(), false, "the same button of another device does nothing")
+	for pressed in [true, false, true, false, true]:
+		main._controller_start(pressed)
+	same([app.sheet.is_open(), app.sheet.busy], [true, ""], "a flickering press counts once")
+	await create_timer(0.1).timeout
+	for pressed in [false, true, false]:
+		main._controller_start(pressed)
+	same([app.sheet.is_open(), app.sheet.busy], [true, ""], "and so does letting go")
+	tap(KEY_Q)
+	same(app.sheet.is_open(), false, "closed again")
 
 
 ## The stand-in for the runner plays every table for half a second.
