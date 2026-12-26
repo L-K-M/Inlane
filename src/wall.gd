@@ -61,6 +61,9 @@ var _length := 0.0
 var _glow := {}
 var _show_ratings := false
 var _calm := ShaderMaterial.new()
+## First cell that may be visible, tracked incrementally as scroll changes.
+## Avoids scanning from cell 0 on every draw.
+var _first_visible := 0
 ## The headings, the frame and the sign are lamps and lie over the pictures, so they keep their light.
 ## A frame that fades lies under the picture that is lit now.
 var _lights := Control.new()
@@ -84,6 +87,7 @@ func fill(new_sections: Array[Dictionary], show_ratings := false) -> void:
 	_starts.clear()
 	_headings.clear()
 	_glow.clear()
+	_first_visible = 0
 	var y := TOP
 	var row := 0
 	for at in sections.size():
@@ -207,6 +211,7 @@ func lit_rect() -> Rect2:
 
 func settle() -> void:
 	scroll = _wanted()
+	_first_visible = 0
 	for at in _glow.keys():
 		_glow[at] = 0.0
 	_glow[index] = 0.0 if unlit else 1.0
@@ -214,7 +219,7 @@ func settle() -> void:
 
 
 func _wanted() -> float:
-	if cells.is_empty():
+	if cells.is_empty() or index >= cells.size():
 		return 0.0
 	var tile: Rect2 = cells[index].rect
 	return clampf(tile.get_center().y - size.y * 0.5, 0.0, maxf(0.0, _length + COVERED - size.y + GAP))
@@ -234,6 +239,7 @@ func _process(delta: float) -> void:
 	elif scroll != wanted:
 		scroll = wanted
 		moving = true
+	_update_first_visible()
 	if index < cells.size() and index not in _glow:
 		_glow[index] = 0.0
 	for at: int in _glow.keys():
@@ -245,6 +251,20 @@ func _process(delta: float) -> void:
 			_glow.erase(at)
 	if moving:
 		queue_redraw()
+
+
+## Adjusts _first_visible incrementally as scroll changes. Cells are laid out
+## top to bottom, so only cells near the viewport boundary can cross it in one
+## frame. After fill() or settle() the hint is reset and this scans from 0.
+func _update_first_visible() -> void:
+	if cells.is_empty():
+		_first_visible = 0
+		return
+	var top := -TILE.y * 2.0
+	while _first_visible < cells.size() and cells[_first_visible].rect.position.y - scroll < top:
+		_first_visible += 1
+	while _first_visible > 0 and cells[_first_visible - 1].rect.position.y - scroll >= top:
+		_first_visible -= 1
 
 
 func _rect(at: int, glow: float) -> Rect2:
@@ -263,12 +283,10 @@ func _lamps() -> float:
 
 func _draw() -> void:
 	var lit: Array[int] = []
-	for at in cells.size():
+	for at in range(_first_visible, cells.size()):
 		var y: float = cells[at].rect.position.y - scroll
 		if y > size.y + TILE.y:
 			break
-		if y < -TILE.y * 2:
-			continue
 		if _glow.get(at, 0.0) > 0.0:
 			lit.append(at)
 		else:
