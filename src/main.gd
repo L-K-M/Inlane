@@ -84,6 +84,8 @@ var _launch_at := -1
 var _shift_flippers := true
 var _shown := ""
 var _planning := -1
+var _prefix := ""
+var _prefix_at := 0
 
 
 func _ready() -> void:
@@ -354,6 +356,8 @@ static func place(app: Control, area: Vector2) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _prefix.is_empty() and Time.get_ticks_msec() - _prefix_at > 1000:
+		_forget_prefix()
 	runner.poll()
 	_hold_launch()
 	_read_clock()
@@ -414,6 +418,7 @@ func _end_rest(keep: bool) -> void:
 func _act(action: String) -> bool:
 	if _game_open:
 		return false
+	_forget_prefix()
 	if access:
 		access.invalidate()
 	if _launch_at >= 0 and action != "launch":
@@ -448,6 +453,7 @@ func _pull_on() -> void:
 func _plunge(what: int) -> void:
 	if what == Plunger.NOTHING:
 		return
+	_forget_prefix()
 	_idle.touch(Time.get_ticks_msec() / 1000.0)
 	if app.is_resting() or glass.asleep:
 		_end_rest(false)
@@ -643,6 +649,9 @@ func _input(event: InputEvent) -> void:
 	if _game_open:
 		return
 	if event is InputEventKey:
+		if _letter(event):
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode not in [KEY_SHIFT, KEY_TAB, KEY_BACKSPACE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_CTRL, KEY_ALT, KEY_1, KEY_ENTER, KEY_SPACE, KEY_Q, KEY_ESCAPE]:
 			if event.is_action("ui_accept"):
 				get_viewport().set_input_as_handled()
@@ -713,7 +722,56 @@ func _key(event: InputEventKey) -> void:
 			_launch(event.pressed)
 		KEY_Q, KEY_ESCAPE:
 			if event.pressed and Time.get_ticks_msec() >= _exit_after:
-				_act("exit")
+				if not _prefix.is_empty():
+					_forget_prefix()
+				else:
+					_act("exit")
+
+
+## Letters jump by title prefix in A to Z. The first letter always has a
+## section to fall back to, so a mistyped prefix never strands the player.
+func _letter(event: InputEventKey) -> bool:
+	if not event.pressed or event.echo or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return false
+	if event.keycode < KEY_A or event.keycode > KEY_Z or event.keycode == KEY_Q or app.view != App.Views.LETTERS:
+		return false
+	if app.problem or app.sheet.is_open() or app.leaving.visible or app.is_pulled() or app.ball.flying:
+		return false
+	var now := Time.get_ticks_msec()
+	if now - _prefix_at > 1000:
+		_prefix = ""
+	var letter := String.chr(event.keycode).to_lower()
+	var wanted := (_prefix + letter).right(12)
+	var at := -1
+	for i in app.wall.cells.size():
+		if app.wall.cells[i].game.sort_key.begins_with(wanted):
+			at = i
+			break
+	if at < 0:
+		wanted = letter
+		for i in app.wall.cells.size():
+			if app.wall.cells[i].game.sort_key.begins_with(wanted):
+				at = i
+				break
+	if at < 0:
+		return false
+	_prefix = wanted
+	_prefix_at = now
+	app.console.prefix = wanted.to_upper()
+	app.console.queue_redraw()
+	app.let_go()
+	app.settle()
+	if app.wall.select(at):
+		app._moved()
+	return true
+
+
+func _forget_prefix() -> void:
+	if _prefix.is_empty():
+		return
+	_prefix = ""
+	app.console.prefix = ""
+	app.console.queue_redraw()
 
 
 func _press(action: String, pressed: bool) -> void:
@@ -761,6 +819,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_leave(false)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and app:
+		_forget_prefix()
 		app.let_go()
 		app.pull(0.0)
 		_forget_launch()

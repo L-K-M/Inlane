@@ -28,6 +28,7 @@ var preview: Game
 var view := 0
 ## Work that goes on in the background. Displayed beside the origin.
 var note := ""
+var prefix := ""
 ## How far the plunger is pulled, 0 to 1, and what a shot can choose from.
 var pull := 0.0
 var shots := PackedStringArray()
@@ -129,9 +130,10 @@ func _draw_table() -> void:
 		Look.line(self, Look.SEMIBOLD if scanning else Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
 	if title.rows.size() > 1:
 		return
-	if note:
-		Look.line(self, Look.MEDIUM, note, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
-		right -= Look.width(Look.MEDIUM, note, 38) + 24
+	var status := "Jump to " + prefix if not prefix.is_empty() else note
+	if status:
+		Look.line(self, Look.SEMIBOLD if not prefix.is_empty() else Look.MEDIUM, status, Vector2(MARGIN, FACTS_Y), 38, Look.red if not prefix.is_empty() else Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
+		right -= Look.width(Look.SEMIBOLD if not prefix.is_empty() else Look.MEDIUM, status, 38) + 24
 	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN, 38)
 
 

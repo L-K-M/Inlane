@@ -22,7 +22,7 @@ Press Start to open a table. Use the flippers to select PLAY, a favourite change
 
 **Next by** finds the next distinct machine with that maker, including small makers filed under Others. **Next from** does the same within a decade. Each appears only if there is a match. The first jump remembers the original order, section and machine. You can browse, follow another match or play. Close any open table, then press Exit to return. If you removed the favourite, Inlane finds another occurrence or the start of the list. A new sort, landing a random pick or taking an idle table replaces the search.
 
-On an attached keyboard, use arrows for neighbouring choices, Tab to move forward and Backspace to reverse. Tab cycles on the table and in Display. It stops at the ends of the wall, Cabinet and the power question. Left and right step through large print in order. Enter or 1 selects, Space is Launch and Q or Escape goes back. Only Q leaves a game. With the Shift flippers enabled a Shift press moves immediately and Tab is suppressed while Shift is down. A left mouse click means Start anywhere.
+On an attached keyboard, use arrows for neighbouring choices, Tab to move forward and Backspace to reverse. Tab cycles on the table and in Display. It stops at the ends of the wall, Cabinet and the power question. Left and right step through large print in order. Enter or 1 selects, Space is Launch and Q or Escape goes back. Only Q leaves a game. In A to Z, letter keys jump to a title prefix; a mistyped prefix falls back to its first letter, and Escape clears the prefix before going back. With the Shift flippers enabled a Shift press moves immediately and Tab is suppressed while Shift is down. A left mouse click means Start anywhere.
 
 ## How tables are put together
 
