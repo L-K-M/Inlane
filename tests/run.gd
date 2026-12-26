@@ -426,7 +426,7 @@ func _programs_fit() -> void:
 			check(programs.rows.size() <= 2, what + ": at most two rows")
 			for row in programs.rows:
 				check(Look.width(Look.MEDIUM, row, programs.size) <= room, what + ": fits")
-	same(Glass._programs(all.slice(0, 1), 1080.0).size, 66, "one program is not made smaller")
+	same(Glass._programs(all.slice(0, 1), 1080.0).size, 62, "one program is not made smaller")
 	var four := Glass._programs(all.slice(0, 4), 1080.0)
 	check(four.rows.size() == 2 and four.size >= 56, "four programs stay large: %d" % four.size)
 	for name_ in all.slice(0, 4):

@@ -12,7 +12,7 @@ Pictures that rush past flash, which is unpleasant for everybody and dangerous f
 
 - Only lists and entries that are switched on in PinballX appear.
 - The same machine in several programs is one table. Title, year and maker have to match. Bally, Midway and Williams count as one maker, and so do Data East, Sega and Stern. Zen Studios counts as the original maker for machines from before 2003.
-- The program that runs a table is a detail on the backglass, never a group.
+- The program that runs a table is a detail on the opened table and below a wide backglass, never a group.
 - Tiltburst is one entry in PinballX, but each of its tables is a table here. Inlane reads them from the folder of the installed game at every start and opens them with `--table`. A table's painting, `cabinet.png`, is its picture, and a part of it stands in for the backglass.
 - A start shorter than two minutes in PinballX's history does not count as played.
 - `data/corrections.json` replaces titles and makers that are wrong in the lists.

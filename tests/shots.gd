@@ -67,12 +67,15 @@ func _run() -> void:
 		elif action.begins_with("after:"):
 			app.sheet.after = int(action.substr(6))
 			app.sheet.queue_redraw()
+			glass.word = ["GAME", "OVER"]
 		elif action.begins_with("advice:"):
 			app.sheet.advice = action.substr(7).replace("_", " ")
 			app.sheet.queue_redraw()
 		elif action == "idle":
 			app.act("start")
 			app.sheet.idle = true
+			glass.clock = "2147"
+			glass.word = ["GAME", "OVER"]
 		elif action.begins_with("pull:"):
 			app.console.pull = action.substr(5).to_float()
 			app.console.queue_redraw()
