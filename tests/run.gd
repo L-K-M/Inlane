@@ -50,6 +50,7 @@ func _run() -> void:
 	_dates()
 	_reading()
 	_library()
+	_arcade()
 	_ratings()
 	_views()
 	_moving()
@@ -211,7 +212,9 @@ func _twins() -> void:
 	same(library.games.slice(-5).map(func(game): return game.id), ["xevious-1982", "xevious-1982-namco", "solo-1981", "solo-1981-atari", "solo-1981-atari-table"], "three of one name")
 	library._add({"system": "Mame", "title": "Pole Position", "maker": "Williams", "year": 1982, "engine": "MAME"})
 	library._add({"system": "VPX", "title": "Pole Position", "maker": "Williams", "year": 1982, "engine": "VPX"})
-	same(library.games.slice(-2).map(func(game): return game.versions.size()), [1, 1], "the name of the system may be written in any case")
+	library._add({"system": "Arcade", "title": "Tapper", "maker": "Bally", "year": 1983, "engine": "MAME"})
+	library._add({"system": "VPX", "title": "Tapper", "maker": "Bally", "year": 1983, "engine": "VPX"})
+	same(library.games.slice(-4).map(func(game): return game.versions.size()), [1, 1, 1, 1], "the name of the system may be written in any case")
 	var titles := Titles.new()
 	same([titles.key("Fish Tales"), titles.key("Pokémon & The Ball"), titles.key("Žižkov")], ["fishtales", "pokemonball", "ikov"], "Latin titles keep their keys, and with them favourites and pictures")
 	# The picture of one must not stand in for the other.
@@ -226,6 +229,17 @@ func _twins() -> void:
 		game.versions.append({"system": want[0], "file": "none", "description": "none"})
 		same(media.find(game, "table") != "", want[1], "a table's picture for " + want[0])
 	DirAccess.remove_absolute(folder.path_join("Media/VPX/Table Images/Terminator 2 (Williams 1991).png"))
+
+
+func _arcade() -> void:
+	_write("arcade/Config/PinballX.ini", "[System_3]\nName=AdvanceMAME\nEnabled=True\n[System_18]\nName=Arcade\nEnabled=True\n")
+	for system in ["AdvanceMAME", "Arcade"]:
+		_write("arcade/Databases/%s/%s.xml" % [system, system], _entry("arkanoid", "Arkanoid (Taito 1986)", "Taito", "1986"))
+	var library := Library.new()
+	library.open(folder.path_join("arcade"), "")
+	same(library.games.size(), 1, "one game in two MAMEs")
+	same(library.games[0].versions.map(func(version): return version.system), ["Arcade", "AdvanceMAME"], "the newer list leads")
+	same([library.games[0].kind, library.games[0].versions[0].engine], ["arcade game", "MAME"], "an arcade game")
 
 
 func _open() -> Library:
