@@ -813,14 +813,14 @@ A fourth review (PRs #28–#34, #36, #38–#40, #42, #44, #47, #48) used Godot 4
 
 - Every branch passes the headless suites, and those that change a screen also the key tests in both
   window modes, the rest test and the flash tests. New suites: arcade 18, books 32, memory 40,
-  orders 8, tiles 10 and tilt 11 checks.
-- All fifteen branches merged into one tree: 12 headless suites (2,313 core checks), keys, rest,
+  orders 8, tiles 10 and tilt 15 checks.
+- All fifteen branches merged into one tree: 12 headless suites (2,316 core checks), keys, rest,
   flash and two-window tests pass. The first key run failed on the trackball while other windowed
   tests were running. Three repeats passed, as did three on `main`, see
   [Tests and tools](#tests-and-tools).
 - A wall without any artwork stays at 15% in the worst flash test (25% is the limit).
-- Independent reviews of all diffs by Step 5 and Mistral Large 4 led to fixes in #28, #33, #44 and
-  #47. GLM 5.4 gave no answer twice. No other feedback arrived on the pull requests.
+- Independent reviews of all diffs by Step 5 and Mistral Large 4 led to fixes in #28, #30,
+  #33, #36, #44, #47 and #48. GLM 5.4 gave no answer twice. No other feedback arrived on the pull requests.
 - A complete Windows build was made from PR #32. Nothing was installed or run on the cabinet.
 
 Physical controls, Narrator speech, real game launch/return and the lowest line from a
