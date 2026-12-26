@@ -53,3 +53,8 @@ func _add(note: String) -> void:
 func about(game: Game, version: Dictionary) -> String:
 	var notes: Dictionary = _notes.get(_titles.key(game.title), {})
 	return notes.get(version.get("engine", "").to_lower(), notes.get("", ""))
+
+
+## Whether this table has any note at all, for the wall indicator.
+func has(game: Game) -> bool:
+	return not _notes.get(_titles.key(game.title), {}).is_empty()

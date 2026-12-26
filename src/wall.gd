@@ -354,6 +354,15 @@ func _draw_tile(at: int, glow: float) -> void:
 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
 		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65 * lamps))
 		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale, Color(Look.STAR, lamps))
+	# A small paper card marks a table with an owner's note, like the card on the glass.
+	if game.has_note:
+		var note_at := Vector2(box.end.x - 40 * scale, box.position.y + 22 * scale)
+		var note_box := Rect2(note_at, Vector2(28, 36) * scale)
+		Look.plate(self, note_box, Color(0, 0, 0, 0.5 * lamps), 3 * scale)
+		Look.plate(self, note_box.grow(-2 * scale), Color(Look.PAPER, lamps), 2 * scale)
+		Look.plate(self, note_box.grow(-2 * scale), Color.TRANSPARENT, 2 * scale, maxf(1.0, 2 * scale), Color(Look.BLUE, lamps))
+		for line in 3:
+			draw_rect(Rect2(note_at + Vector2(6, 10 + line * 8) * scale, Vector2(16, 2) * scale), Color(Look.BLUE, 0.7 * lamps))
 
 
 ## In Ratings the score is what you compare. The heading says where it comes from.

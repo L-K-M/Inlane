@@ -23,6 +23,8 @@ var seconds := 0
 var last_played := 0
 var scores: Array[Dictionary] = []
 var versions: Array[Dictionary] = []
+## Whether the owner has left a note for this table in notes.cfg.
+var has_note := false
 
 
 func decade() -> int:
