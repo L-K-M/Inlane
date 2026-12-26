@@ -387,7 +387,10 @@ func _rest() -> void:
 			glass.refresh()
 			OS.low_processor_usage_mode_sleep_usec = SLEEP_IN_GAME
 		Idle.WAKE:
-			_end_rest(false)
+			if app.is_resting() or glass.asleep:
+				_end_rest(false)
+			else:
+				app.cancel_show()
 	# Without pictures there is nothing to dress up as, and the wall stays.
 	if not app.is_resting() and not glass.asleep:
 		return
@@ -448,6 +451,7 @@ func _pull_on() -> void:
 func _plunge(what: int) -> void:
 	if what == Plunger.NOTHING:
 		return
+	app.cancel_show()
 	_idle.touch(Time.get_ticks_msec() / 1000.0)
 	if app.is_resting() or glass.asleep:
 		_end_rest(false)
@@ -477,6 +481,7 @@ func _plunger_available(available: bool) -> void:
 ## A tap changes the order when it is let go. Holding Launch pulls like the plunger.
 func _launch(pressed: bool) -> void:
 	if pressed:
+		app.cancel_show()
 		_idle.touch(Time.get_ticks_msec() / 1000.0)
 		if app.is_resting() or glass.asleep:
 			_end_rest(false)
@@ -761,6 +766,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_leave(false)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and app:
+		app.cancel_show()
 		app.let_go()
 		app.pull(0.0)
 		_forget_launch()
