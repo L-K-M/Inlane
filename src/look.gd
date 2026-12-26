@@ -39,6 +39,8 @@ static var here: Color
 static var band: Color
 static var key_fill: Color
 static var key_letters: Color
+static var note_paper: Color
+static var note_ink: Color
 static var _lamp := {}
 
 
@@ -56,6 +58,8 @@ static func set_night(on: bool) -> void:
 	band = Color("4f86e0" if on else "1c4690")
 	key_fill = Color("dcd8cb" if on else "1a1815")
 	key_letters = Color("1a1815" if on else "eae7dc")
+	note_paper = Color("2e3a4f" if on else "cfcabc")
+	note_ink = Color("b0ccff" if on else "1f4fa3")
 
 
 ## Lit lettering and reels.

@@ -110,7 +110,7 @@ At startup, if the corresponding setting is absent, Inlane checks Windows text e
 
 ## Notes
 
-The owner can tell players something about a table. A short card appears above the apron in the standard layout. Details carries the full text in both layouts. Edit `%APPDATA%\Inlane\notes.cfg` by hand.
+The owner can tell players something about a table. A short card appears above the apron in the standard layout. The card follows the night print. Details carries the full text in both layouts. Edit `%APPDATA%\Inlane\notes.cfg` by hand.
 
 ```ini
 [Jurassic Park]
