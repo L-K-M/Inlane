@@ -8,6 +8,8 @@ signal changed
 signal play(game: Game, version: Dictionary)
 signal leave
 signal shutdown
+## Two lit rows on the backglass, or none.
+signal says(rows: PackedStringArray)
 
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
@@ -193,6 +195,7 @@ func _exit() -> void:
 	if leaving.visible:
 		leaving.visible = false
 	elif sheet.is_open():
+		_forget_game()
 		sheet.close(wall.lit_rect())
 	elif can_play:
 		leaving.open()
@@ -247,6 +250,7 @@ func _act_on_sheet(action: String) -> void:
 			var chosen: Dictionary = sheet.choices()[sheet.choice]
 			sheet.problem = ""
 			if chosen.id == Sheet.PLAY:
+				_forget_game()
 				sheet.busy = "Starting"
 				sheet.patience = "Pinball Arcade needs about a minute." if chosen.version.section == Launch.MENU_WALK else ""
 				sheet.queue_redraw()
@@ -267,9 +271,11 @@ func _choose(id: int) -> void:
 			sheet.queue_redraw()
 			_refill()
 		Sheet.MAKER:
+			_forget_game()
 			show_view(Views.MAKERS, game)
 			sheet.close(wall.lit_rect())
 		Sheet.DECADE:
+			_forget_game()
 			show_view(Views.DECADES, game)
 			sheet.close(wall.lit_rect())
 
@@ -279,11 +285,21 @@ func played(version: Dictionary, seconds: int, reason := "") -> void:
 	var game := sheet.game
 	sheet.busy = ""
 	sheet.problem = reason
+	sheet.choice = 0
+	if reason.is_empty() and seconds >= History.SHORTEST:
+		sheet.after = maxi(1, roundi(seconds / 60.0))
+		says.emit(PackedStringArray(["GAME", "OVER"]))
 	if history and reason.is_empty():
 		if not history.add(game, version, seconds):
 			sheet.problem = "This visit could not be saved in the play history."
 		_refill()
 	sheet.queue_redraw()
+
+
+func _forget_game() -> void:
+	if sheet.after:
+		sheet.after = 0
+		says.emit(PackedStringArray())
 
 
 ## Favourites have their own section, so the wall behind the sheet changes.

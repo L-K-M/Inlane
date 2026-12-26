@@ -87,6 +87,7 @@ func _ready() -> void:
 	glass.art = art
 	app.lit.connect(glass.show_table)
 	app.changed.connect(glass.refresh)
+	app.says.connect(_say_lit)
 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
 	_cabinet = "--desktop" not in args
 	runner.said.connect(_on_runner)
@@ -140,6 +141,11 @@ func _prepare_only() -> void:
 			print("No artwork for ", game.title)
 	print("Tables without artwork: ", missing)
 	get_tree().quit()
+
+
+func _say_lit(rows: PackedStringArray) -> void:
+	glass.word = rows
+	glass.refresh()
 
 
 ## Comparing thousands of files takes a moment, so it happens on the side.

@@ -44,7 +44,7 @@ A table can ask for another program of the same folder with `<alternateexe>` in 
 - **Pinball Arcade** cannot be told which table to open. The runner walks through its menu with key presses while Inlane's picture covers it: past the title, down to "Arcade", then the column and row from PinballX's list, and Start on the card of the table. That takes about a minute.
 - **A turned screen.** Some games turn the playfield with a command before the start. Inlane's two windows follow, and again after the game, even if the screen turns back a few seconds later.
 
-Visits of 45 seconds or more are kept in `%APPDATA%\Inlane\history.json` and added to PinballX's history.
+After a visit of 45 seconds or more the backglass says GAME OVER, the table says how long the game took, and PLAY becomes SHOOT AGAIN. Loading does not count. Playing again, Exit and "More by" or "More from" end this. These visits are kept in `%APPDATA%\Inlane\history.json` and added to PinballX's history.
 
 ## Pictures
 

@@ -51,6 +51,7 @@ func open(new_game: Game, from: Rect2) -> void:
 	busy = ""
 	patience = ""
 	refusal = ""
+	after = 0
 	_playable.clear()
 	for version in game.versions:
 		var reason: String = ask.call(version)
