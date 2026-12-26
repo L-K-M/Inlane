@@ -360,8 +360,8 @@ Test two actions on one key, an unknown key code and a game that uses the exit k
 
 ### Let the owner name other systems with video games
 
-Medium impact, small effort. Only the systems in `Library.ARCADE` (MAME and AdvanceMAME) count
-as video games. A list in `settings.cfg` could add others, such as Daphne or a console. They then
+Medium impact, small effort. Only the systems in `Library.ARCADE` (MAME, Arcade and AdvanceMAME)
+count as video games. A list in `settings.cfg` could add others, such as Daphne or a console. They then
 stay out of the plunger and the idle show and, with PR #39, get their place in the Arcade order.
 
 ### Put a table away that does not work
@@ -814,7 +814,7 @@ A fourth review (PRs #28–#34, #36, #38–#40, #42, #44, #47, #48) used Godot 4
 - Every branch passes the headless suites, and those that change a screen also the key tests in both
   window modes, the rest test and the flash tests. New suites: arcade 18, books 32, memory 40,
   orders 8, tiles 10 and tilt 15 checks.
-- All fifteen branches merged into one tree: 12 headless suites (2,316 core checks), keys, rest,
+- All fifteen branches merged into one tree: 12 headless suites (2,319 core checks), keys, rest,
   flash and two-window tests pass. The first key run failed on the trackball while other windowed
   tests were running. Three repeats passed, as did three on `main`, see
   [Tests and tools](#tests-and-tools).
