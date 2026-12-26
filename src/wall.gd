@@ -25,6 +25,8 @@ const GLOOM := [0.0, 0.6, 1.0]
 ## full luminance, which does not count as a flash.
 const DARKEST := 0.33
 const HALO := 16.0
+## Headings, scores, stars and the frame stay lit down to this much light.
+const LAST_LIGHT := 0.45
 ## The apron covers this much of the wall at the sides.
 const COVERED := 34.0
 
@@ -36,6 +38,8 @@ var pace := Pace.REST
 var gloom := 0.0
 ## Dimmed for a question or the plunger, 1 is normal.
 var dusk := 1.0
+## Reduced motion: everything is at its goal at once. The dark of a fast run stays, it protects.
+var still := false
 var scroll := 0.0
 var _starts := PackedInt32Array()
 var _headings: Array[Dictionary] = []
@@ -181,7 +185,7 @@ func _process(delta: float) -> void:
 		gloom = move_toward(gloom, GLOOM[pace], delta / (0.24 if pace == Pace.REST else 0.12))
 		moving = true
 	var wanted := _wanted()
-	if absf(wanted - scroll) > 0.5:
+	if absf(wanted - scroll) > 0.5 and not still:
 		scroll = lerpf(scroll, wanted, 1.0 - exp(-16.0 * delta))
 		moving = true
 	elif scroll != wanted:
@@ -192,7 +196,7 @@ func _process(delta: float) -> void:
 	for at: int in _glow.keys():
 		var goal := 1.0 if at == index else 0.0
 		if _glow[at] != goal:
-			_glow[at] = move_toward(_glow[at], goal, delta * 9.0)
+			_glow[at] = goal if still else move_toward(_glow[at], goal, delta * 9.0)
 			moving = true
 		elif goal == 0.0:
 			_glow.erase(at)
@@ -210,6 +214,10 @@ func _rect(at: int, glow: float) -> Rect2:
 	return tile
 
 
+func _lamps() -> float:
+	return minf(1.0, dusk / LAST_LIGHT)
+
+
 func _draw() -> void:
 	for number in _headings.size():
 		var heading: Dictionary = _headings[number]
@@ -219,8 +227,8 @@ func _draw() -> void:
 		var room := size.x - MARGIN * 2
 		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
 		var beside := room - Look.width(Look.MEDIUM, count, 40) - 32
-		Look.line(self, Look.lamp(), heading.name, Vector2(MARGIN, y), Look.fitted(Look.lamp(), heading.name, beside, 68, 30), Look.LIT if number == section() else Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, beside)
-		Look.line(self, Look.MEDIUM, count, Vector2(MARGIN, y), 40, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, room)
+		Look.line(self, Look.lamp(), heading.name, Vector2(MARGIN, y), Look.fitted(Look.lamp(), heading.name, beside, 68, 30), Color(Look.LIT if number == section() else Look.TEXT, _lamps()), HORIZONTAL_ALIGNMENT_LEFT, beside)
+		Look.line(self, Look.MEDIUM, count, Vector2(MARGIN, y), 40, Color(Look.QUIET, _lamps()), HORIZONTAL_ALIGNMENT_RIGHT, room)
 	var lit: Array[int] = []
 	for at in cells.size():
 		var y: float = cells[at].rect.position.y - scroll
@@ -246,8 +254,9 @@ func _draw_tile(at: int, glow: float) -> void:
 	var game: Game = cells[at].game
 	var box := _rect(at, glow)
 	var scale := box.size.x / TILE.x
+	var lamps := _lamps()
 	if glow > 0.0:
-		draw_rect(box.grow(HALO * glow), Color(0, 0, 0, 0.6 * glow))
+		draw_rect(box.grow(HALO * glow), Color(0, 0, 0, 0.6 * glow * lamps))
 	var picture := art.texture(game, "tile")
 	var mark := art.texture(game, "mark")
 	var detail := not art.may_have(game, "tile") and not art.may_have(game, "mark")
@@ -255,16 +264,17 @@ func _draw_tile(at: int, glow: float) -> void:
 		picture = art.texture(game, "detail")
 	var under := Look.PANEL if picture else art.panel(game)
 	var dark := lerpf(1.0, DARKEST, gloom) * dusk
-	draw_rect(box, Color(under.r * dark, under.g * dark, under.b * dark))
+	# Without light a tile is as dark as the wall around it, and not a black hole.
+	draw_rect(box, Color(under.r * dark, under.g * dark, under.b * dark, lamps))
 	var way: Vector2 = cells[at].rect.get_center() - cells[index].rect.get_center()
 	var away := smoothstep(0.8, 3.4, (way / (TILE + Vector2.ONE * GAP)).length())
 	var light := art.exposure(game, "detail" if detail else "tile") * lerpf(lerpf(NEAR, FAR, away), 1.0, glow) * dark
 	if picture:
-		draw_texture_rect(picture, box, false, Color(light, light, light))
+		draw_texture_rect(picture, box, false, Color(light, light, light, lamps))
 	var words := Rect2(box.position + Vector2(8, 0) * scale, box.size - Vector2(16, 0) * scale)
 	if picture:
 		if mark == null:
-			draw_texture_rect(_shade, Rect2(box.position.x, box.get_center().y, box.size.x, box.size.y * 0.5), false)
+			draw_texture_rect(_shade, Rect2(box.position.x, box.get_center().y, box.size.x, box.size.y * 0.5), false, Color(1, 1, 1, lamps))
 		words = Rect2(words.position.x, box.end.y - 162 * scale, words.size.x, 152 * scale)
 	if mark:
 		var place := Look.placed(mark.get_size(), words, scale)
@@ -273,9 +283,9 @@ func _draw_tile(at: int, glow: float) -> void:
 			var shadow := art.shadow(game)
 			if shadow:
 				var margin := place.size / mark.get_size() * Art.SHADOW
-				draw_texture_rect(shadow, Rect2(place.position - margin, place.size + margin * 2), false)
+				draw_texture_rect(shadow, Rect2(place.position - margin, place.size + margin * 2), false, Color(1, 1, 1, lamps))
 		var on := lerpf(lerpf(1.0, 0.75, away), 1.0, glow) * dark
-		draw_texture_rect(mark, place, false, Color(on, on, on))
+		draw_texture_rect(mark, place, false, Color(on, on, on, lamps))
 	else:
 		# A name also stands in for the artwork while it loads.
 		_draw_title(game.title, words, scale, picture != null)
@@ -283,9 +293,9 @@ func _draw_tile(at: int, glow: float) -> void:
 		_draw_rating(game, box, scale)
 	# Among the favourites every table would have one.
 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
-		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65))
-		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale)
-	glow *= 1.0 - smoothstep(0.65, 1.0, gloom)
+		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65 * lamps))
+		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale, Color(Look.STAR, lamps))
+	glow *= (1.0 - smoothstep(0.65, 1.0, gloom)) * lamps
 	if glow > 0.0:
 		draw_rect(box.grow(4), Color(0, 0, 0, glow), false, 6.0)
 		draw_rect(box.grow(10), Color(Look.LIT, glow), false, 10.0)
@@ -298,8 +308,8 @@ func _draw_rating(game: Game, box: Rect2, scale: float) -> void:
 	var width := Look.width(Look.BOLD, score, points) + 24 * scale
 	# Stay below the frame of a selected table in the preceding row.
 	var plate := Rect2(box.end.x - width, box.position.y + 16 * scale, width, 58 * scale)
-	draw_rect(plate, Color(Look.INK, 0.94))
-	Look.line(self, Look.BOLD, score, plate.position + Vector2(12 * scale, plate.size.y / 2), points, Look.LIT)
+	draw_rect(plate, Color(Look.INK, 0.94 * _lamps()))
+	Look.line(self, Look.BOLD, score, plate.position + Vector2(12 * scale, plate.size.y / 2), points, Color(Look.LIT, _lamps()))
 
 
 func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void:
@@ -312,4 +322,4 @@ func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void
 	paragraph.add_string(title, Look.BOLD, size_)
 	var height := paragraph.get_size().y
 	var y := box.end.y - height if at_foot else box.get_center().y - height / 2
-	paragraph.draw(get_canvas_item(), Vector2(box.position.x, y), Look.TEXT)
+	paragraph.draw(get_canvas_item(), Vector2(box.position.x, y), Color(Look.TEXT, _lamps()))

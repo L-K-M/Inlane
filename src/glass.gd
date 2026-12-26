@@ -33,6 +33,9 @@ var clock := ""
 var word := PackedStringArray()
 ## Only the reels, at a quarter of the light.
 var asleep := false
+## Reduced motion: bulbs and reels are at their goals at once.
+var still := false
+var _on := true
 var _game: Game
 var _next: Game
 var _wait := 0.0
@@ -61,10 +64,19 @@ func refresh() -> void:
 	queue_redraw()
 
 
+## Without light only the reels and the dark glass are left. The bulbs come on again one by one.
+func light(on: bool) -> void:
+	if on == _on:
+		return
+	_on = on
+	_lit_for = 0.0
+	queue_redraw()
+
+
 func settle() -> void:
 	_wait = 0.0
 	_game = _next
-	_warm.fill(1.0)
+	_warm.fill(1.0 if _on else 0.0)
 	var digits := _digits()
 	for i in 4:
 		_reels[i] = maxf(0.0, digits[i])
@@ -73,24 +85,35 @@ func settle() -> void:
 
 func _process(delta: float) -> void:
 	_roll(delta)
+	if not _on:
+		_cool(delta)
+		return
 	if _next != _game:
 		_wait -= delta
 		if _wait > 0.0:
 			return
-		for i in 6:
-			_warm[i] *= exp(-delta / COOL)
+		_cool(delta)
+		if _warm[0] >= 0.1:
+			return
+		_game = _next
+		_lit_for = 0.0
+		_warm.fill(0.0)
 		queue_redraw()
-		if _warm[0] < 0.1:
-			_game = _next
-			_lit_for = 0.0
-			_warm.fill(0.0)
-	elif _warm[5] < 1.0 and _is_loaded():
-		_lit_for += delta
+	if _warm[5] < 1.0 and _is_loaded():
+		_lit_for += INF if still else delta
 		for i in 6:
 			_warm[i] = 1.0 - exp(-maxf(0.0, _lit_for - DELAY[i]) / WARM)
 			if _warm[i] > 0.985:
 				_warm[i] = 1.0
 		queue_redraw()
+
+
+func _cool(delta: float) -> void:
+	if _warm[0] == 0.0 and _warm[5] == 0.0:
+		return
+	for i in 6:
+		_warm[i] = 0.0 if still or _warm[i] < 0.01 else _warm[i] * exp(-delta / COOL)
+	queue_redraw()
 
 
 ## Like the real ones the reels only turn forwards.
@@ -100,7 +123,7 @@ func _roll(delta: float) -> void:
 		if digits[i] < 0 or _reels[i] == digits[i]:
 			continue
 		var left := fposmod(digits[i] - _reels[i], 10.0)
-		var by := delta * REEL
+		var by := INF if still else delta * REEL
 		_reels[i] = float(digits[i]) if by >= left else fposmod(_reels[i] + by, 10.0)
 		queue_redraw()
 
@@ -156,9 +179,12 @@ func _draw() -> void:
 		_pane.material.set_shader_parameter("warm", _warm)
 		_pane.material.set_shader_parameter("shape", shape.x / shape.y)
 		_pane.material.set_shader_parameter("exposure", art.exposure(_game, kind))
-	if wide:
-		_draw_panel(kind.is_empty())
-	_draw_strip(wide)
+	if not _on:
+		_draw_reels()
+	else:
+		if wide:
+			_draw_panel(kind.is_empty())
+		_draw_strip(wide)
 	draw_set_transform(Vector2.ZERO)
 
 

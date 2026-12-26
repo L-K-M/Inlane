@@ -87,6 +87,7 @@ func _run() -> void:
 	else:
 		print("no trackball test without a screen")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await _night(app)
 	await _resting(app)
 	await _playing(app)
 	await _shutdown(app)
@@ -98,6 +99,23 @@ func _run() -> void:
 	await create_timer(3.0).timeout
 	printerr("FAIL did not leave")
 	quit(1)
+
+
+## The hours of the night print are in the settings.
+func _night(app: Control) -> void:
+	var usual: ConfigFile = main.settings._file
+	for hours in [[0, 24, true], [8, 8, false]]:
+		main.settings._file = ConfigFile.new()
+		main.settings._file.set_value("night", "from", hours[0])
+		main.settings._file.set_value("night", "to", hours[1])
+		main._minute = -1
+		await process_frame
+		await process_frame
+		same(main.Look.enamel.v < 0.3, hours[2], "night from %d to %d" % [hours[0], hours[1]])
+	main.settings._file = usual
+	main._minute = -1
+	await create_timer(1.0).timeout
+	same(app.wall.dusk, 1.0, "the lamps are on")
 
 
 ## As if nobody had been there for three minutes.
@@ -162,6 +180,7 @@ func _turning(app: Control) -> void:
 	for i in last:
 		roll(Vector2(45, 0))
 		strays += int(wall.index != i + 1)
+	same(Input.mouse_mode, Input.MOUSE_MODE_CAPTURED, "no other window took the pointer meanwhile")
 	same([strays, wall.index], [0, last], "the spinner reaches every table")
 	roll(Vector2(45, 0))
 	same(wall.index, last, "and stops at the last one")

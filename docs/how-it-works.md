@@ -39,16 +39,46 @@ A table can ask for another program of the same folder with `<alternateexe>` in 
 - **When Windows starts,** the Startup folder runs `Inlane.exe -- --startup`. Inlane then stays in front for three minutes instead of ten seconds, because other programs open their windows at the same time.
 - **Start on the plunger controller.** In some cabinets Start is wired to the VirtuaPin controller of the plunger (USB 1234:0111, button 9) and never becomes a key. Inlane reads it there, but only while its own window is in front. Worn contacts open for a moment while the button is held, so a press within 40 ms of the last change does not count. While a game runs, the runner presses the game's own key for Start instead: 1, or Enter in Pinball FX. Visual Pinball from version 9.2 on and Tiltburst read the controller themselves. The runner knows them by the word `VirtuaPin` in their program file and leaves them alone, because Start would count twice. `%APPDATA%\Inlane\logs\godot.log` names the controllers that were found.
 - **Spinner and trackball.** Windows shows both as a mouse. A spinner moves only sideways, without the slightest movement up or down, and that is how Inlane tells them apart. The spinner goes on in the next row, the trackball stays in its row when it rolls sideways.
-- **Exit button.** While a game runs, the runner watches Q. First the game may react by itself. Then its windows are asked to close. Only after that it is stopped. Visual Pinball gets 15 seconds after the request, because a large table saves for that long. Future Pinball gets 45 seconds, because its starter saves the scores. A program that ignores the request, such as AdvanceMAME, also gets the Escape key.
+- **Exit button.** While a game runs, the runner watches Q. First the game may react by itself. Then its windows are asked to close. Only after that it is stopped. Visual Pinball gets 15 seconds after the request, because a large table saves for that long. Future Pinball gets 45 seconds before its windows are asked, because its starter closes the game and saves the scores by itself. A program that ignores the request, such as AdvanceMAME, also gets the Escape key.
 - **What stays behind** is closed: everything the game started, and the backglass helpers of Visual Pinball. Steam is left alone.
 - **Pinball Arcade** cannot be told which table to open. The runner walks through its menu with key presses while Inlane's picture covers it: past the title, down to "Arcade", then the column and row from PinballX's list, and Start on the card of the table. That takes about a minute.
 - **A turned screen.** Some games turn the playfield with a command before the start. Inlane's two windows follow, and again after the game, even if the screen turns back a few seconds later.
 
-After a visit of 45 seconds or more the backglass says GAME OVER, the table says how long the game took, and PLAY becomes SHOOT AGAIN. Loading does not count. Playing again, Exit and "More by" or "More from" end this. These visits are kept in `%APPDATA%\Inlane\history.json` and added to PinballX's history.
+After a visit of 45 seconds or more the backglass says GAME OVER, the table says how long the game took, and PLAY becomes SHOOT AGAIN. Loading does not count. Playing again, Exit and "More by" or "More from" end this. These visits are kept in `%APPDATA%\Inlane\history.json`, and the wall counts them together with PinballX's history. Inlane never writes into PinballX's own.
 
 ## When nobody plays
 
 After three minutes without a touch the cabinet dresses up: both screens become another table, life-size, with the time on the score reels, and every 45 seconds the next one. Two tables that nobody has played yet come for each one that somebody has. Arcade games and tables that cannot be started are left out. Start opens the table that is shown. Every other control gives the wall back as it was and does nothing else. After 45 minutes everything goes dark except the time. A running game, a held flipper or another program in front counts as somebody being there.
+
+## Settings
+
+There is no screen for them. The owner can write `%APPDATA%\Inlane\settings.cfg` by hand, and Inlane reads it when it starts. This is the whole file with the values that count without it:
+
+```ini
+[night]
+from=22
+to=8
+
+[idle]
+after=180
+each=45
+sleep=2700
+
+[motion]
+reduced=false
+
+[sound]
+on=true
+quiet_from=22
+quiet_to=8
+```
+
+- **night:** the hours in which the apron is printed light on dark, because light enamel would glare in a dark room. 0 to 24 is always, and the same hour twice is never.
+- **idle:** seconds until the cabinet shows another table, between two tables (at least 5), and until everything goes dark. `after=0` switches all of it off, and with `sleep=0` it never goes dark.
+- **motion:** `reduced=true` leaves out what moves. The wall, the bulbs and the reels jump to where they are going, and tables fade in. The wall still gets dark when tables rush past, because that protects.
+- **sound:** not used yet.
+
+A value that is missing, has the wrong type, is negative or is no hour of the day counts as the one above.
 
 ## Pictures
 
@@ -64,6 +94,7 @@ Playfield and backglass pictures are of very different brightness. Inlane draws 
 godot --headless --path . -s tests/run.gd                          # tests
 godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
 godot --headless --path . -s tests/idle.gd                         # when other tables are shown
+godot --headless --path . -s tests/settings.gd                     # the owner's settings
 godot --path . -- --desktop --pinballx FOLDER --pictures FOLDER    # two windows
 INLANE_TEST_LOG=/tmp/log godot --path . -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner $PWD/tests/fake_runner.py
 godot --path . --fixed-fps 60 -s tests/flash.gd -- FOLDER PICTURES # how much of the wall flashes
@@ -74,4 +105,4 @@ tools/build.sh                                                     # Windows bui
 
 Give `tests/keys.gd` and `tests/rest.gd` a copy of the prepared pictures. They run the whole program, which removes the pictures of every table that has no artwork in PinballX's Media folder.
 
-`tests/runner.sh` runs `tests/runner.ps1` on a cabinet that has an SSH server. It tests the runner on Windows with `tests/fake_game.cpp` in place of games, and it needs no screen. Only the tests of the Start button do: `runner.ps1 -Screen` runs them on the cabinet's desktop. The top of the script says how to give it the cabinet's address. Both native programs are built with mingw, see `tools/build.sh` for the options.
+`tests/runner.sh` runs `tests/runner.ps1` on a cabinet that has an SSH server. It tests the runner on Windows with `tests/fake_game.cpp` in place of games, and it needs no screen. Only the tests of the Start button do: `runner.ps1 -Screen` runs them on the cabinet's desktop. The top of the script says how to give it the cabinet's address. Both native programs are built with mingw. The options are in `tools/build.sh` for the runner and in `tests/runner.sh` for the other one.

@@ -3,9 +3,9 @@
 Inlane is a menu for virtual pinball cabinets. It shows all your tables as a wall of real playfields, and you choose and start them with the flipper buttons.
 
 <p align="center">
-  <img src="docs/wall.jpg" height="340" alt="The wall: rows of playfields from the 1990s, with Fish Tales lit">
+  <img src="docs/wall.jpg" height="340" alt="The wall: rows of playfields from the 1990s with Fish Tales lit, above a painted apron that names the real buttons">
   <img src="docs/table.jpg" height="340" alt="Fish Tales opened, with one large PLAY and the name of the program it will start">
-  <img src="docs/backglass.jpg" height="340" alt="The Fish Tales backglass with maker, year, IPDB rating and play history">
+  <img src="docs/backglass.jpg" height="340" alt="The Fish Tales backglass, with the year 1992 on score reels, the maker, the play history and the IPDB rating below it">
 </p>
 
 - **One entry per machine.** If a table exists in Visual Pinball, Pinball Arcade and Pinball FX3, it is still one table with one PLAY. Tilt changes the program.

@@ -9,9 +9,11 @@ const History := preload("res://src/history.gd")
 const Idle := preload("res://src/idle.gd")
 const Launch := preload("res://src/launch.gd")
 const Library := preload("res://src/library.gd")
+const Look := preload("res://src/look.gd")
 const Media := preload("res://src/media.gd")
 const Prepare := preload("res://src/prepare.gd")
 const Runner := preload("res://src/runner.gd")
+const Settings := preload("res://src/settings.gd")
 const Store := preload("res://src/store.gd")
 const PINBALLX := "C:/PinballX"
 const PICTURES := "user://pictures"
@@ -38,12 +40,16 @@ var glass: Glass
 var library := Library.new()
 var prepare: Prepare
 var runner := Runner.new()
+var settings := Settings.new()
 var _cabinet := true
 var _companion: Window
 var _version := {}
 var _game_open := false
 var _exit_after := 0
 var _idle := Idle.new()
+## The minute in which the clock was read last, and whether the night print is up.
+var _minute := -1
+var _night := false
 ## Another program in front is no rest. Tests have no focus and replace this.
 var _in_front := func() -> bool: return get_window().has_focus()
 ## Pictures that were still missing when a table was started.
@@ -92,6 +98,7 @@ func _ready() -> void:
 	app.lit.connect(glass.show_table)
 	app.changed.connect(glass.refresh)
 	app.says.connect(_say_lit)
+	app.lamps.connect(glass.light)
 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
 	_cabinet = "--desktop" not in args
 	runner.said.connect(_on_runner)
@@ -103,7 +110,11 @@ func _ready() -> void:
 	app.can_play = runner.is_open()
 	if not app.can_play:
 		_no_play = "Tables can't be started, because a part of Inlane is missing: %s" % Runner.HELPER
+	_apply_settings()
 	_open_screens(_cabinet)
+	# The lamps come on, as on a machine that has just been switched on.
+	app.wall.dusk = 0.0
+	app.dim(1.0, 0.6)
 	Input.joy_connection_changed.connect(_say_controller)
 	for device in Input.get_connected_joypads():
 		_say_controller(device, true)
@@ -145,6 +156,33 @@ func _prepare_only() -> void:
 			print("No artwork for ", game.title)
 	print("Tables without artwork: ", missing)
 	get_tree().quit()
+
+
+func _apply_settings() -> void:
+	_idle.after = settings.read("idle", "after")
+	_idle.each = settings.read("idle", "each")
+	_idle.sleep = settings.read("idle", "sleep")
+	var still: bool = settings.read("motion", "reduced")
+	app.wall.still = still
+	app.sheet.still = still
+	glass.still = still
+	_read_clock()
+
+
+## In a dark room the light apron would glare, so the night has its own print.
+func _read_clock() -> void:
+	var time := Time.get_time_dict_from_system()
+	if time.minute == _minute:
+		return
+	_minute = time.minute
+	var night := Settings.between(time.hour, settings.read("night", "from"), settings.read("night", "to"))
+	if night == _night:
+		return
+	_night = night
+	Look.set_night(night)
+	for part: Control in [app.console, app.leaving, app.sheet]:
+		part.queue_redraw()
+	glass.refresh()
 
 
 func _say_lit(rows: PackedStringArray) -> void:
@@ -236,6 +274,7 @@ static func place(app: Control, area: Vector2) -> void:
 
 func _process(_delta: float) -> void:
 	runner.poll()
+	_read_clock()
 	_rest()
 	if _planning >= 0 and not _game_open and WorkerThreadPool.is_task_completed(_planning):
 		_finish_planning()

@@ -44,6 +44,8 @@ var _wanted := 0.0
 ## While nobody is there: the table that comes next, and the dark in between.
 var _coming: Game
 var _veil := 0.0
+## Reduced motion: the table fades in at its full size instead of growing.
+var still := false
 
 
 func open(new_game: Game, from: Rect2) -> void:
@@ -179,24 +181,26 @@ func _box(i: int, list: Array[Dictionary]) -> Rect2:
 func _process(delta: float) -> void:
 	visible = amount > 0.0 or _wanted > 0.0
 	if amount != _wanted:
-		amount = move_toward(amount, _wanted, delta * 4.5)
+		amount = move_toward(amount, _wanted, delta / 0.12 if still else delta * 4.5)
 		queue_redraw()
 	if _coming:
-		_veil = move_toward(_veil, 1.0, delta / 0.25)
+		_veil = move_toward(_veil, 1.0, delta / (0.3 if still else 0.25))
 		if _veil == 1.0:
 			open(_coming, _from)
 			idle = true
 			amount = 1.0
 		queue_redraw()
 	elif _veil > 0.0:
-		_veil = move_toward(_veil, 0.0, delta / 0.35)
+		_veil = move_toward(_veil, 0.0, delta / (0.3 if still else 0.35))
 		queue_redraw()
 
 
 func _draw() -> void:
 	if game == null or amount <= 0.0:
 		return
-	var ease_ := 1.0 - pow(1.0 - amount, 3.0)
+	modulate.a = amount if still else 1.0
+	var grown := 1.0 if still else amount
+	var ease_ := 1.0 - pow(1.0 - grown, 3.0)
 	var box := Rect2(
 		_from.position.lerp(Vector2.ZERO, ease_), _from.size.lerp(size, ease_)
 	)
@@ -215,7 +219,7 @@ func _draw() -> void:
 		var place := Look.placed(large.get_size(), Rect2(Vector2.ZERO, size), 4.0)
 		place.position.y = 0.0 if place.size.y < size.y else place.position.y
 		draw_texture_rect(large, place if ease_ == 1.0 else box, false, Color(light, light, light, ease_))
-	var fade := clampf(amount * 3.0 - 2.0, 0.0, 1.0)
+	var fade := clampf(grown * 3.0 - 2.0, 0.0, 1.0)
 	if fade > 0.0:
 		_draw_apron(fade, small != null or large != null)
 	if _veil > 0.0:

@@ -10,6 +10,8 @@ signal leave
 signal shutdown
 ## Two lit rows on the backglass, or none.
 signal says(rows: PackedStringArray)
+## The bulbs behind the backglass go out, or come on again.
+signal lamps(on: bool)
 
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
@@ -63,6 +65,11 @@ var _since_step := 1.0
 var _gap := PAUSE
 var _row := 0
 var _due := 0.0
+## The light of the wall on its way from one value to another.
+var _dusk_from := 1.0
+var _dusk_to := 1.0
+var _dusk_for := 0.0
+var _dusk_time := 0.0
 
 
 func _ready() -> void:
@@ -227,6 +234,8 @@ func _act_on_leaving(action: String) -> void:
 					leaving.waiting = true
 					leaving.queue_redraw()
 					if leaving.choice == Leave.SHUT_DOWN:
+						dim(0.0, 0.4)
+						lamps.emit(false)
 						shutdown.emit()
 					else:
 						leave.emit()
@@ -236,6 +245,26 @@ func _act_on_leaving(action: String) -> void:
 func stay(reason: String) -> void:
 	leaving.open()
 	leaving.problem = reason
+	dim(1.0, 0.6)
+	lamps.emit(true)
+
+
+## Turns the light of the wall up or down, 1 is normal. The apron keeps its own.
+func dim(to: float, seconds: float) -> void:
+	_dusk_from = wall.dusk
+	_dusk_to = to
+	_dusk_for = 0.0
+	_dusk_time = 0.0 if wall.still else seconds
+
+
+func _dim(delta: float) -> void:
+	if wall.dusk == _dusk_to:
+		return
+	# The first frames of the program take long, and the light should still be seen to come on.
+	_dusk_for += minf(delta, 0.05)
+	var left := 1.0 - _dusk_for / _dusk_time if _dusk_for < _dusk_time else 0.0
+	wall.dusk = lerpf(_dusk_to, _dusk_from, pow(left, 3.0)) if left > 0.0 else _dusk_to
+	wall.queue_redraw()
 
 
 func _act_on_sheet(action: String) -> void:
@@ -436,6 +465,7 @@ func release(direction: int, by_section := false) -> void:
 
 
 func _process(delta: float) -> void:
+	_dim(delta)
 	if _next:
 		_dress_up()
 	_since_step += delta
@@ -466,5 +496,6 @@ func settle() -> void:
 	if _held == 0:
 		wall.pace = Wall.Pace.REST
 	wall.gloom = Wall.GLOOM[wall.pace]
+	wall.dusk = _dusk_to
 	wall.settle()
 	sheet.settle()

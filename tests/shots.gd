@@ -31,6 +31,7 @@ func _run() -> void:
 	# Tables with "broken" in the list show the reason, all others show Play.
 	app.sheet.ask = func(version): return version.broken
 	app.lit.connect(glass.show_table)
+	app.lamps.connect(glass.light)
 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
 	var field := _screen(app, Vector2i(1080, 1920))
 	var back := _screen(glass, Vector2i(1920, 1920))
@@ -79,8 +80,7 @@ func _run() -> void:
 		elif action.begins_with("pull:"):
 			app.console.pull = action.substr(5).to_float()
 			app.console.queue_redraw()
-			app.wall.dusk = 0.45
-			app.wall.queue_redraw()
+			app.dim(0.45, 0.0)
 		elif action == "rush":
 			# As if the flipper had been held for two seconds, without the next step.
 			app.hold(1)

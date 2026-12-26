@@ -64,6 +64,7 @@ func _run() -> void:
 	await _app()
 	await _playing()
 	await _dressing_up()
+	await _lamps()
 	_broken()
 	_remove(folder)
 	print("%d checks, %d failures" % [checks, failures])
@@ -378,7 +379,6 @@ func _brightness() -> void:
 	check(Pictures.panel(Image.create_empty(20, 20, false, Image.FORMAT_RGBA8)).a == 0.0, "an empty logo has no colour")
 
 
-## Every message has to be read on the open table, above its buttons.
 ## WCAG 2.2: 4.5 for text, 3 for the edges of controls.
 func _contrast() -> void:
 	var light := func(color: Color) -> float: return color.srgb_to_linear().get_luminance()
@@ -400,6 +400,7 @@ func _contrast() -> void:
 	Look.set_night(false)
 
 
+## Every message has to be read on the open table, above its buttons.
 func _problems_fit() -> void:
 	for text in [
 		"It failed.", "Visual Pinball X does not close. Restart the PC if it stays on the screen.",
@@ -1021,6 +1022,102 @@ func _dressing_up() -> void:
 	app.act("start")
 	check(not app.sheet.idle, "a table opened later is an ordinary one")
 	app.free()
+	root.remove_child(art)
+	art.free()
+
+
+## Reduced motion, and the lamps that go out and come on again.
+func _lamps() -> void:
+	var art := Art.new()
+	art.folder = folder.path_join("parade")
+	root.add_child(art)
+	var app := App.new()
+	app.library = _open()
+	app.art = art
+	app.store = Store.new(folder.path_join("f4.cfg"))
+	app.can_play = true
+	var glass := Glass.new()
+	glass.art = art
+	app.lit.connect(glass.show_table)
+	app.lamps.connect(glass.light)
+	app.sheet.ask = func(_version): return ""
+	root.add_child(app)
+	root.add_child(glass)
+	await process_frame
+	# From here on the test alone moves the time on.
+	for part: Node in [app, app.wall, app.sheet, glass]:
+		part.set_process(false)
+	app.settle()
+	glass.settle()
+	app.dim(0.45, 0.12)
+	app._process(0.05)
+	check(app.wall.dusk < 1.0 and app.wall.dusk > 0.45, "the light goes down")
+	for i in 3:
+		app._process(0.05)
+	same(app.wall.dusk, 0.45, "and ends exactly where it should")
+	# Every picture that arrives draws the wall, too.
+	while not (art._waiting.is_empty() and art._loading.is_empty() and art._loaded.is_empty()):
+		await process_frame
+	await process_frame
+	await process_frame
+	var drawn := [0]
+	app.wall.draw.connect(func(): drawn[0] += 1)
+	for i in 5:
+		app._process(0.05)
+		await process_frame
+	same(drawn[0], 0, "then the wall is not drawn any more")
+	app.dim(1.0, 0.6)
+	app._process(5.0)
+	check(app.wall.dusk < 0.7, "a long first frame does not swallow the change")
+	app.settle()
+	same(app.wall.dusk, 1.0, "settle ends it")
+	app.shutdown.connect(func(): pass)
+	for action in ["exit", "right", "right", "start", "right", "start"]:
+		app.act(action)
+	for i in 20:
+		app._process(0.05)
+		glass._process(0.05)
+	same([app.leaving.waiting, app.wall.dusk, glass._warm[0], glass._warm[5]], [true, 0.0, 0.0, 0.0], "all lamps go out for a shutdown")
+	app.stay("The PC is still on.")
+	for i in 20:
+		app._process(0.05)
+		glass._process(0.05)
+		await process_frame
+	same([app.wall.dusk, glass._warm[0], glass._warm[5]], [1.0, 1.0, 1.0], "and come on again if it is refused")
+	app.act("exit")
+	for part in [app.wall, app.sheet, glass]:
+		part.still = true
+	app.show_view(Views.LETTERS)
+	app.wall.select(0)
+	app.settle()
+	app.wall.select(app.wall.cells.size() - 1)
+	app.wall._process(0.016)
+	same([app.wall.scroll, app.wall._glow[app.wall.index], app.wall._glow.get(0, 0.0)], [app.wall._wanted(), 1.0, 0.0], "reduced motion: the wall is there at once")
+	app.dim(0.45, 0.12)
+	app._process(0.016)
+	same(app.wall.dusk, 0.45, "and so is its light")
+	app.settle()
+	app._moved()
+	# The pause before the backglass follows stays. Its picture has to be there, too.
+	glass._process(Glass.PAUSE)
+	for i in 100:
+		if glass._is_loaded():
+			break
+		await process_frame
+	glass._process(0.016)
+	var digits := glass._digits()
+	same([glass._game, glass._warm[0], glass._warm[5]], [app.wall.current(), 1.0, 1.0], "the bulbs")
+	check(range(4).all(func(i): return digits[i] < 0 or glass._reels[i] == digits[i]), "and the reels")
+	app.act("start")
+	app.sheet._process(0.06)
+	check(absf(app.sheet.amount - 0.5) < 0.01, "a table fades in")
+	app.sheet._process(0.07)
+	same(app.sheet.amount, 1.0, "within 120 ms")
+	app.wall.pace = Wall.Pace.RUSH
+	app.wall._process(0.016)
+	check(app.wall.gloom < 1.0 and app.wall.gloom > 0.0, "the dark of a fast run still comes gradually")
+	app.free()
+	glass.free()
 	root.remove_child(art)
 	art.free()
 

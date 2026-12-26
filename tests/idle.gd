@@ -45,5 +45,12 @@ func _idle() -> void:
 	same(_run(idle, 4400, 4579), [], "three minutes start after it")
 	same(_run(idle, 4579, 4580), [[4579, Idle.SHOW]], "exactly")
 	same(_run(idle, 4580, 4600, false), [[4580, Idle.WAKE]], "another program in front ends the show once")
+	idle.touch(4600)
+	idle.after = 10.0
+	idle.each = 0.0
+	idle.sleep = 0.0
+	same(_run(idle, 4600, 4622), [[4610, Idle.SHOW], [4615, Idle.SHOW], [4620, Idle.SHOW]], "never faster than every five seconds")
+	same(_run(idle, 4622, 9000).any(func(seen): return seen[1] == Idle.SLEEP), false, "and with 0 it never goes dark")
+	idle.touch(9000)
 	idle.after = 0.0
-	same(_run(idle, 4600, 9000), [], "0 switches it off")
+	same(_run(idle, 9000, 14000), [], "0 switches it off")

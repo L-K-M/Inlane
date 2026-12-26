@@ -1,6 +1,6 @@
 # Inlane redesign
 
-A plan to make Inlane look and behave like the machine it is built into. Nothing of it is in the program yet.
+A plan to make Inlane look and behave like the machine it is built into. Packages 1 to 8 are in the program. Where it differs from the plan is [listed below](#what-differs-from-the-plan).
 
 <p align="center">
   <img src="wall.jpg" height="420" alt="The wall before and after: the dark console becomes a light painted apron with red plates and arrows to the flipper buttons">
@@ -59,6 +59,16 @@ The order in work.md differs in places, because some packages need others first.
 - Contrast: every pair of colours that carries meaning, by day and by night.
 - Text: all titles, facts and makers of a library with about 550 tables.
 
+## What differs from the plan
+
+The numbers of checks are higher than in work.md, because each package brought some of its own.
+
+- **Tests (packages 2 and 7).** `tests/flash.gd` and `tests/rest.gd` can run single parts, so several can run side by side. `tests/rest.gd` waits until all pictures have arrived instead of six seconds.
+- **`App.settle()` (package 2)** also ends a fast run and a fade of the light. Without that, test pictures taken right after a button were dark.
+- **Settings (package 8).** `each` in `[idle]` is at least five seconds, so that a wrong number cannot make the cabinet flash. With `sleep=0` it never goes dark.
+- **Lamps out (package 8).** The plan only takes the light from the pictures. On the light apron the headings, scores and stars then stayed lit without a lamp behind them, so they go out as well. The backglass keeps the reels and the dark glass.
+- **Window colour (package 8).** The colour behind everything and the start picture are the new background and no longer the old blue-black.
+
 ## What nobody has checked yet
 
 - **Nothing has run on the cabinet.** Brightness, the lowest line behind the lockbar, reading distance and frame rate have to be checked there.
@@ -66,7 +76,7 @@ The order in work.md differs in places, because some packages need others first.
 - Nobody has listened to the sounds.
 - Type sizes assume eyes 72 cm above the glass.
 - The bulbs' times and the original typefaces of the 1960s have no source. They are chosen by eye.
-- Packages 8 to 11 have designs, and partly code, but no finished implementation.
+- Packages 9 to 11 have designs, and partly code, but no finished implementation.
 
 ## Assumptions
 
