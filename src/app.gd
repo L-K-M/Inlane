@@ -100,6 +100,9 @@ var _dusk_from := 1.0
 var _dusk_to := 1.0
 var _dusk_for := 0.0
 var _dusk_time := 0.0
+## Whether a dim animation is in progress. Avoids calling _dim() every frame
+## when the light is settled.
+var _dimming := false
 
 
 func _ready() -> void:
@@ -471,10 +474,12 @@ func dim(to: float, seconds: float, wait := 0.0) -> void:
 	_dusk_to = to
 	_dusk_for = -wait
 	_dusk_time = 0.0 if wall.still else seconds
+	_dimming = true
 
 
 func _dim(delta: float) -> void:
 	if wall.dusk == _dusk_to:
+		_dimming = false
 		return
 	# The first frames of the program take long, and the light should still be seen to come on.
 	_dusk_for += minf(delta, 0.05)
@@ -482,6 +487,8 @@ func _dim(delta: float) -> void:
 		return
 	var left := 1.0 - _dusk_for / _dusk_time if _dusk_for < _dusk_time else 0.0
 	wall.dusk = lerpf(_dusk_to, _dusk_from, pow(left, 3.0)) if left > 0.0 else _dusk_to
+	if wall.dusk == _dusk_to:
+		_dimming = false
 	wall.queue_redraw()
 
 
@@ -724,7 +731,8 @@ func release(direction: int, by_section := false) -> void:
 
 
 func _process(delta: float) -> void:
-	_dim(delta)
+	if _dimming:
+		_dim(delta)
 	if _next:
 		_dress_up()
 	_since_step += delta
@@ -771,5 +779,6 @@ func settle() -> void:
 	wall.gloom = Wall.GLOOM[wall.pace]
 	wall.rush = float(wall.pace == Wall.Pace.RUSH)
 	wall.dusk = _dusk_to
+	_dimming = false
 	wall.settle()
 	sheet.settle()
