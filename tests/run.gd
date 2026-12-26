@@ -1096,9 +1096,50 @@ func _dressing_up() -> void:
 	app.act("exit")
 	app.act("start")
 	check(not app.sheet.idle, "a table opened later is an ordinary one")
+	_handover(app)
 	app.free()
 	root.remove_child(art)
 	art.free()
+
+
+## An opened table gives way to the idle show. The fade takes a quarter of a second, and a button
+## in it must never reach the table that goes.
+func _handover(app: App) -> void:
+	var opened := app.sheet.game
+	var other: Game = app.library.games.filter(func(game): return game != opened and app._can_be_suggested(game))[0]
+	app.sheet.settle()
+	app.sheet.after = 5
+	app.sheet.rebuild()
+	app.sheet.swap(other, Rect2())
+	app.sheet._process(0.1)
+	same([app.is_resting(), app.sheet.game], [true, opened], "the cabinet rests as soon as the fade begins")
+	app.take()
+	for i in 20:
+		app.sheet._process(0.1)
+	same([app.sheet.game, app.sheet.idle, app.sheet.busy], [opened, false, ""], "Start in the fade keeps the table that is still shown")
+	same(app.sheet.choices()[0].label, "PLAY", "and it is ready for a new player")
+	app.sheet.swap(other, Rect2())
+	for i in 20:
+		app.sheet._process(0.1)
+	same([app.sheet.game, app.sheet.idle], [other, true], "without a button the other table comes")
+	app.wake()
+	# Programs can disappear while the line of tables waits.
+	var ask := app.sheet.ask
+	app._parade = [opened, other] as Array[Game]
+	app.sheet.ask = func(version): return "Gone." if version in opened.versions else ""
+	app.show_off()
+	same(app._next, other, "a table that cannot be started any more is left out")
+	app._next = null
+	app.sheet.ask = ask
+	# GAME OVER belongs to the table, also when only the way back is left.
+	var said := []
+	var hear := func(rows): said.append(rows)
+	app.says.connect(hear)
+	app.sheet.open(opened, Rect2())
+	app.sheet.after = 5
+	app._choose(Sheet.BACK)
+	same([app.sheet.after, said], [0, [PackedStringArray()]], "Back to the wall clears GAME OVER")
+	app.says.disconnect(hear)
 
 
 ## The plunger picks a table: a favourite, one that was played before, or a new one.
@@ -1486,8 +1527,10 @@ func _sparse() -> void:
 	app.art = art
 	app.store = Store.new(folder.path_join("sparse.cfg"))
 	root.add_child(app)
-	var a := app.library.games[0]
-	var b := app.library.games[1]
+	# A real line has no arcade games, and the first entry is one.
+	var fit := app.library.games.filter(app._can_be_suggested)
+	var a: Game = fit[0]
+	var b: Game = fit[1]
 	app._parade.assign([a, b])
 	app.show_off()
 	app._dress_up()
@@ -1507,7 +1550,7 @@ func _sparse() -> void:
 	app.wake()
 	for game in app.library.games:
 		art._missing[Prepare.file_id(game) + Art.FILES.full] = true
-	app._next = app.library.games[2]
+	app._next = fit[2]
 	app._dress_up()
 	check(app._next == null and not app.is_resting(), "last missing picture stops requests")
 	app.show_off()

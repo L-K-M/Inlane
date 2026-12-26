@@ -130,6 +130,9 @@ func _latest() -> int:
 func swap(new_game: Game, from: Rect2) -> void:
 	if is_open():
 		_coming = new_game
+		# From here on the buttons belong to the resting cabinet. Start must not play a table
+		# that is about to be exchanged.
+		idle = true
 	else:
 		open(new_game, from)
 		idle = true
@@ -139,8 +142,7 @@ func swap(new_game: Game, from: Rect2) -> void:
 func keep() -> void:
 	_coming = null
 	idle = false
-	choice = 0
-	queue_redraw()
+	rebuild()
 
 
 ## The picture shrinks back to where the table is now.
