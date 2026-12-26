@@ -66,7 +66,7 @@ var _calm := ShaderMaterial.new()
 var _lights := Control.new()
 var _top := -1
 ## Only behind a name that stands in for a missing logo.
-var _shade := Look.shade(Color(0.03, 0.03, 0.04, 0.0), Color(0.03, 0.03, 0.04, 0.78), 0.6)
+var _shade := Look.shade(Color(0.03, 0.03, 0.04, 0.0), Color(0.03, 0.03, 0.04, 0.78))
 
 
 func _init() -> void:
@@ -334,8 +334,6 @@ func _draw_tile(at: int, glow: float) -> void:
 		draw_texture_rect(picture, box, false, Color(light, light, light, lamps))
 	var words := Rect2(box.position + Vector2(8, 0) * scale, box.size - Vector2(16, 0) * scale)
 	if picture:
-		if mark == null:
-			draw_texture_rect(_shade, Rect2(box.position.x, box.get_center().y, box.size.x, box.size.y * 0.5), false, Color(1, 1, 1, lamps))
 		words = Rect2(words.position.x, box.end.y - 162 * scale, words.size.x, 152 * scale)
 	if mark:
 		var place := Look.placed(mark.get_size(), words, scale)
@@ -379,4 +377,11 @@ func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void
 	paragraph.add_string(title, Look.BOLD, size_)
 	var height := paragraph.get_size().y
 	var y := box.end.y - height if at_foot else box.get_center().y - height / 2
+	if at_foot:
+		# Keep the first line of a long caption as legible as the last, even on white.
+		var left := box.position.x - 8 * scale
+		var width := box.size.x + 16 * scale
+		var ramp := 104 * scale
+		draw_texture_rect(_shade, Rect2(left, y - ramp, width, ramp), false, Color(1, 1, 1, _lamps()))
+		draw_rect(Rect2(left, y, width, height + 10 * scale), Color(0.03, 0.03, 0.04, 0.78 * _lamps()))
 	paragraph.draw(get_canvas_item(), Vector2(box.position.x, y), Color(Look.TEXT, _lamps()))

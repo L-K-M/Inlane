@@ -1492,6 +1492,9 @@ func _sparse() -> void:
 	app.wake()
 	for game in app.library.games:
 		art._missing[Prepare.file_id(game) + Art.FILES.full] = true
+	app._next = app.library.games[2]
+	app._dress_up()
+	check(app._next == null and not app.is_resting(), "last missing picture stops requests")
 	app.show_off()
 	check(app._next == null and not app.is_resting(), "no eligible art leaves the wall")
 	app.free()

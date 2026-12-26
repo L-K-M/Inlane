@@ -1,5 +1,7 @@
 # Inlane cabinet index
 
+See the [0.6.0 results and comparisons](evidence.md).
+
 Design and implementation brief for the release after 0.5.1. Baseline [a63c5c1](https://github.com/L-K-M/Inlane/tree/a63c5c1). The [first redesign](../redesign/README.md) shipped. Its proposed patches and earlier brightness values are historical.
 
 ## 1. Classification
@@ -44,10 +46,10 @@ The wall shows which machine is lit. It is harder to tell where the next jump wi
 
 | Evidence in 0.5.1 | What it suggests and what it costs |
 |---|---|
-| [Fish Tales wall](../wall.jpg), [Console](../../src/console.gd) | Two rows of red selections look like equivalent tabs. The bare “22 of 78” sits with machine facts. Picture preparation takes its place, just when a large library is hardest to scan. |
+| [Fish Tales wall](captures/before-fish-playfield.jpg), [Console](../../src/console.gd) | Two rows of red selections look like equivalent tabs. The bare “22 of 78” sits with machine facts. Picture preparation takes its place, just when a large library is hardest to scan. |
 | [Sheet.choices](../../src/sheet.gd) and [Views._makers](../../src/views.gd) | “More by” is offered whenever a maker exists. Selecting it for a maker with one table landed on the same machine under “Others” next to a different maker. The promise is false and Exit opens the leave menu. |
 | No-art render, [Glass._draw_panel](../../src/glass.gd) | A fixed 260 px fallback headline ran through history and into the year reels. The apron cut the same title mid-word. “No picture of this table” spent the largest available space explaining a missing asset. |
-| [Open table](../table.jpg) | Three secondary actions look like clickable buttons. The only footer instruction explains Exit. A newcomer has to guess how to reach favourites or activate PLAY. |
+| [Open table](captures/before-table-playfield.jpg) | Three secondary actions look like clickable buttons. The only footer instruction explains Exit. A newcomer has to guess how to reach favourites or activate PLAY. |
 | [Leave](../../src/leave.gd) and [Main._reason](../../src/main.gd) | “Leave Inlane?” also houses sound. A Windows error number gives a guest no next press. The two-line alarm ends at local y234 while choices begin at 204, a 30 px collision by construction. |
 | [Glass._digits](../../src/glass.gd) | Reels read the pending machine before the picture and maker switch. A quick change can give the old machine the new year. This is a code finding, unmeasured on hardware. |
 

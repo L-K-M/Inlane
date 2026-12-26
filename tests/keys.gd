@@ -380,6 +380,13 @@ func _controller(app: Control) -> void:
 	Input.parse_input_event(button)
 	Input.flush_buffered_events()
 	same(app.sheet.is_open(), false, "the same button of another device does nothing")
+	main.access.sync()
+	button.button_index = JOY_BUTTON_A
+	for down in [true, false]:
+		button.pressed = down
+		Input.parse_input_event(button.duplicate())
+		Input.flush_buffered_events()
+	same(app.sheet.is_open(), false, "a gamepad cannot activate a semantic button")
 	for pressed in [true, false, true, false, true]:
 		main._controller_start(pressed)
 	same([app.sheet.is_open(), app.sheet.busy], [true, ""], "a flickering press counts once")

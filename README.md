@@ -3,17 +3,19 @@
 Inlane is a menu for virtual pinball cabinets. It shows all your tables as a wall of real playfields, and you choose and start them with the flipper buttons.
 
 <p align="center">
-  <img src="docs/wall.jpg" height="340" alt="The wall: rows of playfields from the 1990s with Fish Tales lit, above a painted apron that names the real buttons">
-  <img src="docs/table.jpg" height="340" alt="Fish Tales opened, with one large PLAY and the name of the program it will start">
-  <img src="docs/backglass.jpg" height="340" alt="The Fish Tales backglass, with the year 1992 on score reels, the maker, the play history and the IPDB rating below it">
+  <img src="docs/wall.jpg" height="340" alt="Fish Tales lit on the wall. A to Z is underlined. The red plate reads F, 16 of 16, between E and G.">
+  <img src="docs/table.jpg" height="340" alt="Fish Tales open with PLAY in Pinball FX3 selected. Flippers choose an action and Launch opens Details.">
+  <img src="docs/backglass.jpg" height="340" alt="Fish Tales on the backglass with the year 1992 on reels, Williams, play history and a 4.0 PinballX rating.">
 </p>
 
 - **One entry per machine.** If a table exists in Visual Pinball, Pinball Arcade and Pinball FX3, it is still one table with one PLAY. Tilt changes the program.
-- **Find a table** by favourite, recent play, title, decade, maker or rating. Or shoot for one with the plunger: a short pull picks a favourite, a longer one a table you have played before, a full one a table nobody has tried yet.
-- **Works with your PinballX setup.** Inlane reads PinballX's settings, lists, artwork and play history, and never changes them.
-- **Starts and closes the games.** The Exit button always brings you back to the wall, even if a game hangs.
+- **Find a table** by favourite, recent play, title, decade, maker or rating. Or pull the plunger to pick one from the lit group. Release to land on the table.
+- **Follow a maker or decade.** Open a table and choose **Next by** or **Next from** to visit another machine. Press Exit on the wall to return to the exact place you started.
+- **Keep your PinballX setup.** Inlane reads the settings, lists, artwork and play history. It saves your changes separately.
 
-Press Launch until **Ratings** has the red plate to start with the highest-rated table. Tilt jumps between score ranges. Each rated table shows its score on the wall. The scores come from IPDB, which rates the original machine. Tables without a matching IPDB rating follow in their own section with their PinballX stars, and unrated tables come last.
+Choose with the flippers. **Press Start once to open a table and again to play.** Q ends the game and brings back the open table. Press Exit to close it.
+
+The red plate shows your place in the current section. Tilt jumps to the section on either side. The underline shows how the wall is sorted. Tap Launch until **Ratings** is underlined to start at the highest score. IPDB ratings come first, followed by tables rated only in PinballX, then unrated tables.
 
 ## What you need
 
@@ -39,15 +41,19 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 | Control | Key | What it does |
 |---|---|---|
 | Flippers | Left and right Shift | Previous and next table. Hold to run along the wall |
-| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Hold to go on. On an opened table: another program or version |
-| Start | 1, or button 9 of a VirtuaPin controller | Open the table. Press twice to play. Also starts a game inside most tables |
-| Launch | Space | Next way to sort. Hold it to pull like the plunger, and let go to shoot |
+| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Hold to go on. Change program or version on an open table |
+| Start | 1, Enter or button 9 of a VirtuaPin controller | Open a table, then select the lit action. 1 also starts a game inside most tables |
+| Launch | Space | Tap to change the order on the wall, or to read Details on an open table. Hold on the wall to pull like the plunger |
 | Plunger | Axis 3 of a VirtuaPin controller | Pull and let go to shoot for a table. Ease it back to change your mind |
 | Spinner | Mouse, sideways only | Previous and next table, row after row |
 | Trackball | Mouse | Move in all directions |
-| Exit | Q. Escape works too, but not during a game | End the game, go back, or open the exit menu |
+| Exit | Q. Escape works too, but not during a game | End the game, go back or open Cabinet |
+| Keyboard navigation | Arrows, Tab and Backspace | Move by position, step forward or step back. Flippers or up/down turn pages in Details |
 
-To shut down the cabinet PC, press **Exit** on the wall. Use the flippers to select **Shut down PC** and press **Start**. The confirmation starts on **Cancel**. Press the right flipper and **Start** to shut down, or **Exit** to return to the wall.
+Press **Exit** on the wall to open **Cabinet**. If the wall offers to take you back to an earlier selection, Exit takes you there first.
+
+- **Display** is three right flipper taps from **Stay here**. Press Start to open it. Choose 100% or 200% text, reduce motion or turn off the idle show. These controls and Details work with just the playfield.
+- **Shut down PC** is now four right taps from **Stay here**. Press Start to open the confirmation on **Cancel**. Start or Exit returns to the wall. To turn off the PC, move right once from Cancel and press Start again.
 
 Inlane clicks and chimes like an old machine, except from 22:00 to 8:00. **Turn sound off** is in the same menu. It does not change the sound of the tables.
 
@@ -55,6 +61,6 @@ Inlane clicks and chimes like an old machine, except from 22:00 to 8:00. **Turn 
 
 [How Inlane works](docs/how-it-works.md) explains how tables are put together, how games are started and closed, the settings, how to leave notes for players, and how to run the tests.
 
-The [cabinet index plan](docs/cabinet-index/README.md) proposes changes to browsing and returning to a table after following a maker or decade. It includes [implementation steps and tests](docs/cabinet-index/implementation.md).
+See the [cabinet index design](docs/cabinet-index/README.md) and [before and after pictures and test results](docs/cabinet-index/evidence.md).
 
-Inlane is in the public domain, see [LICENSE](LICENSE). The typefaces are Barlow Condensed and Big Shoulders, both under the SIL Open Font License ([Barlow](fonts/OFL.txt), [Big Shoulders](fonts/BigShoulders-OFL.txt)). The Windows build includes ffmpeg under the LGPL. The table artwork in the pictures belongs to its owners and is not part of Inlane.
+Inlane is in the public domain, see [LICENSE](LICENSE). The typefaces are Barlow Condensed and Big Shoulders, both under the SIL Open Font License ([Barlow](fonts/OFL.txt), [Big Shoulders](fonts/BigShoulders-OFL.txt)). The Windows build includes ffmpeg under the LGPL. The screenshots use generated test patterns and invented play records. Inlane uses your own cabinet artwork.

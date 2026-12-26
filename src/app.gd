@@ -206,6 +206,7 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 	console.visible = not sections.is_empty()
 	if sections.is_empty():
 		problem = library.problem if library.problem else "No tables enabled"
+		lit.emit(null)
 		queue_redraw()
 		return
 	problem = ""
@@ -590,6 +591,7 @@ func may_rest() -> bool:
 func show_off() -> void:
 	leaving.visible = false
 	let_go()
+	_next = null
 	if _parade.is_empty():
 		_parade = _line_up()
 	if not _parade.is_empty():

@@ -529,6 +529,9 @@ func _refusal(version: Dictionary) -> String:
 	var reason: String = Launch.plan(version, library.settings).get("problem", "")
 	if not reason:
 		return ""
+	# Keep the diagnostic for the opened machine, without logging every idle candidate.
+	if app.sheet.game and version in app.sheet.game.versions:
+		print("Launch refused: ", reason)
 	if reason.begins_with("The table file is missing"):
 		return "Table file missing. Choose another table."
 	if "no program" in reason:
@@ -641,6 +644,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		if event.keycode not in [KEY_SHIFT, KEY_TAB, KEY_BACKSPACE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_CTRL, KEY_ALT, KEY_1, KEY_ENTER, KEY_SPACE, KEY_Q, KEY_ESCAPE]:
+			if event.is_action("ui_accept"):
+				get_viewport().set_input_as_handled()
 			return
 		if not event.echo:
 			_key(event)
@@ -654,8 +659,9 @@ func _input(event: InputEvent) -> void:
 		_controller_start(event.pressed)
 	elif event is InputEventJoypadMotion and event.axis == PLUNGER_AXIS and is_controller(Input.get_joy_guid(event.device)):
 		_plunge(_plunger.move(event.axis_value, Time.get_ticks_msec()))
-	else:
+	elif not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return
+	# Native accessibility controls must not inherit Godot's default gamepad bindings.
 	get_viewport().set_input_as_handled()
 
 
