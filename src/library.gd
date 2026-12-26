@@ -16,6 +16,7 @@ const ENGINES := {
 	"VPX": "Visual Pinball X",
 	"Visual Pinball": "Visual Pinball 9",
 	"AdvanceMAME": "MAME",
+	"Arcade": "MAME",
 	"Zaccaria": "Zaccaria Pinball",
 	"Pinball Arcade FreeCamMod": "Pinball Arcade",
 	"Pro Pinball Ultra": "Pro Pinball",
@@ -25,9 +26,12 @@ const ENGINES := {
 }
 ## PinballX starts Inlane from an entry of its own.
 const MYSELF := "Inlane"
-const ARCADE := ["MAME", "AdvanceMAME"]
+const ARCADE := ["MAME", "Arcade", "AdvanceMAME"]
 ## The first of these supplies the title and picture when a table has several.
-const ORDER := ["VPX", "Visual Pinball", "Future Pinball", "Pinball Arcade", "Pinball FX3"]
+## Of the same arcade game in several MAMEs, "Arcade" also starts first until another was played.
+const ORDER := [
+	"VPX", "Visual Pinball", "Future Pinball", "Pinball Arcade", "Pinball FX3", "MAME", "Arcade", "AdvanceMAME",
+]
 ## A start shorter than this did not turn into a game.
 const SHORTEST_PLAY := 120
 
