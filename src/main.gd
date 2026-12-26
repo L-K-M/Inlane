@@ -383,9 +383,9 @@ func _key(event: InputEventKey) -> void:
 		KEY_DOWN:
 			_press("down", event.pressed)
 		KEY_CTRL:
-			_press("previous", event.pressed)
+			_tilt(-1, event.pressed)
 		KEY_ALT:
-			_press("next", event.pressed)
+			_tilt(1, event.pressed)
 		KEY_1, KEY_ENTER:
 			_press("start", event.pressed)
 		KEY_SPACE:
@@ -406,6 +406,14 @@ func _flipper(direction: int, pressed: bool) -> void:
 		app.hold(direction)
 	else:
 		app.release(direction)
+
+
+func _tilt(direction: int, pressed: bool) -> void:
+	if pressed:
+		app.act("next" if direction > 0 else "previous")
+		app.hold(direction, true)
+	else:
+		app.release(direction, true)
 
 
 ## The trackball moves in all directions, the spinner from table to table like a held flipper.

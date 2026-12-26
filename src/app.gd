@@ -24,7 +24,16 @@ const Leave := preload("res://src/leave.gd")
 const SIZE := Vector2(1080, 1920)
 const CONSOLE := 368.0
 ## Holding a flipper: seconds held, then steps per second and tables per step.
-const HOLD := [[0.32, 10.0, 1], [1.3, 20.0, 1], [2.8, 14.0, 4]]
+const HOLD := [[0.32, 7.0, 1], [1.3, 20.0, 1], [2.8, 14.0, 4]]
+## Holding Tilt: seconds until it repeats, then sections per second.
+const HOLD_TILT := [0.4, 5.0]
+## A wall that changes more than three times a second flashes. Steps closer together than this
+## make it darker, whichever control they come from.
+const PAUSE := 0.35
+## A jump to another section changes everything at once.
+const PAUSE_JUMP := 0.5
+## Steps closer together than this need the darkest wall.
+const FAST := 0.14
 
 var library: Library
 var art: Art
@@ -38,8 +47,14 @@ var console := Console.new()
 var sheet := Sheet.new()
 var leaving := Leave.new()
 var problem := ""
+## Controls that are held, as direction and whether it is Tilt. The one pressed last counts.
+var _down: Array[Vector2i] = []
 var _held := 0
 var _held_for := 0.0
+var _by_section := false
+var _since_step := 1.0
+var _gap := PAUSE
+var _row := 0
 var _due := 0.0
 
 
@@ -154,22 +169,25 @@ func act(action: String) -> void:
 		"previous", "next":
 			if view == Views.SURPRISE:
 				show_view(view)
+				_pace(true)
 			else:
 				moved = wall.jump(1 if action == "next" else -1)
 		"launch":
-			_held = 0
+			let_go()
 			var next := (view + 1) % Views.NAMES.size()
 			show_view(next, null if next == Views.RATINGS else wall.current())
+			_pace(true)
 		"start":
-			_held = 0
+			let_go()
 			sheet.open(wall.current(), wall.lit_rect())
 	if moved:
 		_moved()
+		_pace(action in ["previous", "next"])
 
 
 ## One step back: out of a question, out of a table, out of Inlane.
 func _exit() -> void:
-	_held = 0
+	let_go()
 	if sheet.busy or leaving.waiting:
 		return
 	if leaving.visible:
@@ -274,37 +292,77 @@ func _refill() -> void:
 	show_view(view, game, section)
 
 
-## Flippers repeat while they are held, slowly at first.
-func hold(direction: int) -> void:
-	_held = direction
+## Darkens the wall when steps follow each other too fast. _process brings the light back.
+func _pace(jump := false) -> void:
+	if _since_step > (PAUSE_JUMP if jump else PAUSE):
+		_row = 0
+		_gap = PAUSE
+		wall.pace = Wall.Pace.REST
+	else:
+		_gap = lerpf(_gap, _since_step, 0.4)
+	_since_step = 0.0
+	_row += 1
+	if jump and _row > 1 or _row > 3 and _gap < FAST:
+		wall.pace = Wall.Pace.RUSH
+	elif _row > 3 and wall.pace == Wall.Pace.REST:
+		wall.pace = Wall.Pace.SCAN
+
+
+## Flippers and Tilt repeat while they are held. Flippers start slowly.
+func hold(direction: int, by_section := false) -> void:
+	_down.erase(Vector2i(direction, int(by_section)))
+	_down.append(Vector2i(direction, int(by_section)))
+	_repeat()
+
+
+func _repeat() -> void:
+	_held = _down[-1].x if not _down.is_empty() else 0
+	_by_section = not _down.is_empty() and _down[-1].y == 1
 	_held_for = 0.0
-	_due = HOLD[0][0]
+	_due = HOLD_TILT[0] if _by_section else HOLD[0][0]
 
 
 func let_go() -> void:
+	_down.clear()
 	_held = 0
 
 
-func release(direction: int) -> void:
-	if _held == direction:
-		_held = 0
+func release(direction: int, by_section := false) -> void:
+	var control := Vector2i(direction, int(by_section))
+	var leads := not _down.is_empty() and _down[-1] == control
+	_down.erase(control)
+	if leads:
+		_repeat()
 
 
 func _process(delta: float) -> void:
+	_since_step += delta
+	if _held == 0 and _since_step > PAUSE_JUMP:
+		wall.pace = Wall.Pace.REST
 	if _held == 0 or problem or sheet.is_open() or leaving.visible:
 		return
 	_held_for += delta
 	if _held_for < _due:
+		return
+	if _by_section:
+		_due = _held_for + 1.0 / HOLD_TILT[1]
+		if wall.sections.size() > 1 and wall.jump(_held):
+			_moved()
+			_pace(true)
 		return
 	var pace: Array = HOLD[0]
 	for stage in HOLD:
 		if _held_for >= stage[0]:
 			pace = stage
 	_due = _held_for + 1.0 / pace[1]
+	wall.pace = Wall.Pace.RUSH if _held_for >= HOLD[1][0] else Wall.Pace.SCAN
 	if wall.step(_held * pace[2], false):
 		_moved()
 
 
 func settle() -> void:
+	if _held == 0:
+		wall.pace = Wall.Pace.REST
+	wall.gloom = Wall.GLOOM[wall.pace]
 	wall.settle()
 	sheet.settle()

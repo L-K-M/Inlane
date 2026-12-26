@@ -24,16 +24,26 @@ static func arrange(view: int, games: Array[Game]) -> Array[Dictionary]:
 			return _makers(games)
 		RATINGS:
 			var ranked := games.duplicate()
-			ranked.sort_custom(func(a, b): return a.rating > b.rating if a.rating != b.rating else Library.before(a, b))
+			# One person's stars must not outrank the machines that hundreds of people rated.
+			ranked.sort_custom(func(a, b):
+				if _rank(a) != _rank(b):
+					return _rank(a) < _rank(b)
+				return a.rating > b.rating if a.rating != b.rating else Library.before(a, b))
 			return _grouped(ranked, _band)
 	var mixed := games.duplicate()
 	mixed.shuffle()
 	return [_section("Surprise me", mixed)]
 
 
+static func _rank(game: Game) -> int:
+	return 2 if game.rating == 0 else int(game.rating_source != "IPDB")
+
+
 static func _band(game: Game) -> String:
 	if game.rating == 0:
 		return "Unrated"
+	if game.rating_source != "IPDB":
+		return "PinballX stars"
 	if game.rating >= 9:
 		return "9–10"
 	if game.rating < 6:

@@ -64,6 +64,13 @@ func _run() -> void:
 			app.sheet.problem = action.substr(4).replace("_", " ")
 		elif action.begins_with("busy:"):
 			app.sheet.busy = action.substr(5)
+		elif action == "rush":
+			# As if the flipper had been held for two seconds, without the next step.
+			app.hold(1)
+			app._due = INF
+			app.wall.pace = app.wall.Pace.RUSH
+			app.wall.gloom = 1.0
+			app.wall.queue_redraw()
 		elif action == "night":
 			Look.set_night(true)
 			for part: Control in [app.console, app.leaving, app.sheet, glass]:

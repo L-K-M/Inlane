@@ -13,7 +13,7 @@ Inlane is a menu for virtual pinball cabinets. It shows all your tables as a wal
 - **Works with your PinballX setup.** Inlane reads PinballX's settings, lists, artwork and play history, and never changes them.
 - **Starts and closes the games.** The Exit button always brings you back to the wall, even if a game hangs.
 
-Press Launch until **Ratings** is underlined to start with the highest-rated table. Tilt jumps between score ranges. Each rated table shows its score and source on the wall. IPDB rates the original machine. For tables without a matching IPDB rating, Inlane uses PinballX stars. Unrated tables come last.
+Press Launch until **Ratings** is underlined to start with the highest-rated table. Tilt jumps between score ranges. Each rated table shows its score on the wall. The scores come from IPDB, which rates the original machine. Tables without a matching IPDB rating follow in their own section with their PinballX stars, and unrated tables come last.
 
 ## What you need
 
@@ -39,7 +39,7 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 | Control | Key | What it does |
 |---|---|---|
 | Flippers | Left and right Shift | Previous and next table. Hold to run along the wall |
-| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Shuffles again in "Surprise me" |
+| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Hold to go on. Shuffles again in "Surprise me" |
 | Start | 1, or button 9 of a VirtuaPin controller | Open the table. Press twice to play. Also starts a game inside most tables |
 | Launch | Space | Next way to sort |
 | Spinner | Mouse, sideways only | Previous and next table, row after row |

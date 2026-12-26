@@ -6,6 +6,8 @@ For a short introduction see the [README](../README.md).
 
 The playfield screen may be portrait or landscape. On a landscape screen the top of the wall is at the left edge. Windows display settings stay as they are. The first other screen shows the backglass.
 
+Pictures that rush past flash, which is unpleasant for everybody and dangerous for some. When steps follow each other quickly, whichever control they come from, the wall gets darker, and the name of the section appears in large letters. A pause of half a second brings the light back. `tests/flash.gd` measures it.
+
 ## How tables are put together
 
 - Only lists and entries that are switched on in PinballX appear.
@@ -18,9 +20,9 @@ The playfield screen may be portrait or landscape. On a landscape screen the top
 
 ## Ratings
 
-The Ratings view starts at the top of the list. Scores run from highest to lowest, with tied and unrated tables in alphabetical order. Tilt jumps between ranges.
+The Ratings view starts at the top of the list. IPDB scores run from highest to lowest. Tables that only have PinballX stars follow in a section of their own, because one person's stars must not outrank a machine that hundreds of people rated. Unrated tables come last. Ties are in alphabetical order. Tilt jumps between ranges.
 
-Inlane reads the [Internet Pinball Database](https://www.ipdb.org/) fun ratings in PinballX's `Databases/IPDB List.txt`. These describe the original machine. The title, year and maker must identify a single match. If there is no match, Inlane averages the one-to-five-star ratings of the enabled versions in PinballX and doubles the result to put it on the same ten-point scale. Empty, zero and negative ratings do not count. The source appears next to each score.
+Inlane reads the [Internet Pinball Database](https://www.ipdb.org/) fun ratings in PinballX's `Databases/IPDB List.txt`. These describe the original machine. The title, year and maker must identify a single match. If there is no match, Inlane averages the one-to-five-star ratings of the enabled versions in PinballX and doubles the result to put it on the same ten-point scale. Empty, zero and negative ratings do not count. The section shows where a score on the wall comes from, and the row below the wall and the backglass name the source.
 
 PinballX's list can have whole numbers only. For decimal scores, download the [Ipdb.Database snapshot](https://github.com/xantari/Ipdb.Database) and run `python3 tools/ipdb.py ipdbdatabase.json ipdb.txt`. Copy the resulting `ipdb.txt` to `%APPDATA%\Inlane` and restart Inlane. This optional file supplements the built-in list and can be replaced with a more recent conversion. Browsing works offline.
 
@@ -58,10 +60,12 @@ Playfield and backglass pictures are of very different brightness. Inlane draws 
 godot --headless --path . -s tests/run.gd                          # tests
 godot --path . -- --desktop --pinballx FOLDER --pictures FOLDER    # two windows
 INLANE_TEST_LOG=/tmp/log godot --path . -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner $PWD/tests/fake_runner.py
+godot --path . --fixed-fps 60 -s tests/flash.gd -- FOLDER PICTURES # how much of the wall flashes
+godot --path . -s tests/rest.gd -- --desktop --pinballx FOLDER --pictures FOLDER   # nothing is drawn at rest
 godot -s tests/shots.gd -- FOLDER PICTURES OUT "launch right start shot:name"
 tools/build.sh                                                     # Windows build
 ```
 
-Give `tests/keys.gd` a copy of the prepared pictures. It runs the whole program, which removes the pictures of every table that has no artwork in PinballX's Media folder.
+Give `tests/keys.gd` and `tests/rest.gd` a copy of the prepared pictures. They run the whole program, which removes the pictures of every table that has no artwork in PinballX's Media folder.
 
 `tests/runner.sh` runs `tests/runner.ps1` on a cabinet that has an SSH server. It tests the runner on Windows with `tests/fake_game.cpp` in place of games, and it needs no screen. Only the tests of the Start button do: `runner.ps1 -Screen` runs them on the cabinet's desktop. The top of the script says how to give it the cabinet's address. Both native programs are built with mingw, see `tools/build.sh` for the options.

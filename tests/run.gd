@@ -209,8 +209,9 @@ func _ratings() -> void:
 		same(_game(library, title).rating_text(), "", "no mismatched, out-of-range or ambiguous rating for " + title)
 	var original := library.games.duplicate()
 	var sections := Views.arrange(Views.RATINGS, library.games)
-	same(sections.map(func(s): return s.name), ["9–10", "8–8.9", "Unrated"], "ratings skip empty bands")
-	same(sections[1].games.map(func(g): return g.title), ["The Ace", "Bee", "Cat"], "highest decimal rating first")
+	same(sections.map(func(s): return s.name), ["8–8.9", "PinballX stars", "Unrated"], "ratings skip empty bands")
+	same(sections[0].games.map(func(g): return g.title), ["The Ace", "Bee"], "highest decimal rating first")
+	same(sections[1].games.map(func(g): return g.title), ["Goat", "Cat"], "one person's stars come after all IPDB scores")
 	same(sections[-1].games.map(func(g): return g.title), ["Dog", "Eel", "Fox"], "unrated remain alphabetical")
 	same(library.games, original, "ranking leaves the library in order")
 	library.open(folder.path_join("rated"), "")
@@ -273,7 +274,7 @@ func _moving() -> void:
 		wall.select(at)
 		wall.settle()
 		var box := wall.lit_rect()
-		check(box.position.y >= 0 and box.end.y <= wall.size.y and box.position.x >= 0 and box.end.x <= 1080, "lit table %d is fully visible" % at)
+		check(box.position.y >= 0 and box.end.y <= wall.size.y - Wall.COVERED and box.position.x >= 0 and box.end.x <= 1080, "lit table %d is fully visible" % at)
 	wall.fill([{"name": "many", "games": games + games + games}, {"name": "last", "games": games}])
 	wall.select(0)
 	wall.settle()
@@ -282,7 +283,7 @@ func _moving() -> void:
 	check(screen.encloses(wall.lit_rect()), "a distant section is visible at once")
 	wall.select(wall.cells.size() - 1)
 	wall.settle()
-	check(screen.encloses(wall.lit_rect().grow(5)), "the last table's frame clears the console")
+	check(screen.grow_side(SIDE_BOTTOM, -Wall.COVERED).encloses(wall.lit_rect().grow(5)), "the last table's frame clears the apron")
 	wall.step(1, true)
 	check(screen.encloses(wall.lit_rect()), "wrapping back to the start skips the intervening rows")
 	wall.fill([])
@@ -639,6 +640,55 @@ func _app() -> void:
 	start = app.wall.index
 	app._process(1.0)
 	same(app.wall.index, start, "letting go stops")
+	var section := app.wall.section()
+	app.act("previous")
+	same(app.wall.pace, Wall.Pace.REST, "a single jump leaves the light on")
+	app.hold(-1, true)
+	# The first repeat comes after 0.4 seconds, then there are five in a second.
+	for i in 22:
+		app._process(0.05)
+	same(app.wall.section(), posmod(section - 5, app.wall.sections.size()), "holding tilt goes on from section to section")
+	same(app.wall.pace, Wall.Pace.RUSH, "in the dark, because every step changes the whole wall")
+	app.release(-1)
+	check(app._held == -1, "a flipper does not stop it")
+	app.hold(-1)
+	check(not app._by_section, "the control pressed last counts")
+	app.release(-1)
+	check(app._held == -1 and app._by_section, "then the one that is still held goes on")
+	for i in 22:
+		app._process(0.05)
+	same(app.wall.pace, Wall.Pace.RUSH, "and darkens the wall again")
+	app.release(-1, true)
+	app._process(0.6)
+	same([app._held, app.wall.pace], [0, Wall.Pace.REST], "letting go turns the light on again")
+	app.hold(1)
+	for i in 10:
+		app._process(0.05)
+	same(app.wall.pace, Wall.Pace.SCAN, "a held flipper dims the wall")
+	app.act("start")
+	app._process(0.05)
+	same(app.wall.pace, Wall.Pace.REST, "opening a table ends that")
+	app.act("exit")
+	for pause in [[0.4, Wall.Pace.REST], [0.2, Wall.Pace.SCAN], [0.05, Wall.Pace.RUSH]]:
+		app._process(1.0)
+		app.wall.select(0)
+		for i in 8:
+			app.act("spin_right")
+			app._process(pause[0])
+		same(app.wall.pace, pause[1], "a spinner with %s seconds between steps" % pause[0])
+	for i in 3:
+		app.act("spin_right")
+		app._process(0.4)
+	same(app.wall.pace, Wall.Pace.REST, "slowing down is enough for the light to come back")
+	app._process(1.0)
+	app.act("launch")
+	same(app.wall.pace, Wall.Pace.REST, "another order leaves the light on")
+	app._process(0.2)
+	app.act("launch")
+	same(app.wall.pace, Wall.Pace.RUSH, "but not two of them at once")
+	app.settle()
+	same([app.wall.pace, app.wall.gloom], [Wall.Pace.REST, 0.0], "a picture for the documentation is not dark")
+	app._process(1.0)
 	app.show_view(Views.SURPRISE)
 	app.wall.select(3)
 	var orders := {}
@@ -649,6 +699,8 @@ func _app() -> void:
 	check(orders.size() > 1, "and shuffles them again")
 	same(_fingerprint(), before, "PinballX's files are untouched by the app")
 	app.free()
+	# It waits for pictures that are still being read when it leaves the tree.
+	root.remove_child(art)
 	art.free()
 
 
@@ -889,6 +941,8 @@ func _playing() -> void:
 	app.act("exit")
 	same(left[0], 2, "without the runner there is no question")
 	app.free()
+	# It waits for pictures that are still being read when it leaves the tree.
+	root.remove_child(art)
 	art.free()
 
 

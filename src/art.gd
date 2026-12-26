@@ -18,11 +18,14 @@ const LARGE := ["full", "logo", "glass"]
 const KEEP := 12
 const AT_ONCE := 8
 const UPLOADS := 6
+## How far a logo's shadow reaches beyond the logo.
+const SHADOW := 24
 
 var folder := ""
 var _ready_ones := {}
 ## What a picture says about itself: its exposure, or the panel colour of a logo.
 var _traits := {}
+var _shadows := {}
 var _missing := {}
 var _revision := 0
 var _waiting: Array[String] = []
@@ -58,6 +61,11 @@ func panel(game: Game) -> Color:
 	return _traits.get(Prepare.file_id(game) + FILES.mark, Look.PANEL)
 
 
+## Lies under the logo, so that it stands out from any playfield.
+func shadow(game: Game) -> Texture2D:
+	return _shadows.get(Prepare.file_id(game) + FILES.mark)
+
+
 ## New pictures may have been written for tables that had none.
 func forget_missing() -> void:
 	_missing.clear()
@@ -91,6 +99,8 @@ func _take(item: Dictionary) -> void:
 			_missing[name] = true
 	else:
 		_ready_ones[name] = ImageTexture.create_from_image(item.image)
+		if item.shadow:
+			_shadows[name] = ImageTexture.create_from_image(item.shadow)
 		if item.trait != null:
 			_traits[name] = item.trait
 		if size in LARGE:
@@ -121,8 +131,9 @@ func _read(name: String, revision: int) -> void:
 		trait_ = Pictures.exposure(image, 0.95)
 	elif image and name.ends_with(FILES.mark) and not FileAccess.file_exists(path.trim_suffix(FILES.mark) + FILES.tile):
 		trait_ = Pictures.panel(image)
+	var dark: Image = _shadow(image) if image and name.ends_with(FILES.mark) else null
 	_lock.lock()
-	_loaded.append({"name": name, "image": image, "trait": trait_, "revision": revision})
+	_loaded.append({"name": name, "image": image, "trait": trait_, "revision": revision, "shadow": dark})
 	_lock.unlock()
 
 
@@ -131,3 +142,19 @@ func _exit_tree() -> void:
 	for name: String in _loading:
 		WorkerThreadPool.wait_for_task_completion(_loading[name])
 	_loading.clear()
+
+
+## A soft dark copy of the logo's own shape. A quarter of the size is enough for a blur.
+static func _shadow(logo: Image) -> Image:
+	var dark := logo.duplicate() as Image
+	dark.convert(Image.FORMAT_RGBA8)
+	dark.adjust_bcs(0.0, 1.0, 1.0)
+	var room := Image.create_empty(dark.get_width() + SHADOW * 2, dark.get_height() + SHADOW * 2, false, Image.FORMAT_RGBA8)
+	room.blit_rect(dark, Rect2i(Vector2i.ZERO, dark.get_size()), Vector2i(SHADOW, SHADOW))
+	var full := (room.get_size() / 4).max(Vector2i(2, 2))
+	room.resize(maxi(2, room.get_width() / 10), maxi(2, room.get_height() / 10), Image.INTERPOLATE_BILINEAR)
+	room.resize(full.x, full.y, Image.INTERPOLATE_CUBIC)
+	var out := Image.create_empty(full.x, full.y, false, Image.FORMAT_RGBA8)
+	for i in 3:
+		out.blend_rect(room, Rect2i(Vector2i.ZERO, full), Vector2i.ZERO)
+	return out
