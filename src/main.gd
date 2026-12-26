@@ -65,7 +65,7 @@ var _minute := -1
 var _night := false
 ## Another program in front is no rest. Tests have no focus and replace this.
 var _in_front := func() -> bool: return get_window().has_focus()
-## Pictures that were still missing when a table was started.
+## Preparing pictures was interrupted by a table and has to go on after it.
 var _pictures_wait := false
 ## Why no table can be started at all, or "".
 var _no_play := ""
@@ -362,6 +362,9 @@ func _process(_delta: float) -> void:
 		_finish_planning()
 		prepare.start()
 	if prepare == null or not prepare.is_running():
+		if _pictures_wait and not _game_open and _planning < 0:
+			_pictures_wait = false
+			_start_preparing()
 		return
 	var over := prepare.poll()
 	var note := "" if over else "Pictures %d%%" % floori(100.0 * prepare._done / maxi(1, prepare._jobs.size()))
@@ -557,9 +560,9 @@ func _play(_game: Game, version: Dictionary) -> void:
 	app.let_go()
 	_forget_launch()
 	_window_was = Rect2i(get_window().position, get_window().size)
-	_pictures_wait = prepare.is_running()
-	if _pictures_wait:
-		prepare.stop()
+	if prepare.is_running():
+		_pictures_wait = true
+		prepare.pause()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if _cabinet else Input.MOUSE_MODE_VISIBLE
 	if not runner.send(Launch.line(plan)):
 		_over(0, "Game did not open. Press Start to retry.")
@@ -634,9 +637,6 @@ func _over(seconds: int, reason: String) -> void:
 	_place_screens()
 	if _cabinet:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if _pictures_wait:
-		_pictures_wait = false
-		_start_preparing()
 
 
 func _input(event: InputEvent) -> void:

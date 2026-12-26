@@ -534,6 +534,33 @@ func _preparing() -> void:
 	same(Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles)).plan(library.games), 0, "progress survives a sudden end")
 	cut.stop()
 	same(_fingerprint(), before, "PinballX's files are untouched")
+	_pausing(library)
+
+
+## A table has to start at once, also while films are being read.
+func _pausing(library: Library) -> void:
+	_write("slow-tool.sh", "#!/bin/sh\nsleep 0.3\n")
+	FileAccess.set_unix_permissions(folder.path_join("slow-tool.sh"), 448)
+	for i in range(3, 9):
+		_write("Media/Future Pinball/Table Videos/Table %d (Gottlieb %d).mp4" % [i, 1961 + i * 5], "film" + "!".repeat(i))
+	var prepare := Prepare.new(folder.path_join("paused"), Media.new(folder, library.titles))
+	prepare.film_tool = folder.path_join("slow-tool.sh")
+	var work := prepare.plan(library.games)
+	prepare.start()
+	while prepare._next < prepare._tasks.size():
+		OS.delay_msec(1)
+	var began := Time.get_ticks_msec()
+	prepare.pause()
+	prepare.poll()
+	check(Time.get_ticks_msec() - began < 100, "pausing does not wait for a film")
+	while not prepare.poll():
+		OS.delay_msec(5)
+	check(prepare._done > 0 and prepare._done < work, "every worker finishes the picture it is at, and no more")
+	var left := Prepare.new(folder.path_join("paused"), Media.new(folder, library.titles)).plan(library.games)
+	same(left, work - prepare._done, "the rest is still to do")
+	same(prepare.plan(library.games), left, "and the same object can go on")
+	for i in range(3, 9):
+		DirAccess.remove_absolute(folder.path_join("Media/Future Pinball/Table Videos/Table %d (Gottlieb %d).mp4" % [i, 1961 + i * 5]))
 
 
 func _other_pictures() -> void:

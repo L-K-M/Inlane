@@ -106,6 +106,13 @@ func is_running() -> bool:
 	return not _tasks.is_empty()
 
 
+## Lets every worker finish the picture it is at, without waiting for that. A film can take
+## seconds. Keep calling poll() until it returns true, and plan again to go on.
+func pause() -> void:
+	_stop = true
+
+
+## Waits for the workers. Only for the end of the program.
 func stop() -> void:
 	_stop = true
 	for task in _tasks:
