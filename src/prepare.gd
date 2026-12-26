@@ -62,7 +62,11 @@ func has(game: Game, kind: String) -> bool:
 
 ## Compares the artwork with what is there already. Returns the work left.
 func plan(games: Array[Game]) -> int:
-	_media.scan()
+	if not _media.scan():
+		# An offline drive is not proof that the artwork disappeared. Keep the
+		# last-known-good cache so the cabinet can still browse without it.
+		_jobs.clear()
+		return 0
 	_jobs.clear()
 	_next = 0
 	_done = 0

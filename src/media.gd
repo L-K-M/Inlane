@@ -16,6 +16,7 @@ var _titles: Titles
 var _own := {}
 var _shared := {}
 var _ignored: Array
+var available := false
 
 
 func _init(root: String, titles: Titles) -> void:
@@ -24,14 +25,18 @@ func _init(root: String, titles: Titles) -> void:
 	_ignored = titles.ignored_pictures
 
 
-func scan() -> void:
+func scan() -> bool:
 	_own.clear()
 	_shared.clear()
+	available = DirAccess.dir_exists_absolute(_root)
+	if not available:
+		return false
 	for system in DirAccess.get_directories_at(_root):
 		for kind in KINDS:
 			for folder: String in KINDS[kind]:
 				_scan_folder(system, kind, folder)
 		_drop_stand_ins(system)
+	return true
 
 
 func _scan_folder(system: String, kind: String, folder: String) -> void:

@@ -534,6 +534,10 @@ func _preparing() -> void:
 	same(Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles)).plan(library.games), 0, "progress survives a sudden end")
 	cut.stop()
 	same(_fingerprint(), before, "PinballX's files are untouched")
+	var offline := Prepare.new(target, Media.new(folder.path_join("offline"), library.titles))
+	same(offline.plan(library.games), 0, "offline media schedules no preparation")
+	check(FileAccess.file_exists(base + ".tile.jpg"), "offline media keeps prepared artwork")
+	check(offline._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table") == "ready", "offline media keeps the cache index")
 
 
 func _other_pictures() -> void:
