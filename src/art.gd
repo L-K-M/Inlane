@@ -13,9 +13,11 @@ const FILES := {
 	"logo": ".logo.webp", "glass": ".glass.jpg",
 	"detail": ".detail.jpg",
 }
-## Small pictures stay in memory. Large ones are kept for a few tables.
+## Large pictures are kept for a few tables. Small ones are kept for about 300, which is more than
+## ten screens of the wall and about 250 MB. Reading one again takes a few milliseconds.
 const LARGE := ["full", "logo", "glass"]
 const KEEP := 12
+var keep_small := 600
 const AT_ONCE := 8
 const UPLOADS := 6
 ## How far a logo's shadow reaches beyond the logo.
@@ -29,9 +31,13 @@ var _shadows := {}
 var _missing := {}
 var _revision := 0
 var _waiting: Array[String] = []
+## The tasks that read pictures. A name stays until its picture is taken, or it would be read twice.
 var _loading := {}
+const READ := -1
 var _loaded: Array[Dictionary] = []
 var _recent: Array[String] = []
+## When each small picture was drawn last, counted in frames.
+var _used := {}
 var _lock := Mutex.new()
 
 
@@ -39,6 +45,8 @@ func texture(game: Game, size: String) -> Texture2D:
 	var name: String = Prepare.file_id(game) + FILES[size]
 	var found: Texture2D = _ready_ones.get(name)
 	if found:
+		if size not in LARGE:
+			_used[name] = Engine.get_process_frames()
 		return found
 	if name not in _missing and name not in _loading:
 		_waiting.erase(name)
@@ -72,14 +80,45 @@ func forget_missing() -> void:
 	_revision += 1
 
 
+## Gives back the memory of all pictures but those of one table.
+func keep_only(game: Game) -> void:
+	_waiting.clear()
+	var kept := Prepare.file_id(game) + "."
+	for name: String in _ready_ones.keys():
+		if not name.begins_with(kept):
+			_forget(name)
+
+
+func _forget(name: String) -> void:
+	_ready_ones.erase(name)
+	_shadows.erase(name)
+	_used.erase(name)
+	_recent.erase(name)
+
+
+## A quarter at once, so that this does not happen with every new picture.
+func _forget_oldest() -> void:
+	var names := _used.keys()
+	names.sort_custom(func(a, b): return _used[a] < _used[b])
+	@warning_ignore("integer_division")
+	for name: String in names.slice(0, names.size() - keep_small * 3 / 4):
+		_forget(name)
+
+
 func _process(_delta: float) -> void:
-	for name: String in _loading.keys():
+	var busy := 0
+	for name: String in _loading:
+		if _loading[name] == READ:
+			continue
 		if WorkerThreadPool.is_task_completed(_loading[name]):
 			WorkerThreadPool.wait_for_task_completion(_loading[name])
-			_loading.erase(name)
+			_loading[name] = READ
+		else:
+			busy += 1
 	# The newest requests are for what is on the screen now.
-	while _loading.size() < AT_ONCE and not _waiting.is_empty():
+	while busy < AT_ONCE and not _waiting.is_empty():
 		var name: String = _waiting.pop_back()
+		busy += 1
 		_loading[name] = WorkerThreadPool.add_task(_read.bind(name, _revision), true, "Read picture")
 	for i in UPLOADS:
 		_lock.lock()
@@ -92,6 +131,9 @@ func _process(_delta: float) -> void:
 
 func _take(item: Dictionary) -> void:
 	var name: String = item.name
+	if _loading.get(name, READ) != READ:
+		WorkerThreadPool.wait_for_task_completion(_loading[name])
+	_loading.erase(name)
 	var size: String = FILES.find_key("." + name.get_slice(".", 1) + "." + name.get_extension())
 	if item.image == null:
 		# A worker may have checked just before preparation finished.
@@ -106,7 +148,11 @@ func _take(item: Dictionary) -> void:
 		if size in LARGE:
 			_recent.append(name)
 			if _recent.size() > KEEP:
-				_ready_ones.erase(_recent.pop_front())
+				_forget(_recent[0])
+		else:
+			_used[name] = Engine.get_process_frames()
+			if _used.size() > keep_small:
+				_forget_oldest()
 	arrived.emit(name.get_slice(".", 0), size)
 
 
@@ -140,7 +186,8 @@ func _read(name: String, revision: int) -> void:
 func _exit_tree() -> void:
 	_waiting.clear()
 	for name: String in _loading:
-		WorkerThreadPool.wait_for_task_completion(_loading[name])
+		if _loading[name] != READ:
+			WorkerThreadPool.wait_for_task_completion(_loading[name])
 	_loading.clear()
 
 
