@@ -44,7 +44,7 @@ func _init(cache: String, media: Media) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var text := _text(folder.path_join(INDEX))
 	var saved: Variant = JSON.parse_string(text) if text else null
-	if saved is Dictionary and saved.get("recipe") == float(RECIPE):
+	if saved is Dictionary and saved.get("recipe") == float(RECIPE) and saved.get("pictures") is Dictionary:
 		_index = saved.pictures
 
 

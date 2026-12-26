@@ -8,6 +8,7 @@ const SHORTEST := 45
 
 var _path := ""
 var _plays := {}
+var _blocked := false
 
 
 func _init(path := "user://history.json") -> void:
@@ -17,7 +18,10 @@ func _init(path := "user://history.json") -> void:
 		if json.parse(FileAccess.get_file_as_string(_path)) == OK and json.data is Dictionary:
 			_plays = json.data
 		else:
-			DirAccess.rename_absolute(_path, _path + ".damaged")
+			var damaged := _path + ".damaged"
+			if FileAccess.file_exists(damaged):
+				damaged += "." + str(Time.get_unix_time_from_system())
+			_blocked = DirAccess.rename_absolute(_path, damaged) != OK
 
 
 static func name_of(version: Dictionary) -> String:
@@ -30,7 +34,17 @@ func apply(games: Array[Game]) -> void:
 		for version in game.versions:
 			var play: Variant = _plays.get(name_of(version))
 			if play is Dictionary:
-				_add(game, version, int(play.get("starts", 0)), int(play.get("seconds", 0)), int(play.get("last", 0)))
+				_add(game, version, _count(play.get("starts", 0)), _count(play.get("seconds", 0)), _count(play.get("last", 0)))
+
+
+static func _count(value: Variant) -> int:
+	if value is int:
+		return maxi(0, value)
+	if value is float and is_finite(value) and value == floor(value):
+		return maxi(0, int(value))
+	if value is String and value.is_valid_int():
+		return maxi(0, value.to_int())
+	return 0
 
 
 func _add(game: Game, version: Dictionary, starts: int, seconds: int, last: int) -> void:
@@ -42,13 +56,18 @@ func _add(game: Game, version: Dictionary, starts: int, seconds: int, last: int)
 
 ## Returns false if it could not be saved. The visit counts until Inlane ends.
 func add(game: Game, version: Dictionary, seconds: int, now := now_here()) -> bool:
+	if _blocked:
+		return false
 	if seconds < SHORTEST:
 		return true
 	_add(game, version, 1, seconds, now)
-	var play: Dictionary = _plays.get_or_add(name_of(version), {})
-	play.starts = int(play.get("starts", 0)) + 1
-	play.seconds = int(play.get("seconds", 0)) + seconds
-	play.last = now
+	var key := name_of(version)
+	var existing: Variant = _plays.get(key, {})
+	var play: Dictionary = existing if existing is Dictionary else {}
+	play.starts = _count(play.get("starts", 0)) + 1
+	play.seconds = _count(play.get("seconds", 0)) + seconds
+	play.last = maxi(_count(play.get("last", 0)), now)
+	_plays[key] = play
 	return write_safely(_path, JSON.stringify(_plays, "\t")) == OK
 
 

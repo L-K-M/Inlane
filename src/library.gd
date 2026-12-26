@@ -224,7 +224,13 @@ static func parse_date(text: String) -> int:
 	var american := parts.size() > 2
 	var hour := clock[0].to_int()
 	if american:
+		if hour < 1 or hour > 12 or not parts[2].to_upper() in ["AM", "PM"]:
+			return 0
 		hour = hour % 12 + (12 if parts[2].to_upper() == "PM" else 0)
+	elif hour < 0 or hour > 23:
+		return 0
+	if clock[1].to_int() < 0 or clock[1].to_int() > 59:
+		return 0
 	var month := day[0 if american else 1].to_int()
 	var date := day[1 if american else 0].to_int()
 	if month < 1 or month > 12 or date < 1 or date > 31:

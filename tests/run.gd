@@ -110,7 +110,7 @@ func _dates() -> void:
 	same(american, european, "both ways to write a date")
 	same(Library.parse_date("12/24/2026 12:05:00 AM"), Library.parse_date("24/12/2026 00:05:00"), "midnight")
 	same(Library.parse_date("16/01/2021 21:02:40") > 0, true, "day above twelve")
-	for bad in ["", "x", "1/2 3", "99/99/2020 1:00", "1/2/2020"]:
+	for bad in ["", "x", "1/2 3", "99/99/2020 1:00", "1/2/2020", "1/2/2020 25:00", "1/2/2020 12:60", "1/2/2020 13:00 PM"]:
 		same(Library.parse_date(bad), 0, "no date in '%s'" % bad)
 
 
@@ -524,6 +524,8 @@ func _preparing() -> void:
 	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", picture.save_png_to_buffer() + PackedByteArray([0]))
 	same(Prepare.new(target, Media.new(folder, library.titles)).plan(library.games), 1, "a changed picture is read again")
 	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", picture.save_png_to_buffer())
+	_write("scalar/index.json", JSON.stringify({"recipe": Prepare.RECIPE, "pictures": 7}))
+	check(Prepare.new(folder.path_join("scalar"), Media.new(folder, library.titles))._index.is_empty(), "a scalar picture index is ignored")
 	var cut := Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles))
 	cut.plan(library.games)
 	cut.start()
@@ -875,9 +877,20 @@ func _history() -> void:
 	same([adams.starts, adams.last_played], [starts + 1, 2000000000], "both add up")
 	_write("broken.json", "{\"a")
 	History.new(folder.path_join("broken.json")).apply(again.games)
+	check(FileAccess.file_exists(folder.path_join("broken.json.damaged")), "a malformed history is kept as a damaged backup")
 	_write("odd.json", "{\"Future Pinball/Gold Strike\": 7}")
 	History.new(folder.path_join("odd.json")).apply(again.games)
 	same(game.starts, 2, "a damaged file adds nothing")
+	_write("nested.json", JSON.stringify({History.name_of(game.versions[1]): {"starts": -4, "seconds": "bad", "last": -1}}))
+	var nested := _open()
+	History.new(folder.path_join("nested.json")).apply(nested.games)
+	same([_game(nested, "Gold Strike").starts, _game(nested, "Gold Strike").seconds], [0, 0], "invalid history counts are ignored")
+	_write("repair.json", JSON.stringify({History.name_of(game.versions[1]): "bad"}))
+	var repair := History.new(folder.path_join("repair.json"))
+	check(repair.add(game, game.versions[1], 60, 4000), "a malformed record can be replaced by a valid visit")
+	var repaired := _open()
+	History.new(folder.path_join("repair.json")).apply(repaired.games)
+	same([_game(repaired, "Gold Strike").starts, _game(repaired, "Gold Strike").seconds], [1, 60], "the repaired history survives restart")
 	check(not History.new(folder.path_join("no/such/history.json")).add(game, game.versions[0], 99, 5), "says when it cannot save")
 
 
@@ -1615,6 +1628,10 @@ func _reading_and_saves() -> void:
 	var reloaded := _open()
 	Store.new(store._path).apply(reloaded.games)
 	check(not _game(reloaded, "Table 1").favourite and _game(reloaded, "Table 2").favourite, "no ghost after restart")
+	one.favourite = false
+	_write("bad-favourites.cfg", "[favourites]\n%s=\"yes\"\n" % one.id)
+	Store.new(folder.path_join("bad-favourites.cfg")).apply([one])
+	check(not one.favourite, "a non-boolean favourite override is ignored")
 	var sheet := Sheet.new()
 	one.title = "Farside Speedway and the Lost Machines of the Northern Coast Special Edition"
 	one.scores = [{"name": "É".repeat(100), "score": 987654321012345}]
