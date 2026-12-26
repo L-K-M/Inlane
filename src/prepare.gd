@@ -228,9 +228,15 @@ func _clear_strangers(games: Array[Game]) -> void:
 	for key: String in _index.keys():
 		if key.get_slice("/", 0) not in known:
 			_index.erase(key)
+	# --pictures may point at a shared folder. Only prune the exact names
+	# produced by file_id and _make, even if the index has been lost.
+	var generated := RegEx.create_from_string("^[0-9a-f]{16}$")
+	var suffixes := PackedStringArray()
+	for endings in FILES.values():
+		suffixes.append_array(endings)
 	for file in DirAccess.get_files_at(folder):
-		var ours := FILES.values().any(func(endings): return endings.any(func(ending): return file.ends_with(ending)))
-		if ours and file.get_slice(".", 0) not in known:
+		var id := file.get_slice(".", 0)
+		if id not in known and generated.search(id) and file.substr(id.length()) in suffixes:
 			DirAccess.remove_absolute(folder.path_join(file))
 
 
