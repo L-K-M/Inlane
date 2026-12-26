@@ -6,6 +6,7 @@ const Art := preload("res://src/art.gd")
 const Console := preload("res://src/console.gd")
 const Embedded := preload("res://src/embedded.gd")
 const Game := preload("res://src/game.gd")
+const Ball := preload("res://src/ball.gd")
 const Glass := preload("res://src/glass.gd")
 const History := preload("res://src/history.gd")
 const Launch := preload("res://src/launch.gd")
@@ -65,6 +66,7 @@ func _run() -> void:
 	await _playing()
 	await _dressing_up()
 	await _lamps()
+	await _shooting()
 	_broken()
 	_remove(folder)
 	print("%d checks, %d failures" % [checks, failures])
@@ -693,14 +695,6 @@ func _app() -> void:
 	app.settle()
 	same([app.wall.pace, app.wall.gloom], [Wall.Pace.REST, 0.0], "a picture for the documentation is not dark")
 	app._process(1.0)
-	app.show_view(Views.SURPRISE)
-	app.wall.select(3)
-	var orders := {}
-	for i in 6:
-		app.act("next" if i % 2 else "previous")
-		orders[",".join(app.wall.cells.map(func(cell): return cell.game.id))] = true
-	same([app.view, app.wall.index, app.wall.cells.size()], [Views.SURPRISE, 0, app.library.games.size()], "tilt stays among the surprises")
-	check(orders.size() > 1, "and shuffles them again")
 	same(_fingerprint(), before, "PinballX's files are untouched by the app")
 	app.free()
 	# It waits for pictures that are still being read when it leaves the tree.
@@ -1021,6 +1015,119 @@ func _dressing_up() -> void:
 	app.act("exit")
 	app.act("start")
 	check(not app.sheet.idle, "a table opened later is an ordinary one")
+	app.free()
+	root.remove_child(art)
+	art.free()
+
+
+## The plunger picks a table: a favourite, one that was played before, or a new one.
+func _shooting() -> void:
+	var art := Art.new()
+	art.folder = folder.path_join("parade")
+	root.add_child(art)
+	var app := App.new()
+	app.library = _open()
+	app.art = art
+	app.store = Store.new(folder.path_join("f5.cfg"))
+	app.can_play = true
+	app.sheet.ask = func(version): return "No." if version.engine == "Pinball FX3" else ""
+	var games := app.library.games
+	for i in games.size():
+		games[i].kind = "arcade game" if i == 0 else ""
+		games[i].favourite = i in [0, 1, 2, 3]
+		games[i].last_played = 100 if i in [0, 1, 4, 5] else 0
+		for version in games[i].versions:
+			version.engine = "Pinball FX3" if i == 6 else "Future Pinball"
+	var lit: Array[Game] = []
+	app.lit.connect(func(game): lit.append(game))
+	root.add_child(app)
+	await process_frame
+	for part: Node in [app, app.wall, app.ball]:
+		part.set_process(false)
+	app.show_view(Views.LETTERS, games[1])
+	var lists := app.pools()
+	same(lists[0], [games[2], games[3]], "favourites without the arcade game and the current table")
+	same(lists[1], [games[4], games[5]], "played before, and no favourites")
+	check(games[6] not in lists[2] and lists[2].size() == games.size() - 7, "never played, and only what can be started")
+	app.pull(0.2)
+	same([app.console.shots.size(), app.is_pulled(), app.may_rest()], [3, true, false], "a pull shows three plates")
+	app.pull(0.0)
+	same([app.is_pulled(), app.wall.current(), app.may_rest()], [false, games[1], true], "eased back: nothing happens")
+	var before := lit.size()
+	app.pull(0.2)
+	app.shoot(0.2)
+	check(app.ball.flying and app.wall.unlit and lit.size() == before, "the ball flies, and the backglass waits")
+	check(app.wall.current() in [games[2], games[3]], "to a favourite after a short pull")
+	app.pull(0.9)
+	check(not app.is_pulled(), "no second pull meanwhile")
+	var target := app.wall.current()
+	app.shoot(0.9)
+	same(app.wall.current(), target, "and no second shot")
+	for i in 25:
+		app.ball._process(0.05)
+	same([app.ball.flying, app.wall.unlit, lit[-1], app.sheet.is_open()], [false, false, target, false], "it lands, and the table is lit but not opened")
+	app.shoot(0.6)
+	check(app.wall.current() in [games[4], games[5]], "a longer pull: played before")
+	target = app.wall.current()
+	check(not app.act("start"), "a press during the flight")
+	same([app.ball.flying, app.sheet.is_open(), app.wall.current(), lit[-1], app.console._game], [false, false, target, target, target], "only ends it, with the same table everywhere")
+	app.settle()
+	same(app.wall.dusk, 1.0, "the light is back")
+	app.shoot(1.0)
+	app.settle()
+	check(app.wall.current().last_played == 0 and not app.wall.current().favourite, "a full pull: never played")
+	app.act("start")
+	target = app.wall.current()
+	app.pull(1.0)
+	app.shoot(1.0)
+	same([app.is_pulled(), app.ball.flying, app.wall.current()], [false, false, target], "nothing while a table is open")
+	app.act("exit")
+	app.act("exit")
+	app.pull(1.0)
+	app.shoot(1.0)
+	same([app.leaving.visible, app.is_pulled(), app.ball.flying], [true, false, false], "nor in the exit menu")
+	app.act("exit")
+	# Many new tables: none comes twice within ten shots.
+	var many := games.duplicate()
+	for i in 12:
+		var extra := Game.new()
+		extra.id = "extra%d" % i
+		extra.title = "Extra %d" % i
+		extra.letter = "E"
+		extra.versions = [{"engine": "Future Pinball", "note": "", "section": "FuturePinball"}] as Array[Dictionary]
+		many.append(extra)
+	app.library.games = many
+	app.show_view(Views.LETTERS)
+	app._shots.clear()
+	var hit := []
+	for i in 10:
+		app.shoot(1.0)
+		app.settle()
+		hit.append(app.wall.current())
+	check(range(10).all(func(i): return hit.count(hit[i]) == 1), "ten shots, ten tables")
+	for game in many:
+		game.favourite = false
+		game.last_played = 0
+	app.pull(0.13)
+	same(app.console.shots, PackedStringArray(["NEVER PLAYED"]), "an empty pool has no plate")
+	app.pull(0.0)
+	many[1].favourite = true
+	for i in 3:
+		app.shoot(0.2)
+		app.settle()
+		same(app.wall.current(), many[1], "a pool of one has to repeat it")
+	app.sheet.ask = func(_version): return "No."
+	target = app.wall.current()
+	app.pull(1.0)
+	app.shoot(1.0)
+	same([app.is_pulled(), app.ball.flying, app.wall.current()], [false, false, target], "without a table that can be started nothing happens")
+	app.sheet.ask = func(_version): return ""
+	app.wall.still = true
+	app.shoot(1.0)
+	same([app.ball.flying, lit[-1]], [false, app.wall.current()], "reduced motion: there at once, without a ball")
+	same([Ball.path(0.0, Vector2(300, 700)), Ball.path(1.0, Vector2(300, 700))], [Ball.LANE, Vector2(300, 700)], "the way of the ball")
+	for time in [Ball.UP, Ball.OVER]:
+		check(Ball.path(time - 0.0001, Vector2(300, 700)).distance_to(Ball.path(time, Vector2(300, 700))) < 3.0, "without a jump at %.2f s" % time)
 	app.free()
 	root.remove_child(art)
 	art.free()

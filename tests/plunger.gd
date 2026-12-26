@@ -31,6 +31,17 @@ func _initialize() -> void:
 	_check(held.move(0.9, 1000) == Plunger.NOTHING and held.move(0.0, 1040) == Plunger.NOTHING, "a plunger that was held during a game does nothing")
 	_check(held.move(0.7, 1070) == Plunger.NOTHING, "nor does its bounce")
 	_check(held.move(0.0, 1100) == Plunger.NOTHING and held.move(0.5, 2000) == Plunger.PULL, "until it has been at rest")
+	for frame in [7, 16, 33]:
+		for depth in [0.2, 0.5, 1.0]:
+			var fresh := _play(func(t): return depth * minf(1.0, t / 300.0) if t < 900 else _spring(depth, t - 900), frame, true)
+			_check(fresh.said == [Plunger.SHOT] and absf(fresh.held - depth) < 0.06, "the first pull after a game counts, %.1f, frames of %d ms: %s" % [depth, frame, fresh])
+	var after := Plunger.new()
+	after.forget()
+	_check(after.move(0.9, 1000) == Plunger.NOTHING and after.move(0.95, 1200) == Plunger.NOTHING, "held since the game")
+	_check([0.6, 0.2, 0.0, 0.5, 0.76, 0.3, 0.0].map(func(at): return after.move(at, 1300)).all(func(said): return said == Plunger.NOTHING), "letting go then is no shot")
+	_check(after.move(0.5, 2100) == Plunger.PULL, "the next pull is one")
+	after.forget()
+	_check([0.25, 0.1, 0.0, 0.6, 0.2].map(func(at): return after.move(at, 3000)).all(func(said): return said == Plunger.NOTHING), "nor is the end of letting go")
 	print("%d checks, %d failures" % [checks, failures])
 	quit(int(failures > 0))
 
@@ -41,8 +52,10 @@ func _spring(from: float, t: float) -> float:
 
 
 ## All reports of a frame arrive together, with the time of the frame.
-func _play(curve: Callable, frame: int) -> Dictionary:
+func _play(curve: Callable, frame: int, unsure := false) -> Dictionary:
 	var plunger := Plunger.new()
+	if unsure:
+		plunger.forget()
 	var said := []
 	var last := 0.0
 	var held := 0.0

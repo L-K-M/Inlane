@@ -4,8 +4,8 @@ extends RefCounted
 
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
-const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Ratings", "Surprise me"]
-enum { MINE, LETTERS, DECADES, MAKERS, RATINGS, SURPRISE }
+const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Ratings"]
+enum { MINE, LETTERS, DECADES, MAKERS, RATINGS }
 const FAVOURITES := "Favourites"
 const RECENT := 12
 ## Smaller makers share a section at the end.
@@ -22,17 +22,13 @@ static func arrange(view: int, games: Array[Game]) -> Array[Dictionary]:
 			return _decades(games)
 		MAKERS:
 			return _makers(games)
-		RATINGS:
-			var ranked := games.duplicate()
-			# One person's stars must not outrank the machines that hundreds of people rated.
-			ranked.sort_custom(func(a, b):
-				if _rank(a) != _rank(b):
-					return _rank(a) < _rank(b)
-				return a.rating > b.rating if a.rating != b.rating else Library.before(a, b))
-			return _grouped(ranked, _band)
-	var mixed := games.duplicate()
-	mixed.shuffle()
-	return [_section("Surprise me", mixed)]
+	var ranked := games.duplicate()
+	# One person's stars must not outrank the machines that hundreds of people rated.
+	ranked.sort_custom(func(a, b):
+		if _rank(a) != _rank(b):
+			return _rank(a) < _rank(b)
+		return a.rating > b.rating if a.rating != b.rating else Library.before(a, b))
+	return _grouped(ranked, _band)
 
 
 static func _rank(game: Game) -> int:

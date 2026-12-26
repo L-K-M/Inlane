@@ -19,13 +19,17 @@ const SECTION_SIZE := 40
 const COMPACT_SIZE := 34
 const VIEW_SIZE := 36
 const TILT_GAP := 14.0
-const SHOTS := ["A FAVOURITE", "PLAYED BEFORE", "NEVER PLAYED"]
+const NEVER := "NEVER PLAYED"
 
 var view := 0
 ## Work that goes on in the background. It takes the place of the count.
 var note := ""
-## How far the plunger is pulled, 0 to 1.
+## How far the plunger is pulled, 0 to 1, and what a shot can choose from.
 var pull := 0.0
+var shots := PackedStringArray()
+## Launch acts when it is let go. Its plate shows that it has been pressed.
+var pressed := false
+var has_plunger := false
 var _game: Game
 var _place := Vector2i.ZERO
 var _names := PackedStringArray()
@@ -83,7 +87,7 @@ func _draw() -> void:
 		_draw_table()
 	_draw_sections()
 	_draw_views()
-	Look.hands(self, HAND_Y, "FLIPPER BUTTONS CHOOSE A TABLE", 34)
+	Look.hands(self, HAND_Y, "FLIPPER BUTTONS CHOOSE A TABLE, THE PLUNGER PICKS ONE" if has_plunger else "FLIPPER BUTTONS CHOOSE A TABLE", 34)
 
 
 func _draw_table() -> void:
@@ -132,15 +136,13 @@ func _draw_sections() -> void:
 		return
 	draw_rect(Rect2(MARGIN, RULE_Y, size.x - MARGIN * 2, 2), Color(Look.letters, 0.35))
 	var side := MARGIN
-	var shuffle := view == Views.SURPRISE
-	if _names.size() > 1 or shuffle:
+	if _names.size() > 1:
 		Look.key(self, "TILT", Vector2(MARGIN, STRIP_Y), 32, -1)
 		Look.key(self, "TILT", Vector2(size.x - MARGIN - Look.key_width("TILT", 32, true), STRIP_Y), 32, 1)
 		side = _strip_margin()
 	var room := size.x - side * 2
 	if _names.size() == 1:
-		var text := "Shuffle again" if shuffle else _names[0]
-		Look.line(self, Look.SEMIBOLD, text, Vector2(side, STRIP_Y), Look.fitted(Look.SEMIBOLD, text, room, 40, 28), Look.letters, HORIZONTAL_ALIGNMENT_CENTER, room)
+		Look.line(self, Look.SEMIBOLD, _names[0], Vector2(side, STRIP_Y), Look.fitted(Look.SEMIBOLD, _names[0], room, 40, 28), Look.letters, HORIZONTAL_ALIGNMENT_CENTER, room)
 		return
 	var span := _visible_sections(room)
 	var total := minf(room, _total(_widths.slice(span.x, span.y + 1)))
@@ -157,12 +159,12 @@ func _draw_sections() -> void:
 
 
 func _draw_views() -> void:
-	Look.key(self, "LAUNCH", Vector2(MARGIN, LANES_Y), 32, 1)
+	Look.key(self, "LAUNCH", Vector2(MARGIN, LANES_Y + (3 if pressed else 0)), 32, 1)
 	var x := MARGIN + Look.key_width("LAUNCH", 32, true) + 20
 	var spare := size.x - MARGIN - x
 	for label in Views.NAMES:
 		spare -= Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 28
-	var gap := minf(26.0, spare / (Views.NAMES.size() - 1))
+	var gap := minf(52.0, spare / (Views.NAMES.size() - 1))
 	for i in Views.NAMES.size():
 		var label: String = Views.NAMES[i]
 		var width := Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 28
@@ -174,9 +176,13 @@ func _draw_views() -> void:
 
 func _draw_pull() -> void:
 	Look.line(self, Look.BOLD, "Let go to shoot for a table", Vector2(MARGIN, 92), 82, Look.letters)
-	Look.line(self, Look.MEDIUM, "Pull a little for one you know, all the way for one you have never played.", Vector2(MARGIN, 158), 38, Look.faint)
-	var width := (size.x - MARGIN * 2 - 32) / 3
-	for i in 3:
+	var count := shots.size()
+	if count > 1:
+		var how := "A little for one you know, all the way for one you have never played." if shots[-1] == NEVER else "How far you pull decides which."
+		Look.line(self, Look.MEDIUM, how, Vector2(MARGIN, 158), 38, Look.faint)
+	var width := (size.x - MARGIN * 2 - 16 * (count - 1)) / count
+	for i in count:
 		var box := Rect2(MARGIN + i * (width + 16), 204, width, 132)
-		Look.choice(self, box, i == Plunger.zone(pull))
-		Look.line(self, Look.lamp(900), SHOTS[i], Vector2(box.position.x, box.get_center().y), Look.fitted(Look.lamp(900), SHOTS[i], width - 30, 66, 30), Look.on_choice(i == Plunger.zone(pull)), HORIZONTAL_ALIGNMENT_CENTER, width)
+		var lit := i == Plunger.zone(pull, count)
+		Look.choice(self, box, lit)
+		Look.line(self, Look.lamp(900), shots[i], Vector2(box.position.x, box.get_center().y), Look.fitted(Look.lamp(900), shots[i], width - 30, 66, 30), Look.on_choice(lit), HORIZONTAL_ALIGNMENT_CENTER, width)

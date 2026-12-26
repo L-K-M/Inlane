@@ -1,6 +1,6 @@
 # Inlane redesign
 
-A plan to make Inlane look and behave like the machine it is built into. Packages 1 to 8 are in the program. Where it differs from the plan is [listed below](#what-differs-from-the-plan).
+A plan to make Inlane look and behave like the machine it is built into. Packages 1 to 9 are in the program. Where it differs from the plan is [listed below](#what-differs-from-the-plan).
 
 <p align="center">
   <img src="wall.jpg" height="420" alt="The wall before and after: the dark console becomes a light painted apron with red plates and arrows to the flipper buttons">
@@ -68,6 +68,10 @@ The numbers of checks are higher than in work.md, because each package brought s
 - **Settings (package 8).** `each` in `[idle]` is at least five seconds, so that a wrong number cannot make the cabinet flash. With `sleep=0` it never goes dark.
 - **Lamps out (package 8).** The plan only takes the light from the pictures. On the light apron the headings, scores and stars then stayed lit without a lamp behind them, so they go out as well. The backglass keeps the reels and the dark glass.
 - **Window colour (package 8).** The colour behind everything and the start picture are the new background and no longer the old blue-black.
+- **Light after a pull (package 9).** It waits 0.35 seconds before it comes back. In the plan it came back at once, and moving the plunger to and fro then flashed 39 % of the field, more than the limit. With the pause it is 0 %. `tests/flash.gd` measures the plunger and shots too.
+- **A plunger that nobody has seen yet (package 9).** `Plunger.forget()` is new. A controller only reports changes, so after a start or a game the first pull would not have counted.
+- **Change of mind (package 9).** Any button ends a pull, and Exit does only that.
+- **Words and lines (package 9).** The hint on the apron starts with "A little" and not with "Pull a little", because whoever reads it is pulling already, or holds Launch. With fewer than three plates it says something else or nothing. The table has no frame while the ball flies. The five orders are spread wider, because "Surprise me" is gone.
 
 ## What nobody has checked yet
 
@@ -76,7 +80,7 @@ The numbers of checks are higher than in work.md, because each package brought s
 - Nobody has listened to the sounds.
 - Type sizes assume eyes 72 cm above the glass.
 - The bulbs' times and the original typefaces of the 1960s have no source. They are chosen by eye.
-- Packages 9 to 11 have designs, and partly code, but no finished implementation.
+- Packages 10 and 11 have designs, and partly code, but no finished implementation.
 
 ## Assumptions
 

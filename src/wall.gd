@@ -40,6 +40,8 @@ var gloom := 0.0
 var dusk := 1.0
 ## Reduced motion: everything is at its goal at once. The dark of a fast run stays, it protects.
 var still := false
+## The ball is on its way to the table, and nothing is lit until it lands.
+var unlit := false
 var scroll := 0.0
 var _starts := PackedInt32Array()
 var _headings: Array[Dictionary] = []
@@ -159,6 +161,20 @@ func jump(by: int) -> bool:
 	return select(_starts[posmod(section() + by, _starts.size())])
 
 
+## Jumps to a table without lighting it.
+func aim(at: int) -> void:
+	index = at
+	unlit = true
+	settle()
+
+
+## The light goes on as with every other step.
+func light_up() -> void:
+	unlit = false
+	_glow[index] = maxf(_glow.get(index, 0.0), 0.7)
+	queue_redraw()
+
+
 ## Where the lit tile is drawn, in this control's coordinates.
 func lit_rect() -> Rect2:
 	return _rect(index, 1.0)
@@ -167,8 +183,8 @@ func lit_rect() -> Rect2:
 func settle() -> void:
 	scroll = _wanted()
 	for at in _glow.keys():
-		_glow[at] = 1.0 if at == index else 0.0
-	_glow[index] = 1.0
+		_glow[at] = 0.0
+	_glow[index] = 0.0 if unlit else 1.0
 	queue_redraw()
 
 
@@ -194,7 +210,7 @@ func _process(delta: float) -> void:
 	if index < cells.size() and index not in _glow:
 		_glow[index] = 0.0
 	for at: int in _glow.keys():
-		var goal := 1.0 if at == index else 0.0
+		var goal := 1.0 if at == index and not unlit else 0.0
 		if _glow[at] != goal:
 			_glow[at] = goal if still else move_toward(_glow[at], goal, delta * 9.0)
 			moving = true

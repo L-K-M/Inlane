@@ -11,6 +11,7 @@ const Launch := preload("res://src/launch.gd")
 const Library := preload("res://src/library.gd")
 const Look := preload("res://src/look.gd")
 const Media := preload("res://src/media.gd")
+const Plunger := preload("res://src/plunger.gd")
 const Prepare := preload("res://src/prepare.gd")
 const Runner := preload("res://src/runner.gd")
 const Settings := preload("res://src/settings.gd")
@@ -29,6 +30,12 @@ const EXIT_REST := 1500
 ## the buttons of this device and counts them from 0, so its button 9 is 8 here.
 const CONTROLLER := "3412000011010000"
 const CONTROLLER_START := 8
+## The plunger itself: 0 at rest, 1 all the way back.
+const PLUNGER_AXIS := 2
+## Holding Launch pulls without a plunger: milliseconds until it begins, and until it is all the
+## way back.
+const HOLD_LAUNCH := 500
+const FULL_LAUNCH := 1500
 ## Worn contacts also open for some milliseconds while the button is held.
 const FLICKER := 40
 ## While a table runs, Inlane only waits. This is its pause between looks.
@@ -64,6 +71,9 @@ var _roll := Vector2.ZERO
 var _way := Vector2.ZERO
 var _rolled_at := 0
 var _start_moved := 0
+var _plunger := Plunger.new()
+## When Launch was pressed, or -1.
+var _launch_at := -1
 var _shown := ""
 var _planning := -1
 
@@ -116,6 +126,8 @@ func _ready() -> void:
 	app.wall.dusk = 0.0
 	app.dim(1.0, 0.6)
 	Input.joy_connection_changed.connect(_say_controller)
+	Input.joy_connection_changed.connect(func(_device, _connected): _find_plunger())
+	_find_plunger()
 	for device in Input.get_connected_joypads():
 		_say_controller(device, true)
 	if runner.is_open():
@@ -274,6 +286,7 @@ static func place(app: Control, area: Vector2) -> void:
 
 func _process(_delta: float) -> void:
 	runner.poll()
+	_hold_launch()
 	_read_clock()
 	_rest()
 	if _planning >= 0 and not _game_open and WorkerThreadPool.is_task_completed(_planning):
@@ -334,8 +347,79 @@ func _act(action: String) -> bool:
 	if app.is_resting() or glass.asleep:
 		_end_rest(action == "start" and not glass.asleep)
 		return false
-	app.act(action)
-	return true
+	if app.is_pulled():
+		# Any button is a change of mind. Exit does nothing else.
+		_stop_pull()
+		if action == "exit":
+			return false
+	return app.act(action)
+
+
+## A plunger that is still pulled has to go back first before it counts again.
+func _stop_pull() -> void:
+	app.pull(0.0)
+	_plunger.ignore()
+	_forget_launch()
+
+
+func _plunge(what: int) -> void:
+	if what == Plunger.NOTHING:
+		return
+	_idle.touch(Time.get_ticks_msec() / 1000.0)
+	if app.is_resting() or glass.asleep:
+		_end_rest(false)
+		_plunger.ignore()
+		return
+	match what:
+		Plunger.PULL:
+			app.pull(_plunger.pull)
+		Plunger.SHOT:
+			app.shoot(_plunger.held)
+		Plunger.EASED:
+			app.pull(0.0)
+
+
+func _find_plunger() -> void:
+	app.console.has_plunger = Array(Input.get_connected_joypads()).any(func(device): return is_controller(Input.get_joy_guid(device)))
+	app.console.queue_redraw()
+
+
+## A tap changes the order when it is let go. Holding Launch pulls like the plunger.
+func _launch(pressed: bool) -> void:
+	if pressed:
+		_idle.touch(Time.get_ticks_msec() / 1000.0)
+		if app.is_resting() or glass.asleep:
+			_end_rest(false)
+		elif app.ball.flying:
+			app.act("launch")
+		else:
+			_launch_at = Time.get_ticks_msec()
+			app.console.pressed = true
+			app.console.queue_redraw()
+	elif _launch_at >= 0:
+		var held := Time.get_ticks_msec() - _launch_at
+		_forget_launch()
+		if held < HOLD_LAUNCH:
+			_act("launch")
+		elif app.is_pulled():
+			_idle.touch(Time.get_ticks_msec() / 1000.0)
+			app.shoot(_launch_pull(held))
+
+
+func _hold_launch() -> void:
+	if _launch_at >= 0 and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
+		app.pull(_launch_pull(Time.get_ticks_msec() - _launch_at))
+
+
+static func _launch_pull(held: int) -> float:
+	return clampf(remap(held, HOLD_LAUNCH, FULL_LAUNCH, Plunger.SLACK, 1.0), Plunger.SLACK, 1.0)
+
+
+func _forget_launch() -> void:
+	_launch_at = -1
+	if app.console.pressed:
+		app.console.pressed = false
+		app.console.queue_redraw()
 
 
 func _finish_planning() -> void:
@@ -354,6 +438,7 @@ func _refusal(version: Dictionary) -> String:
 func _play(_game: Game, version: Dictionary) -> void:
 	_version = version
 	_game_open = true
+	_forget_launch()
 	_window_was = Rect2i(get_window().position, get_window().size)
 	_pictures_wait = prepare.is_running()
 	if _pictures_wait:
@@ -419,6 +504,7 @@ func _reason(how: String) -> String:
 
 func _over(seconds: int, reason: String) -> void:
 	_game_open = false
+	_plunger.forget()
 	_exit_after = Time.get_ticks_msec() + EXIT_REST
 	OS.low_processor_usage_mode_sleep_usec = ProjectSettings.get_setting("application/run/low_processor_mode_sleep_usec")
 	app.played(_version, seconds, reason)
@@ -443,6 +529,8 @@ func _input(event: InputEvent) -> void:
 			and event.device in Input.get_connected_joypads() \
 			and is_controller(Input.get_joy_guid(event.device)):
 		_controller_start(event.pressed)
+	elif event is InputEventJoypadMotion and event.axis == PLUNGER_AXIS and is_controller(Input.get_joy_guid(event.device)):
+		_plunge(_plunger.move(event.axis_value, Time.get_ticks_msec()))
 
 
 ## Only for the log, in case a cabinet's Start button does nothing.
@@ -484,7 +572,7 @@ func _key(event: InputEventKey) -> void:
 		KEY_1, KEY_ENTER:
 			_press("start", event.pressed)
 		KEY_SPACE:
-			_press("launch", event.pressed)
+			_launch(event.pressed)
 		KEY_Q, KEY_ESCAPE:
 			if event.pressed and Time.get_ticks_msec() >= _exit_after:
 				_act("exit")
@@ -536,6 +624,10 @@ func _notification(what: int) -> void:
 		_leave(false)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and app:
 		app.let_go()
+		app.pull(0.0)
+		_forget_launch()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_plunger.forget()
 
 
 ## The runner opens PinballX first, so that the screens are never empty.

@@ -17,7 +17,7 @@ const FIELD := 18
 const PARTS := [[0.37, 1.3, "slow"], [1.35, 2.8, "fast"], [2.85, 4.8, "fastest"]]
 ## Frames between two steps: tapping a flipper, turning the spinner, spinning it hard, Launch.
 const RUNS := [["tapping", "right", 12], ["spinner", "spin_right", 7], ["fast spinner", "spin_right", 3], ["launch", "launch", 15]]
-const ALL := ["held", "tilt", "tapping", "spinner", "fast spinner", "launch"]
+const ALL := ["held", "tilt", "tapping", "spinner", "fast spinner", "launch", "plunger", "shots"]
 
 
 func _initialize() -> void:
@@ -40,6 +40,7 @@ func _run() -> void:
 	app.library = library
 	app.art = art
 	app.store = Store.new("user://flash-favourites.cfg")
+	app.sheet.ask = func(version): return version.broken
 	var screen := SubViewport.new()
 	screen.size = Vector2i(1080, 1920)
 	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -76,6 +77,25 @@ func _run() -> void:
 			frames.append(_luminance(screen.get_texture().get_image()))
 		failed = _judge("tilt", frames) or failed
 		app.let_go()
+	# Moving the plunger to and fro four times a second, and one shot after another.
+	for part in [["plunger", 8, 15], ["shots", 20, 75]]:
+		if part[0] not in only:
+			continue
+		app.settle()
+		for i in 60:
+			await process_frame
+		frames.clear()
+		for i in 240:
+			if i % part[2] == 0:
+				app.pull(0.9)
+			elif i % part[2] == part[1]:
+				if part[0] == "shots":
+					app.shoot(0.9)
+				else:
+					app.pull(0.0)
+			await process_frame
+			frames.append(_luminance(screen.get_texture().get_image()))
+		failed = _judge(part[0], frames) or failed
 	for run in RUNS.filter(func(run): return run[0] in only):
 		app.wall.select(0)
 		app.settle()

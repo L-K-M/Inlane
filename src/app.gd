@@ -25,6 +25,8 @@ const Console := preload("res://src/console.gd")
 const Sheet := preload("res://src/sheet.gd")
 const History := preload("res://src/history.gd")
 const Leave := preload("res://src/leave.gd")
+const Ball := preload("res://src/ball.gd")
+const Plunger := preload("res://src/plunger.gd")
 const SIZE := Vector2(1080, 1920)
 const CONSOLE := 368.0
 ## Holding a flipper: seconds held, then steps per second and tables per step.
@@ -38,6 +40,13 @@ const PAUSE := 0.35
 const PAUSE_JUMP := 0.5
 ## Steps closer together than this need the darkest wall.
 const FAST := 0.14
+## So many shots go by before the same table can come again.
+const SHOTS := 10
+## The light of the wall while the plunger is pulled and while the ball flies.
+const AIMING := 0.45
+## After a pull the light waits before it comes back. Otherwise moving the plunger to and fro
+## would make the whole wall flash.
+const AIMED := 0.35
 
 var library: Library
 var art: Art
@@ -50,7 +59,11 @@ var wall := Wall.new()
 var console := Console.new()
 var sheet := Sheet.new()
 var leaving := Leave.new()
+var ball := Ball.new()
 var problem := ""
+## What the plunger can shoot for right now, as lists of tables in the order of the plates.
+var _pools: Array[Array] = []
+var _shots: Array[Game] = []
 ## Tables the cabinet can dress up as, in the order in which they come.
 var _parade: Array[Game] = []
 ## The next one while its pictures are being read, and since when.
@@ -82,7 +95,10 @@ func _ready() -> void:
 	console.position = Vector2(0, SIZE.y - CONSOLE)
 	console.size = Vector2(SIZE.x, CONSOLE)
 	sheet.size = SIZE
+	ball.size = SIZE
+	ball.landed.connect(_land)
 	add_child(wall)
+	add_child(ball)
 	add_child(console)
 	add_child(sheet)
 	leaving.position = console.position
@@ -133,7 +149,7 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 	var names := PackedStringArray()
 	for section in sections:
 		names.append(section.name)
-	if stay_on and view != Views.SURPRISE:
+	if stay_on:
 		var at := wall.find(stay_on, names.find(section_name)) if section_name in names else -1
 		if at < 0:
 			at = wall.find(stay_on)
@@ -150,19 +166,24 @@ func _moved() -> void:
 	changed.emit()
 
 
-func act(action: String) -> void:
+## Returns false if the press only ended a shot.
+func act(action: String) -> bool:
 	_next = null
+	if ball.flying:
+		ball.stop()
+		_land()
+		return false
 	if action == "exit":
 		_exit()
-		return
+		return true
 	if leaving.visible:
 		_act_on_leaving(action)
-		return
+		return true
 	if problem or sheet.busy:
-		return
+		return true
 	if sheet.is_open():
 		_act_on_sheet(action)
-		return
+		return true
 	var moved := false
 	match action:
 		"left":
@@ -182,11 +203,7 @@ func act(action: String) -> void:
 		"down":
 			moved = wall.climb(1)
 		"previous", "next":
-			if view == Views.SURPRISE:
-				show_view(view)
-				_pace(true)
-			else:
-				moved = wall.jump(1 if action == "next" else -1)
+			moved = wall.jump(1 if action == "next" else -1)
 		"launch":
 			let_go()
 			var next := (view + 1) % Views.NAMES.size()
@@ -198,6 +215,93 @@ func act(action: String) -> void:
 	if moved:
 		_moved()
 		_pace(action in ["previous", "next"])
+	return true
+
+
+## The plunger or a held Launch, from 0 at rest to 1 all the way back.
+func pull(at: float) -> void:
+	if at > 0.0 and (problem or sheet.is_open() or leaving.visible or ball.flying):
+		return
+	if at > 0.0 and not is_pulled():
+		_line_up_shots()
+		if _pools.is_empty():
+			return
+		let_go()
+		dim(AIMING, 0.12)
+	elif at <= 0.0 and is_pulled():
+		dim(1.0, 0.24, AIMED)
+	elif at <= 0.0:
+		return
+	var count := _pools.size()
+	var before := console.pull
+	console.pull = at
+	if before == 0.0 or at <= 0.0 or Plunger.zone(before, count) != Plunger.zone(at, count):
+		console.queue_redraw()
+
+
+func is_pulled() -> bool:
+	return console.pull > 0.0
+
+
+## Lets the ball go. It lands on a table of the plate that was lit, and does not open it.
+func shoot(at: float) -> void:
+	if problem or sheet.is_open() or leaving.visible or ball.flying:
+		return
+	if not is_pulled():
+		_line_up_shots()
+	if _pools.is_empty():
+		return
+	console.pull = 0.0
+	console.queue_redraw()
+	var game: Game = _pools[Plunger.zone(at, _pools.size())].pick_random()
+	_shots.append(game)
+	if _shots.size() > SHOTS:
+		_shots.pop_front()
+	dim(AIMING, 0.12)
+	wall.aim(wall.find(game))
+	if wall.still:
+		_land()
+	else:
+		ball.shoot(wall.lit_rect().get_center())
+
+
+## However a shot ends, both screens are on the new table afterwards.
+func _land() -> void:
+	wall.light_up()
+	dim(1.0, 0.24)
+	_moved()
+
+
+func _line_up_shots() -> void:
+	_pools.clear()
+	var names := PackedStringArray()
+	var lists := pools()
+	for i in lists.size():
+		if not lists[i].is_empty():
+			_pools.append(lists[i])
+			names.append(["A FAVOURITE", "PLAYED BEFORE", Console.NEVER][i])
+	console.shots = names
+
+
+## Favourites, others that somebody has played, and others that nobody has.
+func pools() -> Array[Array]:
+	var lists: Array[Array] = [[], [], []]
+	for game in library.games:
+		if _can_be_suggested(game):
+			lists[0 if game.favourite else 1 if game.last_played > 0 else 2].append(game)
+	for i in lists.size():
+		# A small list repeats a table rather than having none.
+		for without: Array in [_shots + [wall.current()], [wall.current()]]:
+			var rest := lists[i].filter(func(game): return game not in without)
+			if not rest.is_empty():
+				lists[i] = rest
+				break
+	return lists
+
+
+## Tables that nobody asked for have to be real ones that can be played.
+func _can_be_suggested(game: Game) -> bool:
+	return game.kind != "arcade game" and not game.versions.all(func(version): return sheet.ask.call(version) != "")
 
 
 ## One step back: out of a question, out of a table, out of Inlane.
@@ -250,10 +354,10 @@ func stay(reason: String) -> void:
 
 
 ## Turns the light of the wall up or down, 1 is normal. The apron keeps its own.
-func dim(to: float, seconds: float) -> void:
+func dim(to: float, seconds: float, wait := 0.0) -> void:
 	_dusk_from = wall.dusk
 	_dusk_to = to
-	_dusk_for = 0.0
+	_dusk_for = -wait
 	_dusk_time = 0.0 if wall.still else seconds
 
 
@@ -262,6 +366,8 @@ func _dim(delta: float) -> void:
 		return
 	# The first frames of the program take long, and the light should still be seen to come on.
 	_dusk_for += minf(delta, 0.05)
+	if _dusk_for < 0.0:
+		return
 	var left := 1.0 - _dusk_for / _dusk_time if _dusk_for < _dusk_time else 0.0
 	wall.dusk = lerpf(_dusk_to, _dusk_from, pow(left, 3.0)) if left > 0.0 else _dusk_to
 	wall.queue_redraw()
@@ -343,7 +449,7 @@ func is_resting() -> bool:
 
 
 func may_rest() -> bool:
-	return problem.is_empty() and sheet.busy.is_empty() and not leaving.waiting and _held == 0
+	return problem.is_empty() and sheet.busy.is_empty() and not leaving.waiting and _held == 0 and not is_pulled() and not ball.flying
 
 
 ## Nobody is there, and the cabinet becomes another table as soon as both pictures are read.
@@ -362,9 +468,7 @@ func _line_up() -> Array[Game]:
 	var fresh: Array[Game] = []
 	var known: Array[Game] = []
 	for game in library.games:
-		if game.kind == "arcade game" or not art.may_have(game, "full") or not art.may_have(game, "glass"):
-			continue
-		if game.versions.all(func(version): return sheet.ask.call(version) != ""):
+		if not art.may_have(game, "full") or not art.may_have(game, "glass") or not _can_be_suggested(game):
 			continue
 		(fresh if game.last_played == 0 else known).append(game)
 	fresh.shuffle()
@@ -493,6 +597,9 @@ func _process(delta: float) -> void:
 
 
 func settle() -> void:
+	if ball.flying:
+		ball.stop()
+		_land()
 	if _held == 0:
 		wall.pace = Wall.Pace.REST
 	wall.gloom = Wall.GLOOM[wall.pace]

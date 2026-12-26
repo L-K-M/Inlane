@@ -78,9 +78,9 @@ func _run() -> void:
 			glass.clock = "2147"
 			glass.word = ["GAME", "OVER"]
 		elif action.begins_with("pull:"):
-			app.console.pull = action.substr(5).to_float()
-			app.console.queue_redraw()
-			app.dim(0.45, 0.0)
+			app.pull(action.substr(5).to_float())
+		elif action == "plunger":
+			app.console.has_plunger = true
 		elif action == "rush":
 			# As if the flipper had been held for two seconds, without the next step.
 			app.hold(1)

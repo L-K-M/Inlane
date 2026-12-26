@@ -9,7 +9,7 @@ Inlane is a menu for virtual pinball cabinets. It shows all your tables as a wal
 </p>
 
 - **One entry per machine.** If a table exists in Visual Pinball, Pinball Arcade and Pinball FX3, it is still one table with one PLAY. Tilt changes the program.
-- **Find a table** by favourite, recent play, title, decade, maker or rating. Or let Inlane surprise you.
+- **Find a table** by favourite, recent play, title, decade, maker or rating. Or shoot for one with the plunger: a short pull picks a favourite, a longer one a table you have played before, a full one a table nobody has tried yet.
 - **Works with your PinballX setup.** Inlane reads PinballX's settings, lists, artwork and play history, and never changes them.
 - **Starts and closes the games.** The Exit button always brings you back to the wall, even if a game hangs.
 
@@ -39,12 +39,13 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 | Control | Key | What it does |
 |---|---|---|
 | Flippers | Left and right Shift | Previous and next table. Hold to run along the wall |
-| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Hold to go on. Shuffles again in "Surprise me". On an opened table: another program or version |
+| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Hold to go on. On an opened table: another program or version |
 | Start | 1, or button 9 of a VirtuaPin controller | Open the table. Press twice to play. Also starts a game inside most tables |
-| Launch | Space | Next way to sort |
+| Launch | Space | Next way to sort. Hold it to pull like the plunger, and let go to shoot |
+| Plunger | Axis 3 of a VirtuaPin controller | Pull and let go to shoot for a table. Ease it back to change your mind |
 | Spinner | Mouse, sideways only | Previous and next table, row after row |
 | Trackball | Mouse | Move in all directions |
-| Exit | Q or Escape | End the game, go back, or open the exit menu |
+| Exit | Q. Escape works too, but not during a game | End the game, go back, or open the exit menu |
 
 To shut down the cabinet PC, press **Exit** on the wall. Use the flippers to select **Shut down PC** and press **Start**. The confirmation starts on **Cancel**. Press the right flipper and **Start** to shut down, or **Exit** to return to the wall.
 

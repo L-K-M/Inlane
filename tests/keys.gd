@@ -67,6 +67,7 @@ func _run() -> void:
 		same(app.view, (i + 1) % Views.NAMES.size(), "launch")
 		if app.view == Views.RATINGS:
 			same(wall.index, 0, "ratings start at the top")
+	await _plunger(app)
 	key(KEY_SHIFT, true, KEY_LOCATION_RIGHT)
 	same(app._held, 1, "holding")
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -99,6 +100,46 @@ func _run() -> void:
 	await create_timer(3.0).timeout
 	printerr("FAIL did not leave")
 	quit(1)
+
+
+## Launch as a button and as a plunger, and the plunger itself. No device is needed for that.
+func _plunger(app: Control) -> void:
+	app.sheet.ask = func(_version: Dictionary) -> String: return ""
+	var view: int = app.view
+	key(KEY_SPACE, true)
+	same([app.view, app.console.pressed], [view, true], "launch waits until it is let go")
+	key(KEY_SPACE, false)
+	same([app.view, app.console.pressed], [(view + 1) % Views.NAMES.size(), false], "a tap changes the order")
+	view = app.view
+	key(KEY_SPACE, true)
+	# Not by waiting: any other window that opens meanwhile would take the focus and cancel it.
+	main._launch_at -= 750
+	main._hold_launch()
+	same(app.is_pulled() and app.console.pull < 0.6, true, "holding it pulls")
+	key(KEY_SPACE, false)
+	same([app.ball.flying, app.view], [true, view], "letting go shoots")
+	tap(KEY_1)
+	same([app.ball.flying, app.sheet.is_open()], [false, false], "a press only ends the flight")
+	key(KEY_SPACE, true)
+	main._launch_at -= 600
+	main._hold_launch()
+	same(app.is_pulled(), true, "pulled again")
+	tap(KEY_Q)
+	same([app.is_pulled(), app.leaving.visible], [false, false], "exit cancels the pull")
+	key(KEY_SPACE, false)
+	same([app.ball.flying, app.view], [false, view], "and letting go does nothing then")
+	main._plunger.forget()
+	var now := Time.get_ticks_msec()
+	for report in [[0.15, 0], [0.5, 100], [0.9, 200]]:
+		main._plunge(main._plunger.move(report[0], now + report[1]))
+	same(app.is_pulled(), true, "the plunger pulls")
+	for report in [[0.5, 900], [0.0, 916]]:
+		main._plunge(main._plunger.move(report[0], now + report[1]))
+	same(app.ball.flying, true, "and shoots")
+	tap(KEY_SPACE)
+	same([app.ball.flying, app.view], [false, view], "launch ends the flight and nothing else")
+	app.sheet.ask = main._refusal
+	app.settle()
 
 
 ## The hours of the night print are in the settings.
@@ -135,6 +176,15 @@ func _resting(app: Control) -> void:
 	same([app.sheet.is_open(), app.wall.index, app._held, main.glass.clock], [false, at, 0, ""], "the first press only wakes")
 	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
 	same(app.wall.index, at + 1, "the second one counts")
+	main._idle.state = main.Idle.SHOWING
+	main._idle._shown = Time.get_ticks_msec() / 1000.0
+	app.show_off()
+	await create_timer(1.5).timeout
+	same(app.is_resting(), true, "again another table")
+	main._plunger._deaf_until = 0
+	for report in [[0.15, 5000], [0.5, 5100], [0.9, 5200], [0.4, 5900], [0.0, 5916]]:
+		main._plunge(main._plunger.move(report[0], Time.get_ticks_msec() + report[1]))
+	same([app.is_resting(), app.is_pulled(), app.ball.flying], [false, false, false], "a pull only wakes")
 
 
 func _shutdown(app: Control) -> void:
@@ -175,7 +225,7 @@ func _turning(app: Control) -> void:
 	app.show_view(1)
 	wall.select(0)
 	var last: int = wall.cells.size() - 1
-	await create_timer(0.3).timeout
+	await _still()
 	var strays := 0
 	for i in last:
 		roll(Vector2(45, 0))
@@ -189,12 +239,12 @@ func _turning(app: Control) -> void:
 		strays += int(wall.index != last - i - 1)
 	roll(Vector2(-45, 0))
 	same([strays, wall.index], [0, 0], "and the same way back")
-	await create_timer(0.3).timeout
+	await _still()
 	for i in 8:
 		roll(Vector2(45, 3))
 	var end: Dictionary = wall.cells[wall.index]
 	same([end.row, wall.index + 1 == wall.cells.size() or wall.cells[wall.index + 1].row > end.row], [0, true], "the trackball stops at the end of the row")
-	await create_timer(0.3).timeout
+	await _still()
 	roll(Vector2(45, 0))
 	same(wall.cells[wall.index].row, mini(1, wall.cells[last].row), "where the spinner goes on")
 	app.act("start")
@@ -203,6 +253,13 @@ func _turning(app: Control) -> void:
 	same([app.sheet.is_open(), app.sheet.choice], [true, app.sheet.choices().size() - 1], "it also moves on an open table")
 	app.act("exit")
 	app.show_view(0)
+
+
+## A pause, and nothing left of a real pointer that moved in it.
+func _still() -> void:
+	await create_timer(0.3).timeout
+	main._roll = Vector2.ZERO
+	main._way = Vector2.ZERO
 
 
 ## Start on the plunger controller. Its contacts flicker, and each press counts once.
