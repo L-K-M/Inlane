@@ -6,6 +6,7 @@ const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
 const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Surprise me"]
 enum { MINE, LETTERS, DECADES, MAKERS, SURPRISE }
+const FAVOURITES := "Favourites"
 const RECENT := 12
 ## Smaller makers share a section at the end.
 const SMALLEST_MAKER := 4
@@ -34,7 +35,7 @@ static func _mine(games: Array[Game]) -> Array[Dictionary]:
 	var played := games.filter(func(game): return game.last_played > 0)
 	played.sort_custom(func(a, b): return a.last_played > b.last_played)
 	var sections: Array[Dictionary] = [
-		_section("Favourites", games.filter(func(game): return game.favourite)),
+		_section(FAVOURITES, games.filter(func(game): return game.favourite)),
 		_section("Recently played", played.slice(0, RECENT)),
 		_section("Played earlier", played.slice(RECENT)),
 		_section("Never played", games.filter(func(game): return game.last_played == 0)),

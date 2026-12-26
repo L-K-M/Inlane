@@ -226,12 +226,16 @@ func _moving() -> void:
 	check(wall.jump(-1) and wall.index == 6, "previous section")
 	wall.step(40, false)
 	same(wall.index, 9, "long steps stop at the end")
+	same(wall.place(), Vector2i(4, 4), "place in its section")
+	wall.select(1)
+	same(wall.place(), Vector2i(2, 6), "place in the first section")
 	for at in 10:
 		wall.select(at)
 		wall.settle()
 		var box := wall.lit_rect()
 		check(box.position.y >= 0 and box.end.y <= wall.size.y and box.position.x >= 0 and box.end.x <= 1080, "lit table %d is fully visible" % at)
 	wall.fill([])
+	same(wall.place(), Vector2i.ZERO, "no place on an empty wall")
 	check(wall.current() == null and not wall.step(1, true) and not wall.climb(1) and not wall.jump(1), "empty wall")
 	wall.free()
 
@@ -275,7 +279,44 @@ func _pictures() -> void:
 	same(Look.number(8000000), "8,000,000", "large number")
 	same(Look.number(12), "12", "small number")
 	same(Glass._joined(PackedStringArray(["A", "B", "C"])), "A, B and C", "list of names")
+	_brightness()
 	_programs_fit()
+	_problems_fit()
+
+
+func _brightness() -> void:
+	var photo := Image.create_empty(120, 180, false, Image.FORMAT_RGB8)
+	photo.fill(Color(0.18, 0.18, 0.18))
+	check(is_equal_approx(Pictures.exposure(photo), Pictures.BRIGHTEST), "a dark photograph is brightened, up to a limit")
+	photo.fill(Color(0.6, 0.6, 0.6))
+	same(Pictures.exposure(photo), 1.0, "a bright one stays")
+	photo.fill(Color(0.1, 0.1, 0.1))
+	photo.fill_rect(Rect2i(0, 0, 120, 30), Color(0.9, 0.9, 0.9))
+	check(Pictures.exposure(photo, 0.95) < 1.1, "bright artwork on black is not overexposed")
+	photo.fill(Color.BLACK)
+	check(Pictures.exposure(photo) <= Pictures.BRIGHTEST, "a black picture")
+	var logo := Image.create_empty(100, 60, false, Image.FORMAT_RGBA8)
+	logo.fill_rect(Rect2i(10, 10, 80, 40), Color.WHITE)
+	logo.fill_rect(Rect2i(10, 10, 80, 20), Color(0.1, 0.3, 0.9))
+	var panel := Pictures.panel(logo)
+	check(panel.b > panel.r and panel.get_luminance() < 0.2, "a dark panel in the colour of the logo: %s" % panel)
+	check(Pictures.panel(Image.create_empty(20, 20, false, Image.FORMAT_RGBA8)).a == 0.0, "an empty logo has no colour")
+
+
+## Every message has to be read on the open table, above its buttons.
+func _problems_fit() -> void:
+	for text in [
+		"It failed.", "Visual Pinball X does not close. Restart the PC if it stays on the screen.",
+		"Zaccaria Pinball could not be started (Windows error 1223).",
+		"Tables can't be started, because a part of Inlane has stopped. Leave and open Inlane again.",
+	]:
+		var set_ := Look.problem_rows(text, 1000.0, 42, 2)
+		same(" ".join(set_.rows), text, "nothing is missing")
+		check(set_.rows.size() <= 2 and set_.size >= 34, "readable: %d rows in %d" % [set_.rows.size(), set_.size])
+		for row in set_.rows:
+			check(Look.width(Look.SEMIBOLD, row, set_.size) <= 1000.0 - set_.indent, "fits: " + row)
+	var path := Look.problem_rows("The table file is missing: C:\\Tables\\" + "long".repeat(18) + ".vpx", 1000.0, 42, 3)
+	check(Array(path.rows).all(func(row): return Look.width(Look.SEMIBOLD, row, path.size) <= 1000.0 - path.indent), "a long file name fits too")
 
 
 func _programs_fit() -> void:
@@ -429,6 +470,14 @@ func _app() -> void:
 	start = app.wall.index
 	app._process(1.0)
 	same(app.wall.index, start, "letting go stops")
+	app.show_view(Views.SURPRISE)
+	app.wall.select(3)
+	var orders := {}
+	for i in 6:
+		app.act("next" if i % 2 else "previous")
+		orders[",".join(app.wall.cells.map(func(cell): return cell.game.id))] = true
+	same([app.view, app.wall.index, app.wall.cells.size()], [Views.SURPRISE, 0, app.library.games.size()], "tilt stays among the surprises")
+	check(orders.size() > 1, "and shuffles them again")
 	same(_fingerprint(), before, "PinballX's files are untouched by the app")
 	app.free()
 	art.free()
@@ -602,6 +651,15 @@ func _playing() -> void:
 	app.show_view(Views.MINE, _game(app.library, "The Walking Dead"))
 	app.act("start")
 	same(app.sheet.choices()[0].lines, ["Play"], "one version, one word")
+	app.act("exit")
+	app.sheet.ask = func(_version): return ""
+	app.show_view(Views.MINE, _game(app.library, "The Addams Family"))
+	app.act("start")
+	same(app.sheet.choices().slice(0, 2).map(func(c): return c.lines), [["Play in", "Visual Pinball 9"], ["Play in", "Pinball FX3"]], "two programs")
+	app.act("exit")
+	app.sheet.ask = func(version): return "" if version.engine != "Pinball FX3" else "Not here."
+	app.show_view(Views.MINE, _game(app.library, "The Walking Dead"))
+	app.act("start")
 	app.act("start")
 	same(asked, [["The Walking Dead", "Visual Pinball 9", "twd"]], "start twice plays")
 	for action in ["start", "right", "exit", "launch"]:
@@ -639,8 +697,10 @@ func _playing() -> void:
 	app.act("exit")
 	app.act("exit")
 	check(app.leaving.visible, "exit on the wall asks")
+	check(app.wall.modulate.v < 0.5, "the wall steps back")
 	app.act("start")
 	same([app.leaving.visible, left[0]], [false, 0], "stay is the first choice")
+	same(app.wall.modulate, Color.WHITE, "and is lit again")
 	app.act("exit")
 	app.act("exit")
 	same([app.leaving.visible, left[0]], [false, 0], "exit twice stays as well")

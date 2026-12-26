@@ -4,13 +4,19 @@ extends Control
 const Game := preload("res://src/game.gd")
 const Art := preload("res://src/art.gd")
 const Look := preload("res://src/look.gd")
+const Views := preload("res://src/views.gd")
 const COLUMNS := 4
 const MARGIN := 28.0
 const GAP := 16.0
 const TILE := Vector2(244, 366)
+const TOP := 14.0
 const HEADING := 118.0
-const GROW := 0.14
-const DIM := 0.74
+## More room above a heading than below it, so that it belongs to what follows.
+const BETWEEN := 64.0
+const GROW := 0.18
+## Unlit tables are a little darker, but every playfield can still be recognised.
+const DIM := 0.72
+const HALO := 12.0
 
 var art: Art
 var sections: Array[Dictionary] = []
@@ -21,7 +27,8 @@ var _starts := PackedInt32Array()
 var _headings: Array[Dictionary] = []
 var _length := 0.0
 var _glow := {}
-var _shade := Look.shade(Color(0.03, 0.03, 0.04, 0.0), Color(0.03, 0.03, 0.04, 0.86))
+## Only behind the logo. The playfield above it stays clear.
+var _shade := Look.shade(Color(0.03, 0.03, 0.04, 0.0), Color(0.03, 0.03, 0.04, 0.78), 0.6)
 
 
 func fill(new_sections: Array[Dictionary]) -> void:
@@ -30,7 +37,7 @@ func fill(new_sections: Array[Dictionary]) -> void:
 	_starts.clear()
 	_headings.clear()
 	_glow.clear()
-	var y := 0.0
+	var y := TOP
 	var row := 0
 	for at in sections.size():
 		_starts.append(cells.size())
@@ -48,8 +55,8 @@ func fill(new_sections: Array[Dictionary]) -> void:
 			})
 			column += 1
 		row += 1
-		y += TILE.y + GAP * 2
-	_length = y
+		y += TILE.y + BETWEEN
+	_length = y - BETWEEN + GAP
 	index = clampi(index, 0, maxi(0, cells.size() - 1))
 	queue_redraw()
 
@@ -60,6 +67,13 @@ func current() -> Game:
 
 func section() -> int:
 	return cells[index].section if index < cells.size() else 0
+
+
+## Where the lit table is in its section, counted from 1, and how many there are.
+func place() -> Vector2i:
+	if cells.is_empty():
+		return Vector2i.ZERO
+	return Vector2i(index - _starts[section()] + 1, sections[section()].games.size())
 
 
 func find(game: Game, in_section := -1) -> int:
@@ -178,8 +192,9 @@ func _draw() -> void:
 		if y < -HEADING or y > size.y + HEADING:
 			continue
 		var room := size.x - MARGIN * 2
-		Look.line(self, Look.BOLD, heading.name, Vector2(MARGIN, y), 58, Look.TEXT)
 		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
+		var beside := room - Look.width(Look.MEDIUM, count, 34) - 32
+		Look.line(self, Look.BOLD, heading.name, Vector2(MARGIN, y), Look.fitted(Look.BOLD, heading.name, beside, 58, 30), Look.TEXT)
 		Look.line(self, Look.MEDIUM, count, Vector2(MARGIN, y), 34, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, room)
 	var lit: Array[int] = []
 	for at in cells.size():
@@ -202,10 +217,10 @@ func _draw_tile(at: int, glow: float) -> void:
 	var box := _rect(at, glow)
 	var scale := box.size.x / TILE.x
 	if glow > 0.0:
-		draw_rect(box.grow(18 * glow), Color(0, 0, 0, 0.55 * glow))
-	draw_rect(box, Look.PANEL)
-	var light := lerpf(DIM, 1.0, glow)
+		draw_rect(box.grow(HALO * glow), Color(0, 0, 0, 0.6 * glow))
 	var picture := art.texture(game, "tile")
+	draw_rect(box, Look.PANEL if picture else art.panel(game))
+	var light := art.exposure(game) * lerpf(DIM, 1.0, glow)
 	var mark := art.texture(game, "mark")
 	if picture:
 		draw_texture_rect(picture, box, false, Color(light, light, light))
@@ -221,9 +236,10 @@ func _draw_tile(at: int, glow: float) -> void:
 		draw_texture_rect(mark, place, false, Color(1, 1, 1, lerpf(0.88, 1.0, glow)))
 	elif not art.may_have(game, "mark"):
 		_draw_title(game.title, words, scale, picture != null)
-	if game.favourite:
-		Look.star(self, box.position + Vector2(26, 28) * scale, 19 * scale, Color(0, 0, 0, 0.6))
-		Look.star(self, box.position + Vector2(26, 28) * scale, 14 * scale)
+	# Among the favourites every table would have one.
+	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
+		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65))
+		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale)
 	if glow > 0.0:
 		draw_rect(box.grow(1), Color(Look.LIT, glow), false, 7.0)
 

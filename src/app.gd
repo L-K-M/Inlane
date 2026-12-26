@@ -13,6 +13,7 @@ const Library := preload("res://src/library.gd")
 const Art := preload("res://src/art.gd")
 const Store := preload("res://src/store.gd")
 const Look := preload("res://src/look.gd")
+const Launch := preload("res://src/launch.gd")
 const Views := preload("res://src/views.gd")
 const Wall := preload("res://src/wall.gd")
 const Console := preload("res://src/console.gd")
@@ -57,6 +58,8 @@ func _ready() -> void:
 	leaving.position = console.position
 	leaving.size = console.size
 	add_child(leaving)
+	# The question has the light now, not the wall.
+	leaving.visibility_changed.connect(func(): wall.modulate = Color(0.4, 0.4, 0.4) if leaving.visible else Color.WHITE)
 	art.arrived.connect(_on_arrived)
 	if library.games.is_empty():
 		problem = library.problem
@@ -82,8 +85,12 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SIZE), Look.BACK)
 	if problem:
 		var room := SIZE.x - 120
-		draw_multiline_string(Look.SEMIBOLD, Vector2(60, 900), problem, HORIZONTAL_ALIGNMENT_CENTER, room, 60, -1, Look.TEXT)
-		draw_multiline_string(Look.MEDIUM, Vector2(60, 1100), "Press the exit button to leave.", HORIZONTAL_ALIGNMENT_CENTER, room, 44, -1, Look.QUIET)
+		var rows := Look.wrapped(Look.SEMIBOLD, problem, room, 60)
+		var y := 940.0 - rows.size() * 72
+		for row in rows:
+			Look.line(self, Look.SEMIBOLD, row, Vector2(60, y), Look.fitted(Look.SEMIBOLD, row, room, 60, 28), Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, room)
+			y += 72
+		Look.line(self, Look.MEDIUM, "Press the exit button to leave.", Vector2(60, y + 48), 44, Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, room)
 
 
 ## Shows another arrangement and keeps the same table lit where it exists.
@@ -108,7 +115,7 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 
 
 func _moved() -> void:
-	console.show_table(wall.current(), wall.section())
+	console.show_table(wall.current(), wall.section(), wall.place())
 	lit.emit(wall.current())
 	changed.emit()
 
@@ -143,10 +150,11 @@ func act(action: String) -> void:
 			moved = wall.climb(-1)
 		"down":
 			moved = wall.climb(1)
-		"previous":
-			moved = wall.jump(-1)
-		"next":
-			moved = wall.jump(1)
+		"previous", "next":
+			if view == Views.SURPRISE:
+				show_view(view)
+			else:
+				moved = wall.jump(1 if action == "next" else -1)
 		"launch":
 			_held = 0
 			show_view((view + 1) % Views.NAMES.size(), wall.current())
@@ -211,6 +219,7 @@ func _act_on_sheet(action: String) -> void:
 			sheet.problem = ""
 			if chosen.id == Sheet.PLAY:
 				sheet.busy = "Starting"
+				sheet.patience = "Pinball Arcade needs about a minute." if chosen.version.section == Launch.MENU_WALK else ""
 				sheet.queue_redraw()
 				play.emit(sheet.game, chosen.version)
 			else:

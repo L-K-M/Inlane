@@ -4,12 +4,16 @@ extends RefCounted
 
 const BACK := Color("101113")
 const PANEL := Color("1b1c20")
+## The arrangement in use. It is quieter than white, which follows the flippers.
+const CHOSEN := Color("33363f")
 const RAIL := Color("565962")
 const LIT := Color("ffffff")
 const INK := Color("101113")
 const TEXT := Color("f2f3f5")
 const QUIET := Color("b4b7bf")
 const STAR := Color("ffc83d")
+## Only for something that went wrong.
+const ALERT := Color("ff9a7a")
 ## Condensed letters stay readable on a screen that lies almost flat, like
 ## the stretched letters painted on a road.
 const MEDIUM := preload("res://fonts/BarlowCondensed-Medium.ttf")
@@ -50,23 +54,23 @@ static func line(
 
 
 ## The name of a cabinet button, drawn as a button cap.
-static func cap(on: CanvasItem, text: String, center: Vector2, size := 28) -> void:
+static func cap(on: CanvasItem, text: String, center: Vector2, size := 30) -> void:
 	var box := cap_size(text, size)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color.TRANSPARENT
 	style.set_border_width_all(2)
-	style.border_color = RAIL
+	style.border_color = QUIET
 	style.set_corner_radius_all(int(box.y / 2))
 	on.draw_style_box(style, Rect2(center - box / 2, box))
-	line(on, SEMIBOLD, text, Vector2(center.x - box.x / 2, center.y), size, QUIET, HORIZONTAL_ALIGNMENT_CENTER, box.x)
+	line(on, SEMIBOLD, text, Vector2(center.x - box.x / 2, center.y), size, TEXT, HORIZONTAL_ALIGNMENT_CENTER, box.x)
 
 
-static func cap_size(text: String, size := 28) -> Vector2:
+static func cap_size(text: String, size := 30) -> Vector2:
 	return Vector2(width(SEMIBOLD, text, size) + size * 1.1, size * 1.55)
 
 
-## A button with one to three lines. The first line can be larger.
-static func button(on: CanvasItem, box: Rect2, lines: Array, lit: bool, fade := 1.0, first := 40) -> void:
+## A button with one to three lines, each with the size it has if there is room.
+static func button(on: CanvasItem, box: Rect2, lines: Array, points: Array, lit: bool, fade := 1.0) -> void:
 	var style := StyleBoxFlat.new()
 	style.set_corner_radius_all(20)
 	style.bg_color = Color(LIT if lit else PANEL, fade)
@@ -77,7 +81,7 @@ static func button(on: CanvasItem, box: Rect2, lines: Array, lit: bool, fade := 
 	var sizes: Array[int] = []
 	var height := 0.0
 	for i in lines.size():
-		sizes.append(fitted(SEMIBOLD, lines[i], box.size.x - 24, first if i == 0 else mini(first, 40 if lines.size() < 3 else 34), 26))
+		sizes.append(fitted(SEMIBOLD, lines[i], box.size.x - 24, points[i], 26))
 		height += sizes[i] * 1.1
 	var tight := minf(1.0, (box.size.y - 16.0) / height)
 	height *= tight
@@ -88,12 +92,58 @@ static func button(on: CanvasItem, box: Rect2, lines: Array, lit: bool, fade := 
 		y += sizes[i] * 1.1
 
 
+## How far a longer row is faded out at its ends, instead of cutting a word in half.
+const FADE := 56.0
+
+
+## Covers one end of a row that goes on beyond it.
+static func fade_end(on: CanvasItem, box: Rect2, to_left: bool) -> void:
+	var clear := Color(BACK, 0.0)
+	var outer := box.position.x if to_left else box.end.x
+	var inner := box.end.x if to_left else box.position.x
+	on.draw_polygon(
+		PackedVector2Array([Vector2(outer, box.position.y), Vector2(inner, box.position.y), Vector2(inner, box.end.y), Vector2(outer, box.end.y)]),
+		PackedColorArray([BACK, clear, clear, BACK])
+	)
+
+
 static func star(on: CanvasItem, center: Vector2, radius: float, color := STAR) -> void:
 	var points := PackedVector2Array()
 	for i in 10:
 		var reach := radius if i % 2 == 0 else radius * 0.45
 		points.append(center + Vector2(0, -reach).rotated(TAU * i / 10.0))
 	on.draw_colored_polygon(points, color)
+
+
+## An exclamation mark in a disc, so that a problem is not told by its colour alone.
+static func warning(on: CanvasItem, center: Vector2, radius: float, color := ALERT) -> void:
+	on.draw_circle(center, radius, color, true, -1.0, true)
+	on.draw_rect(Rect2(center + Vector2(-0.12, -0.58) * radius, Vector2(0.24, 0.68) * radius), Color(INK, color.a))
+	on.draw_rect(Rect2(center + Vector2(-0.12, 0.3) * radius, Vector2(0.24, 0.24) * radius), Color(INK, color.a))
+
+
+## What went wrong, in one or two rows. The first is centred on y.
+static func problem(on: CanvasItem, text: String, at: Vector2, room: float, size: int, fade := 1.0, most := 1) -> void:
+	var set_ := problem_rows(text, room, size, most)
+	var indent: float = set_.indent
+	warning(on, Vector2(at.x + indent * 0.37, at.y), indent * 0.37, Color(ALERT, fade))
+	for i in set_.rows.size():
+		line(on, SEMIBOLD, set_.rows[i], Vector2(at.x + indent, at.y + i * set_.size * 1.16), set_.size, Color(ALERT, fade))
+
+
+## The rows and the size at which they fit. A little smaller is better than a single word in
+## another row.
+static func problem_rows(text: String, room: float, size: int, most: int) -> Dictionary:
+	var indent := size * 1.35
+	room -= indent
+	var whole := fitted(SEMIBOLD, text, room, size, 1)
+	if whole >= size * 0.85:
+		return {"indent": indent, "size": whole, "rows": PackedStringArray([text])}
+	var rows := wrapped(SEMIBOLD, text, room, size)
+	while size > 24 and (rows.size() > most or Array(rows).any(func(row): return width(SEMIBOLD, row, size) > room)):
+		size -= 1
+		rows = wrapped(SEMIBOLD, text, room, size)
+	return {"indent": indent, "size": size, "rows": rows}
 
 
 ## Shrinks or enlarges a picture to a box and returns where it goes.
@@ -113,8 +163,10 @@ static func number(value: int) -> String:
 	return ("-" if value < 0 else "") + text
 
 
-static func shade(from: Color, to: Color) -> GradientTexture2D:
+## From one colour at the top to another at the bottom. It is reached early with "full" below 1.
+static func shade(from: Color, to: Color, full := 1.0) -> GradientTexture2D:
 	var gradient := Gradient.new()
+	gradient.set_offset(1, full)
 	gradient.set_color(0, from)
 	gradient.set_color(1, to)
 	var texture := GradientTexture2D.new()

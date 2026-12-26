@@ -35,6 +35,16 @@ func origin() -> String:
 	return " ".join([maker, str(year) if year else ""]).strip_edges()
 
 
+## "Gottlieb 1975, electromechanical, never played"
+func facts() -> String:
+	var parts := PackedStringArray()
+	for part in [origin(), kind, history()]:
+		if part:
+			parts.append(part)
+	var text := ", ".join(parts)
+	return text.left(1).to_upper() + text.substr(1)
+
+
 func history() -> String:
 	if last_played == 0:
 		return "never played"

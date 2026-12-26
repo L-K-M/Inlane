@@ -37,7 +37,7 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 | Control | Key | What it does |
 |---|---|---|
 | Flippers | Left and right Shift | Previous and next table. Hold to run along the wall |
-| Tilt left and right | Left Ctrl and Left Alt | Previous and next section |
+| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Shuffles again in "Surprise me" |
 | Start | 1, or button 9 of a VirtuaPin controller | Open the table. Press twice to play. Also starts a game inside most tables |
 | Launch | Space | Next way to sort |
 | Spinner | Mouse, sideways only | Previous and next table, row after row |

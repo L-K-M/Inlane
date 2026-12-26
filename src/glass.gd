@@ -65,11 +65,13 @@ func _draw() -> void:
 	draw_set_transform((size - Vector2.ONE * SIDE * scale_) / 2, 0.0, Vector2.ONE * scale_)
 	var picture := art.texture(_game, "glass")
 	if picture:
-		draw_texture_rect(picture, Look.placed(picture.get_size(), PICTURE, 2.0), false, Color(1, 1, 1, _fade))
+		var light := art.exposure(_game, "glass")
+		draw_texture_rect(picture, Look.placed(picture.get_size(), PICTURE, 2.0), false, Color(light, light, light, _fade))
 	elif not art.may_have(_game, "glass"):
 		var logo := art.texture(_game, "logo")
 		if logo:
-			draw_texture_rect(logo, Look.placed(logo.get_size(), PICTURE.grow(-150), 1.6), false, Color(1, 1, 1, _fade))
+			draw_rect(PICTURE, Color(art.panel(_game), _fade))
+			draw_texture_rect(logo, Look.placed(logo.get_size(), PICTURE.grow(-150), 2.0), false, Color(1, 1, 1, _fade))
 	_draw_facts()
 	draw_set_transform(Vector2.ZERO)
 
@@ -78,9 +80,8 @@ func _draw_facts() -> void:
 	var scores := _game.scores.slice(0, 3)
 	var room := SIDE - MARGIN * 2
 	var left := room if scores.is_empty() else 1080.0
-	var points := Look.fitted(Look.BOLD, _game.title, room, 150, 84)
 	var y := PICTURE.end.y + 128
-	Look.line(self, Look.BOLD, _game.title, Vector2(MARGIN, y), points, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room)
+	_draw_title(y, room)
 	var lines := PackedStringArray()
 	var origin := ", ".join(Array([_game.origin(), _game.kind]).filter(func(part): return part != ""))
 	if origin:
@@ -96,12 +97,27 @@ func _draw_facts() -> void:
 		Look.line(self, Look.MEDIUM, row, Vector2(MARGIN, y), programs.size, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, left)
 		y += 72
 	y = PICTURE.end.y + 128 + 134
+	var x := MARGIN + left + 40
+	var width := room - left - 40
+	if not scores.is_empty():
+		Look.line(self, Look.MEDIUM, "High scores", Vector2(x, y), 66, Look.TEXT)
+		y += 88
 	for i in scores.size():
-		var x := MARGIN + left + 40
-		var width := room - left - 40
 		Look.line(self, Look.MEDIUM, scores[i].name, Vector2(x, y), 66, Look.QUIET)
 		Look.line(self, Look.SEMIBOLD, Look.number(scores[i].score), Vector2(x, y), 66, Look.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, width)
 		y += 88
+
+
+## Where a table has no artwork at all, its title takes that room.
+func _draw_title(y: float, room: float) -> void:
+	if art.may_have(_game, "glass") or art.may_have(_game, "logo"):
+		var points := Look.fitted(Look.BOLD, _game.title, room, 150, 84)
+		Look.line(self, Look.BOLD, _game.title, Vector2(MARGIN, y), points, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room)
+		return
+	var rows := Look.wrapped(Look.BOLD, _game.title, room, 220)
+	for i in rows.size():
+		var points := Look.fitted(Look.BOLD, rows[i], room, 220, 84)
+		Look.line(self, Look.BOLD, rows[i], Vector2(MARGIN, y - 50 - (rows.size() - 1 - i) * 236), points, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room)
 
 
 func _history() -> String:

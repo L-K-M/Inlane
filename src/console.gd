@@ -1,20 +1,22 @@
 extends Control
-## The strip nearest to the player: where you are, which table is lit, and
-## the five lanes that rearrange the wall.
+## The strip nearest to the player: which table is lit, and below it the two
+## ways to get around, by section and by the five lanes that rearrange the wall.
 
 const Game := preload("res://src/game.gd")
 const Look := preload("res://src/look.gd")
 const Views := preload("res://src/views.gd")
 const MARGIN := 28.0
-const STRIP_Y := 46.0
-const TITLE_Y := 136.0
-const FACTS_Y := 200.0
+const TITLE_Y := 62.0
+const FACTS_Y := 126.0
+const STRIP_Y := 206.0
 const LANES := Rect2(28, 250, 1024, 96)
 const LANE_CAP := 142.0
 
 var view := 0
+## Work that goes on in the background. It takes the place of the count.
 var note := ""
 var _game: Game
+var _place := Vector2i.ZERO
 var _names := PackedStringArray()
 var _section := 0
 var _shift := 0.0
@@ -30,14 +32,15 @@ func _ready() -> void:
 func show_sections(names: PackedStringArray) -> void:
 	_names = names
 	var side := MARGIN + Look.cap_size("Tilt").x + 16
-	_strip.position = Vector2(side, 0)
-	_strip.size = Vector2(size.x - side * 2, STRIP_Y * 2)
+	_strip.position = Vector2(side, STRIP_Y - 40)
+	_strip.size = Vector2(size.x - side * 2, 80)
 	_section = -1
 	queue_redraw()
 
 
-func show_table(game: Game, section: int) -> void:
+func show_table(game: Game, section: int, place: Vector2i) -> void:
 	_game = game
+	_place = place
 	if section != _section:
 		var first := _section < 0
 		_section = section
@@ -57,7 +60,8 @@ func _process(delta: float) -> void:
 func _widths() -> PackedFloat32Array:
 	var widths := PackedFloat32Array()
 	for name in _names:
-		widths.append(maxf(30.0, Look.width(Look.SEMIBOLD, name, 38) + 14))
+		# All letters fit side by side. Whole words need more air for the lit one.
+		widths.append(maxf(30.0, Look.width(Look.SEMIBOLD, name, 38) + (12 if name.length() < 4 else 28)))
 	return widths
 
 
@@ -81,6 +85,9 @@ func _wanted() -> float:
 
 
 func _draw_strip() -> void:
+	var middle := _strip.size.y / 2
+	if view == Views.SURPRISE:
+		Look.line(_strip, Look.SEMIBOLD, "Shuffle again", Vector2(0, middle), 38, Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, _strip.size.x)
 	if _names.size() < 2:
 		return
 	var widths := _widths()
@@ -88,15 +95,19 @@ func _draw_strip() -> void:
 	spare = minf(spare, 60.0)
 	var x := maxf(0.0, (_strip.size.x - _total(widths) - spare * widths.size()) / 2) - _shift
 	for i in _names.size():
-		var box := Rect2(x, STRIP_Y - 27, widths[i] + spare, 54)
+		var box := Rect2(x, middle - 27, widths[i] + spare, 54)
 		if i == _section:
-			var pill := box if spare < 12 else box.grow_individual(-spare / 2 + 8, 0, -spare / 2 + 8, 0)
+			var pill := box.grow_individual(4, 0, 4, 0) if _names[i].length() < 4 else box if spare < 12 else box.grow_individual(-spare / 2 + 8, 0, -spare / 2 + 8, 0)
 			_strip.draw_style_box(_lane(Look.LIT, 14), pill)
 		Look.line(
-			_strip, Look.SEMIBOLD, _names[i], Vector2(box.position.x, STRIP_Y), 38,
+			_strip, Look.SEMIBOLD, _names[i], Vector2(box.position.x, middle), 38,
 			Look.INK if i == _section else Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, box.size.x
 		)
 		x += box.size.x
+	if _shift > 1.0:
+		Look.fade_end(_strip, Rect2(0, 0, Look.FADE, _strip.size.y), true)
+	if _total(widths) - _shift > _strip.size.x + 1.0:
+		Look.fade_end(_strip, Rect2(_strip.size.x - Look.FADE, 0, Look.FADE, _strip.size.y), false)
 
 
 func _lane(color: Color, radius: int) -> StyleBoxFlat:
@@ -108,7 +119,7 @@ func _lane(color: Color, radius: int) -> StyleBoxFlat:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Look.BACK)
-	if _names.size() > 1:
+	if _names.size() > 1 or view == Views.SURPRISE:
 		var side := MARGIN + Look.cap_size("Tilt").x / 2
 		Look.cap(self, "Tilt", Vector2(side, STRIP_Y))
 		Look.cap(self, "Tilt", Vector2(size.x - side, STRIP_Y))
@@ -122,12 +133,13 @@ func _draw() -> void:
 		var points := Look.fitted(Look.BOLD, _game.title, room - left + MARGIN, 76, 40)
 		Look.line(self, Look.BOLD, _game.title, Vector2(left, TITLE_Y), points, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room - left + MARGIN)
 		Look.cap(self, "Start", Vector2(size.x - MARGIN - cap / 2, TITLE_Y))
-		var facts := note
-		if facts.is_empty():
-			var parts := PackedStringArray([_game.origin(), _game.kind, _game.history()])
-			facts = ", ".join(Array(parts).filter(func(part): return part != ""))
-			facts = facts.left(1).to_upper() + facts.substr(1)
-		Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, FACTS_Y), 38, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, size.x - MARGIN * 2)
+		var aside := note if note else "%s of %s" % [Look.number(_place.x), Look.number(_place.y)]
+		var width := size.x - MARGIN * 2
+		Look.line(self, Look.MEDIUM, aside, Vector2(MARGIN, FACTS_Y), 38, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, width)
+		width -= Look.width(Look.MEDIUM, aside, 38) + 32
+		var facts := _game.facts()
+		points = Look.fitted(Look.MEDIUM, facts, width, 38, 28)
+		Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, FACTS_Y), points, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, width)
 	_draw_lanes()
 
 
@@ -144,9 +156,9 @@ func _draw_lanes() -> void:
 		x += width
 		draw_style_box(_lane(Look.RAIL, 3), Rect2(x - 3, LANES.position.y, 6, LANES.size.y))
 		if i == view:
-			draw_style_box(_lane(Look.LIT, 20), lane.grow_individual(-12, -8, -12, -8))
+			draw_style_box(_lane(Look.CHOSEN, 14), lane.grow_individual(-11, -8, -11, -8))
 		Look.line(
 			self, Look.SEMIBOLD, Views.NAMES[i], Vector2(lane.position.x, lane.get_center().y),
-			38, Look.INK if i == view else Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, width
+			38, Look.LIT if i == view else Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, width
 		)
 	Look.cap(self, "Launch", Vector2(LANES.end.x - LANE_CAP / 2 + 12, LANES.get_center().y))

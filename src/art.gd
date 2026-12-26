@@ -5,6 +5,8 @@ extends Node
 signal arrived(id: String, size: String)
 
 const Game := preload("res://src/game.gd")
+const Look := preload("res://src/look.gd")
+const Pictures := preload("res://src/pictures.gd")
 const Prepare := preload("res://src/prepare.gd")
 const FILES := {
 	"tile": ".tile.jpg", "full": ".full.jpg", "mark": ".mark.webp",
@@ -18,6 +20,8 @@ const UPLOADS := 6
 
 var folder := ""
 var _ready_ones := {}
+## What a picture says about itself: its exposure, or the panel colour of a logo.
+var _traits := {}
 var _missing := {}
 var _waiting: Array[String] = []
 var _loading := {}
@@ -40,6 +44,16 @@ func texture(game: Game, size: String) -> Texture2D:
 ## False once it is certain that the table has no such picture.
 func may_have(game: Game, size: String) -> bool:
 	return Prepare.file_id(game) + FILES[size] not in _missing
+
+
+## How much brighter the table's playfield or its backglass is drawn.
+func exposure(game: Game, size := "tile") -> float:
+	return _traits.get(Prepare.file_id(game) + FILES[size], 1.0)
+
+
+## What lies behind a logo when there is no playfield picture.
+func panel(game: Game) -> Color:
+	return _traits.get(Prepare.file_id(game) + FILES.mark, Look.PANEL)
 
 
 ## New pictures may have been written for tables that had none.
@@ -72,6 +86,8 @@ func _take(item: Dictionary) -> void:
 		_missing[name] = true
 	else:
 		_ready_ones[name] = ImageTexture.create_from_image(item.image)
+		if item.trait != null:
+			_traits[name] = item.trait
 		if size in LARGE:
 			_recent.append(name)
 			if _recent.size() > KEEP:
@@ -86,8 +102,15 @@ func _read(name: String) -> void:
 		image = Image.load_from_file(path)
 		if image and image.is_empty():
 			image = null
+	var trait_: Variant = null
+	if image and name.ends_with(FILES.tile):
+		trait_ = Pictures.exposure(image)
+	elif image and (name.ends_with(FILES.full) or name.ends_with(FILES.glass)):
+		trait_ = Pictures.exposure(image, 0.95)
+	elif image and name.ends_with(FILES.mark) and not FileAccess.file_exists(path.trim_suffix(FILES.mark) + FILES.tile):
+		trait_ = Pictures.panel(image)
 	_lock.lock()
-	_loaded.append({"name": name, "image": image})
+	_loaded.append({"name": name, "image": image, "trait": trait_})
 	_lock.unlock()
 
 

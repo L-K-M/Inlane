@@ -11,6 +11,9 @@ const GLASS := Vector2i(1920, 1440)
 ## from handheld games are nearly square and already upright.
 const SIDEWAYS := 1.5
 const DARK := 0.045
+## The mean brightness that dark playfields are raised to, and the limit for very dark ones.
+const EVEN := 0.36
+const BRIGHTEST := 1.9
 
 
 static func open(path: String) -> Image:
@@ -140,6 +143,44 @@ static func brightness(image: Image) -> float:
 			sum += color.get_luminance() * color.a
 			weight += color.a
 	return sum / weight if weight > 0.0 else 1.0
+
+
+## How much brighter a picture has to be drawn, so that dark photographs do not sink into
+## the wall. Bright ones stay as they are. "white" is how bright the lights in it may get:
+## above 1 the brightest lose their colour, which only shows in large pictures.
+static func exposure(image: Image, white := 1.3) -> float:
+	var small: Image = image.duplicate()
+	small.resize(12, 18, Image.INTERPOLATE_BILINEAR)
+	var sum := 0.0
+	var peaks := PackedFloat32Array()
+	for y in 18:
+		for x in 12:
+			var color := small.get_pixel(x, y)
+			sum += color.get_luminance()
+			peaks.append(color.v)
+	peaks.sort()
+	var gain := minf(EVEN / maxf(sum / 216.0, 0.01), white / maxf(peaks[205], 0.01))
+	return clampf(gain, 1.0, BRIGHTEST)
+
+
+## A dark panel in the main colour of a logo, for tables without a playfield picture. Strong
+## colours count more than the greys and whites around them.
+static func panel(image: Image) -> Color:
+	var small: Image = image.duplicate()
+	small.resize(16, 16, Image.INTERPOLATE_BILINEAR)
+	var sum := Vector3.ZERO
+	var weight := 0.0
+	for y in 16:
+		for x in 16:
+			var color := small.get_pixel(x, y)
+			var counts := color.a * (0.04 + color.s * color.v)
+			sum += Vector3(color.r, color.g, color.b) * counts
+			weight += counts
+	if weight <= 0.0:
+		return Color.TRANSPARENT
+	sum /= weight
+	var mean := Color(sum.x, sum.y, sum.z)
+	return Color.from_hsv(mean.h, minf(mean.s, 0.45), 0.2)
 
 
 ## A dark logo disappears on a dark wall. Give it a thin light edge.

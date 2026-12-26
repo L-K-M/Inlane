@@ -39,6 +39,8 @@ Visits of 45 seconds or more are kept in `%APPDATA%\Inlane\history.json` and add
 
 Prepared pictures are in `%APPDATA%\Inlane\pictures`. Inlane compares them with PinballX's Media folder at every start and prepares what is new. `Inlane.exe --headless -- --prepare` does the same without a window. If a table has only a video, ffmpeg takes a typical frame out of it. If a table has no artwork of its own, a picture of the same machine from another PinballX folder is used.
 
+Playfield and backglass pictures are of very different brightness. Inlane draws the dark ones brighter, as far as their brightest parts allow, and leaves the files as they are. Behind a logo without a playfield picture is a panel in the logo's main colour.
+
 ## Development
 
 ```sh
@@ -48,5 +50,7 @@ INLANE_TEST_LOG=/tmp/log godot --path . -s tests/keys.gd -- --desktop --pinballx
 godot -s tests/shots.gd -- FOLDER PICTURES OUT "launch right start shot:name"
 tools/build.sh                                                     # Windows build
 ```
+
+Give `tests/keys.gd` a copy of the prepared pictures. It runs the whole program, which removes the pictures of every table that has no artwork in PinballX's Media folder.
 
 `tests/runner.sh` runs `tests/runner.ps1` on a cabinet that has an SSH server. It tests the runner on Windows with `tests/fake_game.cpp` in place of games, and it needs no screen. Only the tests of the Start button do: `runner.ps1 -Screen` runs them on the cabinet's desktop. The top of the script says how to give it the cabinet's address. Both native programs are built with mingw, see `tools/build.sh` for the options.

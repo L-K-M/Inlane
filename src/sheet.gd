@@ -11,6 +11,8 @@ const APRON := 1424.0
 const PLAY_ROW := Rect2(28, 1604, 1024, 140)
 const ROW := Rect2(28, 1760, 1024, 124)
 const LOGO := Rect2(90, 260, 900, 900)
+const TITLE_Y := 1486.0
+const FACTS_Y := 1558.0
 enum { PLAY, BACK, FAVOURITE, MAKER, DECADE }
 
 var art: Art
@@ -21,6 +23,8 @@ var choice := 0
 var problem := ""
 ## While a table runs: what happens now. The choices are gone until it ends.
 var busy := ""
+## What a player should know while a slow program starts, or "".
+var patience := ""
 ## Why there is no Play button, for tables that cannot be started.
 var refusal := ""
 ## Says for a version why it cannot be started, or "".
@@ -28,7 +32,7 @@ var ask := func(_version: Dictionary) -> String: return ""
 var _playable: Array[Dictionary] = []
 var _from := Rect2()
 var _wanted := 0.0
-var _shade := Look.shade(Color(Look.BACK, 0.0), Color(Look.BACK, 0.97))
+var _shade := Look.shade(Color(Look.BACK, 0.0), Look.BACK)
 
 
 func open(new_game: Game, from: Rect2) -> void:
@@ -37,6 +41,7 @@ func open(new_game: Game, from: Rect2) -> void:
 	_wanted = 1.0
 	problem = ""
 	busy = ""
+	patience = ""
 	refusal = ""
 	_playable.clear()
 	for version in game.versions:
@@ -88,11 +93,11 @@ func choices() -> Array[Dictionary]:
 	return list
 
 
-## The program is only named where there is a choice.
+## The program is only named where there is a choice, and then its name is what counts.
 func _play_lines(version: Dictionary) -> Array:
 	if _playable.size() == 1:
 		return ["Play"]
-	var lines := ["Play", "in " + version.engine]
+	var lines := ["Play in", version.engine]
 	var twins := _playable.filter(func(other): return other.engine == version.engine)
 	if twins.size() > 1:
 		var note: String = version.note
@@ -165,35 +170,48 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(Look.BACK, ease_))
 	var small := art.texture(game, "tile")
 	var large := art.texture(game, "full")
+	# It opens as bright as on the wall and settles on what suits the large picture.
+	var light := art.exposure(game)
+	if large:
+		light = lerpf(light, art.exposure(game, "full"), ease_)
+	if not art.may_have(game, "tile"):
+		draw_rect(box, art.panel(game))
 	if small and (large == null or ease_ < 1.0):
-		draw_texture_rect(small, box, false)
+		draw_texture_rect(small, box, false, Color(light, light, light))
 	if large:
 		var place := Look.placed(large.get_size(), Rect2(Vector2.ZERO, size), 4.0)
 		place.position.y = 0.0 if place.size.y < size.y else place.position.y
-		draw_texture_rect(large, place if ease_ == 1.0 else box, false, Color(1, 1, 1, ease_))
+		draw_texture_rect(large, place if ease_ == 1.0 else box, false, Color(light, light, light, ease_))
 	var fade := clampf(amount * 3.0 - 2.0, 0.0, 1.0)
 	if fade > 0.0:
-		_draw_apron(fade, large != null)
+		_draw_apron(fade, small != null or large != null)
 
 
 func _draw_apron(fade: float, has_picture: bool) -> void:
 	draw_set_transform(Vector2(0, (1.0 - fade) * 60.0))
-	if has_picture:
-		draw_texture_rect(_shade, Rect2(0, APRON - 170, size.x, 170), false, Color(1, 1, 1, fade))
-	draw_rect(Rect2(0, APRON, size.x, size.y - APRON + 60), Color(Look.BACK, 0.97 * fade))
+	draw_texture_rect(_shade, Rect2(0, APRON - 170, size.x, 170), false, Color(1, 1, 1, fade))
+	draw_rect(Rect2(0, APRON, size.x, size.y - APRON + 60), Color(Look.BACK, fade))
 	var logo := art.texture(game, "logo")
 	if logo and not has_picture:
 		draw_texture_rect(logo, Look.placed(logo.get_size(), LOGO, 2.0), false, Color(1, 1, 1, fade))
+	elif not has_picture and not art.may_have(game, "tile") and not art.may_have(game, "logo"):
+		Look.line(self, Look.MEDIUM, "No picture of this table", Vector2(0, LOGO.get_center().y), 46, Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	var failed := problem != "" and busy.is_empty()
 	var room := size.x - MARGIN * 2
-	var points := Look.fitted(Look.BOLD, game.title, room, 88, 44)
-	Look.line(self, Look.BOLD, game.title, Vector2(MARGIN, 1486), points, Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, room)
-	var parts := PackedStringArray([game.origin(), game.kind, game.history()])
-	var facts := ", ".join(Array(parts).filter(func(part): return part != ""))
-	facts = facts.left(1).to_upper() + facts.substr(1)
-	if problem and busy.is_empty():
-		facts = problem
-	var small_points := Look.fitted(Look.MEDIUM, facts, room, 42, 30)
-	Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, 1558), small_points, Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, room)
+	# The title makes way for a second row.
+	var up: float = (Look.problem_rows(problem, room, 42, 2).rows.size() - 1) * 50.0 if failed else 0.0
+	var y := TITLE_Y - up
+	var left := MARGIN
+	if game.favourite:
+		Look.star(self, Vector2(MARGIN + 28, y - 2), 28, Color(Look.STAR, fade))
+		left += 72
+	var points := Look.fitted(Look.BOLD, game.title, room + MARGIN - left, 88, 44)
+	Look.line(self, Look.BOLD, game.title, Vector2(left, y), points, Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, room + MARGIN - left)
+	if failed:
+		Look.problem(self, problem, Vector2(MARGIN, FACTS_Y - up), room, 42, fade, 2)
+	else:
+		var facts := game.facts()
+		Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, FACTS_Y), Look.fitted(Look.MEDIUM, facts, room, 42, 30), Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, room)
 	_draw_buttons(fade)
 	draw_set_transform(Vector2.ZERO)
 
@@ -201,21 +219,22 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 func _draw_buttons(fade: float) -> void:
 	if busy:
 		Look.line(self, Look.BOLD, busy, Vector2(MARGIN, 1660), 76, Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, size.x - MARGIN * 2)
-		Look.line(self, Look.MEDIUM, "The exit button brings you back here.", Vector2(MARGIN, 1744), 42, Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_LEFT, size.x - MARGIN * 2)
+		var y := 1744.0
+		for text in [patience, "The exit button brings you back here."]:
+			if text:
+				Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, y), 42, Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_LEFT, size.x - MARGIN * 2)
+				y += 58
 		return
 	var list := choices()
+	# The names of the programs share one size, the largest at which all of them fit.
+	var name_size := 52
+	for i in _playable.size():
+		if list[i].lines.size() > 1:
+			name_size = mini(name_size, Look.fitted(Look.SEMIBOLD, list[i].lines[1], _box(i, list).size.x - 24, 52, 26))
 	for i in list.size():
-		var play: bool = list[i].id == PLAY
-		Look.button(self, _box(i, list), list[i].lines, i == choice, fade, 64 if play else 40)
+		var points := [40, 40]
+		if list[i].id == PLAY:
+			points = [64] if list[i].lines.size() == 1 else [32, name_size, 32]
+		Look.button(self, _box(i, list), list[i].lines, points, i == choice, fade)
 	if _playable.is_empty():
-		_paragraph(refusal, Rect2(MARGIN, PLAY_ROW.position.y, size.x - MARGIN * 2, PLAY_ROW.size.y), Color(Look.QUIET, fade))
-
-
-## One or two lines, as large as they fit.
-func _paragraph(text: String, box: Rect2, color: Color) -> void:
-	var points := 44
-	while points > 30 and Look.MEDIUM.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, points).y > box.size.y:
-		points -= 2
-	var height := Look.MEDIUM.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, points).y
-	var top := box.get_center().y - height / 2 + Look.MEDIUM.get_ascent(points)
-	draw_multiline_string(Look.MEDIUM, Vector2(box.position.x, top), text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, points, 2, color)
+		Look.problem(self, refusal, Vector2(MARGIN, PLAY_ROW.position.y + 28), size.x - MARGIN * 2, 42, fade, 3)
