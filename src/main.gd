@@ -598,6 +598,7 @@ func _on_runner(event: PackedStringArray) -> void:
 func _cannot(reason: String) -> void:
 	_no_play = reason
 	app.can_play = false
+	app.queue_redraw()
 	if app.sheet.is_open():
 		app.sheet.revalidate()
 
