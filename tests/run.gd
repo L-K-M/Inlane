@@ -10,6 +10,7 @@ const Ball := preload("res://src/ball.gd")
 const Glass := preload("res://src/glass.gd")
 const History := preload("res://src/history.gd")
 const Launch := preload("res://src/launch.gd")
+const Large := preload("res://src/large.gd")
 const Leave := preload("res://src/leave.gd")
 const Library := preload("res://src/library.gd")
 const Look := preload("res://src/look.gd")
@@ -427,6 +428,10 @@ func _contrast() -> void:
 ## Every message has to be read on the open table, above its buttons.
 func _problems_fit() -> void:
 	var long_name := "Farside Speedway and the Lost Machines of the Northern Coast Special Edition"
+	check(not Large.IMAGE.intersects(Large.TITLE), "large print art and title do not overlap")
+	check(Large.IMAGE.end.y <= 420 and Large.TITLE.end.y <= 420, "large print art and title stay in the top area")
+	var title := Look.layout(Look.BOLD, long_name, Large.TITLE.size, 132, 64, 4)
+	check(title.rows.size() <= 4 and title.pitch * title.rows.size() <= Large.TITLE.size.y, "long large-print title fits beside the art")
 	for bounds in [[Vector2(1740, 1080), 260, 90], [Vector2(960, 800), 144, 64]]:
 		var fit := Look.layout(Look.lamp(), long_name, bounds[0], bounds[1], bounds[2], 5)
 		check(fit.rows[-1].ends_with("Edition") and fit.pitch * fit.rows.size() <= bounds[0].y, "fallback retains the last word")

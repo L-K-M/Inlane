@@ -6,7 +6,8 @@ const Plunger := preload("res://src/plunger.gd")
 const SIDE := 48.0
 const ROOM := 984.0
 const CHOICE := Rect2(112, 738, 856, 414)
-const IMAGE := Rect2(28, 20, 1024, 364)
+const IMAGE := Rect2(28, 20, 364, 364)
+const TITLE := Rect2(420, 20, 632, 364)
 
 
 static func _text(on: Control, text: String, y: float, height: float, points: int, least: int, rows: int, color: Color) -> void:
@@ -37,30 +38,30 @@ static func wall(on) -> void:
 			var box := Look.placed(shape, IMAGE, 3.0)
 			on.draw_texture_rect(image, box, false)
 		else:
-			_text(on, preview.title, 42, 320, 116, 80, 3, Look.TEXT)
+			Look.block(on, Look.SEMIBOLD, "No picture", IMAGE.grow(-24), 72, 48, 2, Look.QUIET)
 	if not on.covered:
 		on.draw_rect(IMAGE, Look.LIT, false, 16)
 	var game = on._game
-	var x := 144 if game.favourite else 48
-	if game.favourite:
-		Look.star(on, Vector2(88, 682), 40, Look.red)
 	# Reduce the changing ink area without taking the title or position away.
 	var face := Look.MEDIUM if on.scanning else Look.BOLD
-	Look.block(on, face, game.title, Rect2(x, 480, 1032 - x, 420), 88 if on.scanning else 164, 80, 4, Look.letters)
-	_text(on, game.origin(), 912, 192, 76, 64, 2, Look.faint)
-	Look.plate(on, Rect2(48, 1120, ROOM, 240), Look.here)
-	Look.block(on, Look.SEMIBOLD, on._names[on._section], Rect2(68, 1130, 944, 114), 80, 64, 1, Color.WHITE)
-	_text(on, on.index.count, 1242, 102, 72, 64, 1, Color.WHITE)
+	Look.block(on, face, game.title, TITLE, 88 if on.scanning else 132, 64, 4, Look.letters)
+	var x := 144 if game.favourite else 48
+	if game.favourite:
+		Look.star(on, Vector2(88, 520), 40, Look.red)
+	_text(on, game.origin(), 480, 192, 76, 64, 2, Look.faint)
+	Look.plate(on, Rect2(48, 760, ROOM, 240), Look.here)
+	Look.block(on, Look.SEMIBOLD, on._names[on._section], Rect2(68, 770, 944, 114), 80, 64, 1, Color.WHITE)
+	_text(on, on.index.count, 882, 102, 72, 64, 1, Color.WHITE)
 	var order: String = Views.NAMES[on.view]
 	if on.index.jump:
 		order += "   ·   Tilt changes section"
-	_text(on, order, 1380, 106, 72, 64, 1, Look.letters)
-	_text(on, "Flippers choose   ·   Start opens", 1490, 108, 68, 64, 1, Look.letters)
-	_text(on, "Launch changes order", 1606, 108, 68, 64, 1, Look.letters)
+	_text(on, order, 1060, 106, 72, 64, 1, Look.letters)
+	_text(on, "Flippers choose   ·   Start opens", 1180, 108, 68, 64, 1, Look.letters)
+	_text(on, "Launch changes order", 1300, 108, 68, 64, 1, Look.letters)
 	var last := "Pull to pick one" if on.has_plunger else "Hold Launch to pick one"
 	if on.back:
 		last = "Exit   Back to " + on.back
-	_text(on, last, 1720, 140, 68, 64, 1, Look.red)
+	_text(on, last, 1440, 140, 68, 64, 1, Look.red)
 
 
 static func _selected(on: Control, label: String, at: int, count: int, points := 80) -> void:
