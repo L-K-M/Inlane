@@ -30,6 +30,9 @@ if godot --headless --path . --import 2>&1 | grep -E "SCRIPT ERROR|Parse Error" 
 	exit 1
 fi
 godot --headless --path . --export-release Windows build/windows/Inlane.exe 2>&1 | grep -iE "error" | grep -v "debugger" >&2 || true
-[ -s build/windows/Inlane.exe ] && [ -s build/windows/Inlane.pck ]
+if [ ! -s build/windows/Inlane.exe ] || [ ! -s build/windows/Inlane.pck ]; then
+	echo "Godot did not export Inlane.exe and Inlane.pck." >&2
+	exit 1
+fi
 cat fonts/OFL.txt fonts/BigShoulders-OFL.txt > build/windows/font-license.txt
 echo "$PWD/build/windows"
