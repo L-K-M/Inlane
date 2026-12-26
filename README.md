@@ -49,6 +49,7 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 | Trackball | Mouse | Move in all directions |
 | Exit | Q. Escape works too, but not during a game | End the game, go back or open Cabinet |
 | Keyboard navigation | Arrows, Tab and Backspace | Move by position, step forward or step back. Flippers or up/down turn pages in Details |
+| Keyboard search | Letters on the wall | Jump to the first matching title. Q remains Exit |
 
 Press **Exit** on the wall to open **Cabinet**. If the wall offers to take you back to an earlier selection, Exit takes you there first.
 

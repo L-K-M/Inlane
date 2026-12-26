@@ -45,6 +45,11 @@ func _run() -> void:
 	var app: Control = main.app
 	var wall: Control = app.wall
 	same(wall.index, 0, "start")
+	app.show_view(Views.LETTERS)
+	tap(KEY_G)
+	same([app.wall.current().title.begins_with("G"), app.console.find], [true, "G"], "a typed letter jumps on the wall")
+	app.show_view(0)
+	app.wall.select(0)
 	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
 	same(wall.index, 1, "right flipper")
 	tap(KEY_SHIFT, KEY_LOCATION_LEFT)

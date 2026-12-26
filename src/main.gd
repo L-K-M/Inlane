@@ -439,6 +439,22 @@ func _stop_pull() -> void:
 	_forget_launch()
 
 
+func _type(letter: String) -> void:
+	if access:
+		access.invalidate()
+	if _launch_at >= 0:
+		_forget_launch()
+	_idle.touch(Time.get_ticks_msec() / 1000.0)
+	if app.is_resting() or glass.asleep:
+		_end_rest(false)
+		return
+	if app.is_pulled():
+		_stop_pull()
+	if app.sheet.is_open() or app.leaving.visible or app.problem or app.sheet.busy or app.ball.flying:
+		return
+	app.type_letter(letter)
+
+
 ## The next pull may begin while the ball still flies. It counts from the landing on.
 func _pull_on() -> void:
 	if _plunger.is_pulled():
@@ -644,7 +660,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		if event.keycode not in [KEY_SHIFT, KEY_TAB, KEY_BACKSPACE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_CTRL, KEY_ALT, KEY_1, KEY_ENTER, KEY_SPACE, KEY_Q, KEY_ESCAPE]:
-			if event.is_action("ui_accept"):
+			if event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed \
+					and event.keycode >= KEY_A and event.keycode <= KEY_Z:
+				_type(char(event.keycode))
+				get_viewport().set_input_as_handled()
+			elif event.is_action("ui_accept"):
 				get_viewport().set_input_as_handled()
 			return
 		if not event.echo:

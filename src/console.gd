@@ -28,6 +28,8 @@ var preview: Game
 var view := 0
 ## Work that goes on in the background. Displayed beside the origin.
 var note := ""
+## The title prefix being typed on a keyboard, or "".
+var find := ""
 ## How far the plunger is pulled, 0 to 1, and what a shot can choose from.
 var pull := 0.0
 var shots := PackedStringArray()
@@ -128,11 +130,23 @@ func _draw_table() -> void:
 		var y: float = TITLE_Y if title.rows.size() == 1 else 74.0 + 48 * i
 		Look.line(self, Look.SEMIBOLD if scanning else Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
 	if title.rows.size() > 1:
+		if find:
+			_draw_find(right - MARGIN)
 		return
-	if note:
+	if find:
+		right -= _draw_find(right - MARGIN) + 24
+	elif note:
 		Look.line(self, Look.MEDIUM, note, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
 		right -= Look.width(Look.MEDIUM, note, 38) + 24
 	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN, 38)
+
+
+func _draw_find(room: float) -> float:
+	var label := "FIND  " + find
+	var points := Look.fitted(Look.SEMIBOLD, label, room, 38, 32)
+	var width := Look.width(Look.SEMIBOLD, label, points)
+	Look.line(self, Look.SEMIBOLD, label, Vector2(MARGIN, FACTS_Y), points, Look.red, HORIZONTAL_ALIGNMENT_RIGHT, room)
+	return width
 
 
 func _draw_sections() -> void:
