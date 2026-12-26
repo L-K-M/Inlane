@@ -71,7 +71,7 @@ After three minutes without a touch the cabinet dresses up: both screens become 
 
 Open **Cabinet** with Exit on the wall. Go back from a related jump first. From **Stay here**, two right taps reach sound, three reach **Display** and four reach **Shut down PC**. Start opens the power question on **Cancel**. A further right tap and a fresh Start are required to shut down.
 
-The backglass shows the bookkeeping while Cabinet is open, from both histories: games played, the time, tables tried and the five played longest. Video games count as games, but not among the tables. It appears after 0.6 s, so pressing Exit again and again does not make the backglass flash. If nothing was played yet, the table stays.
+The backglass shows the bookkeeping while Cabinet is open, from both histories: games played, the time, tables tried and the five played longest. Video games count as games, but not among the tables. It appears about three quarters of a second after the menu, so pressing Exit again and again does not make the backglass flash. If nothing was played yet, the table stays.
 
 Display offers text size, motion, the idle show and Done. Start applies each choice immediately. Done or Exit returns to Cabinet. If saving fails, the change lasts for the current session. The file in `%APPDATA%\Inlane\settings.cfg` also controls the schedules. Here are the defaults before system preferences apply.
 
