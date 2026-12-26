@@ -47,16 +47,6 @@ func rating_text() -> String:
 	return "%s %.1f/10" % [rating_source, rating] if rating > 0 else ""
 
 
-## Short, independently scannable facts for the playfield.
-func facts() -> String:
-	var parts := PackedStringArray()
-	for part in [origin(), kind, rating_text(), history()]:
-		if part:
-			parts.append(part)
-	var text := "  ·  ".join(parts)
-	return text.left(1).to_upper() + text.substr(1)
-
-
 func history() -> String:
 	if last_played == 0:
 		return "never played"
