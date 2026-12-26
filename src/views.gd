@@ -22,13 +22,22 @@ static func arrange(view: int, games: Array[Game]) -> Array[Dictionary]:
 			return _decades(games)
 		MAKERS:
 			return _makers(games)
-	var ranked := games.duplicate()
 	# One person's stars must not outrank the machines that hundreds of people rated.
-	ranked.sort_custom(func(a, b):
-		if _rank(a) != _rank(b):
-			return _rank(a) < _rank(b)
-		return a.rating > b.rating if a.rating != b.rating else Library.before(a, b))
-	return _grouped(ranked, _band)
+	return _grouped(_in_order(games, func(game): return _rank(game) * 100.0 - game.rating), _band)
+
+
+## The library is in alphabetical order already. Sorting the few different values and keeping that
+## order within each one is much faster than comparing every pair of tables again.
+static func _in_order(games: Array, value_of: Callable) -> Array[Game]:
+	var groups := {}
+	for game in games:
+		groups.get_or_add(value_of.call(game), []).append(game)
+	var values := groups.keys()
+	values.sort()
+	var sorted: Array[Game] = []
+	for value in values:
+		sorted.append_array(groups[value])
+	return sorted
 
 
 static func _rank(game: Game) -> int:
@@ -78,8 +87,7 @@ static func _grouped(games: Array, name_of: Callable) -> Array[Dictionary]:
 
 static func _decades(games: Array[Game]) -> Array[Dictionary]:
 	var dated := games.filter(func(game): return game.year > 0)
-	dated.sort_custom(func(a, b): return a.year < b.year if a.year != b.year else Library.before(a, b))
-	var sections := _grouped(dated, decade_name)
+	var sections := _grouped(_in_order(dated, func(game): return game.year), decade_name)
 	var undated := games.filter(func(game): return game.year == 0)
 	if not undated.is_empty():
 		sections.append(_section("Unknown", undated))
