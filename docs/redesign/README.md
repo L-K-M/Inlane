@@ -66,7 +66,9 @@ The numbers of checks are higher than in work.md, because each package brought s
 
 - **Tests (packages 2 and 7).** `tests/flash.gd` and `tests/rest.gd` can run single parts, so several can run side by side. `tests/rest.gd` waits until all pictures have arrived instead of six seconds.
 - **`App.settle()` (package 2)** also ends a fast run and a fade of the light. Without that, test pictures taken right after a button were dark.
-- **Spinner and trackball (package 2).** In the plan they darkened the wall like a held flipper and showed the large sign. On the cabinet that hid the very pictures one was looking for. Now the wall stands still under the moving frame and turns a page when needed. At 8.6 tables a second 2 % of the field flash without any darkening, where the scrolling wall had 100 %. The pictures dim above 15 tables or 8 rows a second, and the sign does not appear. `tests/flash.gd` has eleven runs for it, also with an uneven hand.
+- **Fast steps (package 2).** In the plan the whole wall dropped to 60 % and then 33 % of its brightness, under a solid sign. On the cabinet that hid the very pictures one was looking for. A wall that stood still and turned pages (0.4.3) was worse. Now the wall slides as planned, but only the bright parts of the pictures are toned down: to 16 % of full luminance at up to five tables a second, and to 10 % above that. The frame stays lit up to eight tables a second, and after a faster spin it comes back at five. Only above eight does the sign appear, and it covers 30 % instead of everything. It is darker than the frame, because its light would add to the pictures behind it and make them flash again. The wall reacts from the third quick step on and not from the fourth.
+- **Rows without sliding (package 2).** The plan did not measure the trackball. Rolled quickly, it made most of the field flash, because every step moves a whole row. From the second quick row on the wall now goes to the next one at once, and so it does above 25 tables a second with the spinner.
+- **A stricter flash test (package 2).** It always began at the first table, where many pictures are dark. In the middle of the wall the same light flashed several times as much. Now every run with quick steps is made at three places and the worst one counts, and the held flipper starts in the middle. There are also runs for the trackball, for an uneven hand, and on both sides of each limit. The highest value is 17 %, for a flipper held longer than three seconds.
 - **Settings (package 8).** `each` in `[idle]` is at least five seconds, so that a wrong number cannot make the cabinet flash. With `sleep=0` it never goes dark.
 - **Lamps out (package 8).** The plan only takes the light from the pictures. On the light apron the headings, scores and stars then stayed lit without a lamp behind them, so they go out as well. The backglass keeps the reels and the dark glass.
 - **Window colour (package 8).** The colour behind everything and the start picture are the new background and no longer the old blue-black.
@@ -85,18 +87,21 @@ The numbers of checks are higher than in work.md, because each package brought s
 | Question | Answer | Value |
 |---|---|---|
 | Is a held flipper calm? | Yes | unchanged |
-| Does the dark wall also suit the spinner? | No, it hides the table one is looking for | the wall stands still and stays bright, see above |
+| Does the dark wall also suit the spinner? | No, it hides the table one is looking for | see the next row |
+| Is a still wall that turns pages better? | No, worse. Back to the sliding wall, with less darkening and a more transparent sign | `BRIGHTEST`, `FRAME`, `SIGN` and `SIGN_LIGHT` in `src/wall.gd` instead of `DARKEST`, see above |
 | Is the light apron too bright? | Yes, all the time | `enamel` by day is `#b0ab9b` and not `#dcd8cb`, which is 59 % of the light. The other colours of the day are darker too, so that every contrast in `_contrast()` still passes |
 | Can the lowest line be read? | Yes | unchanged |
 | Can the maker's name be read across the room? | Yes | unchanged |
 | When does the night print begin? | Earlier | `from=20` and not 22 |
 | Is three minutes right before the cabinet dresses up? | Yes | unchanged |
 | Does the plunger do what the plates say? | Yes, always | unchanged |
+| Are the sounds good? | Yes, after hearing each of them once | unchanged |
 
 ## What nobody has checked yet
 
-- 0.4.0 runs on the cabinet. At rest it needs 0.3 % of one processor core and nothing of the graphics card, with a held flipper 33 % and 15 %. The darker apron and the night print have not been judged yet.
-- Nobody has listened to the sounds.
+- The darker apron, the night print and the toned-down wall of 0.5.0 have not been judged on the cabinet yet.
+- 0.4.0 needed 0.3 % of one processor core and nothing of the graphics card at rest, with a held flipper 33 % and 15 %. The new shader has not been measured there.
+- Whether the sounds are still pleasant after an evening.
 - Type sizes assume eyes 72 cm above the glass.
 - The bulbs' times and the original typefaces of the 1960s have no source. They are chosen by eye.
 

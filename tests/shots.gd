@@ -87,6 +87,7 @@ func _run() -> void:
 			app._due = INF
 			app.wall.pace = app.wall.Pace.RUSH
 			app.wall.gloom = 1.0
+			app.wall.rush = 1.0
 			app.wall.queue_redraw()
 		elif action == "night":
 			Look.set_night(true)

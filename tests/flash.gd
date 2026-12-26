@@ -17,14 +17,18 @@ const FIELD := 18
 const PARTS := [[0.37, 1.3, "slow"], [1.35, 2.8, "fast"], [2.85, 4.8, "fastest"]]
 ## Frames between two steps, again and again: tapping a flipper, Launch, the spinner from a slow
 ## turn to a hard spin and by an uneven hand, short spins with pauses, and the trackball.
+## Each limit where the wall changes its light has a run on both sides.
 const RUNS := [
 	["tapping", "right", [12]], ["launch", "launch", [15]],
-	["slow spinner", "spin_right", [12]], ["spinner", "spin_right", [7]], ["quick spinner", "spin_right", [5]],
+	["slow spinner", "spin_right", [15]], ["calm spinner", "spin_right", [12]], ["steady spinner", "spin_right", [11]],
+	["brisk spinner", "spin_right", [8]], ["spinner", "spin_right", [7]], ["quick spinner", "spin_right", [5]],
 	["fast spinner", "spin_right", [3]], ["hard spinner", "spin_right", [2]], ["wild spinner", "spin_right", [1]],
 	["uneven spinner", "spin_right", [2, 7, 3, 9, 4, 5]], ["short spins", "spin_right", [2, 2, 2, 2, 2, 2, 2, 20]],
-	["trackball", "down", [9]], ["fast trackball", "down", [6]], ["wild trackball", "down", [3]],
+	["slow trackball", "down", [16]], ["calm trackball", "down", [11]], ["trackball", "down", [9]], ["fast trackball", "down", [6]], ["wild trackball", "down", [3]],
 ]
 const ALL := ["held", "tilt", "plunger", "shots"]
+## Parts of the way along the wall. Some places are much brighter than others.
+const PLACES := [0.25, 0.5, 0.75]
 
 
 func _initialize() -> void:
@@ -56,7 +60,7 @@ func _run() -> void:
 	root.add_child(screen)
 	app.show_view(app.Views.LETTERS)
 	app.settle()
-	for cell in app.wall.cells.slice(0, 420):
+	for cell in app.wall.cells:
 		for size in ["tile", "mark"]:
 			art.texture(cell.game, size)
 	while not (art._waiting.is_empty() and art._loading.is_empty() and art._loaded.is_empty()):
@@ -64,13 +68,15 @@ func _run() -> void:
 	var frames: Array[PackedFloat32Array] = []
 	var failed := false
 	if "held" in only:
+		app.wall.select(app.wall.cells.size() / 2)
+		app.settle()
 		app.act("right")
 		app.hold(1)
 		for i in 290:
 			await process_frame
 			frames.append(_luminance(screen.get_texture().get_image()))
 		for part in PARTS:
-			failed = _judge(part[2], frames.slice(int(part[0] * 60), int(part[1] * 60))) or failed
+			failed = _judge(part[2], _worst_field(frames.slice(int(part[0] * 60), int(part[1] * 60)))) or failed
 		app.let_go()
 	if "tilt" in only:
 		app.wall.select(0)
@@ -83,7 +89,7 @@ func _run() -> void:
 		for i in 150:
 			await process_frame
 			frames.append(_luminance(screen.get_texture().get_image()))
-		failed = _judge("tilt", frames) or failed
+		failed = _judge("tilt", _worst_field(frames)) or failed
 		app.let_go()
 	# Moving the plunger to and fro four times a second, and one shot after another.
 	for part in [["plunger", 8, 15], ["shots", 20, 75]]:
@@ -103,28 +109,31 @@ func _run() -> void:
 					app.pull(0.0)
 			await process_frame
 			frames.append(_luminance(screen.get_texture().get_image()))
-		failed = _judge(part[0], frames) or failed
+		failed = _judge(part[0], _worst_field(frames)) or failed
 	for run in RUNS.filter(func(run): return run[0] in only):
-		app.wall.select(0)
-		app.settle()
-		for i in 60:
-			await process_frame
-		frames.clear()
-		var steps := 0
-		var next := 0
-		for i in 180:
-			if i == next:
-				app.act(run[1])
-				next += run[2][steps % run[2].size()]
-				steps += 1
-			await process_frame
-			frames.append(_luminance(screen.get_texture().get_image()))
-		failed = _judge(run[0], frames) or failed
+		var worst := 0.0
+		for place in PLACES:
+			app._process(1.0)
+			app.wall.select(int(app.wall.cells.size() * place))
+			app.settle()
+			for i in 20:
+				await process_frame
+			frames.clear()
+			var steps := 0
+			var next := 0
+			for i in 180:
+				if i == next:
+					app.act(run[1])
+					next += run[2][steps % run[2].size()]
+					steps += 1
+				await process_frame
+				frames.append(_luminance(screen.get_texture().get_image()))
+			worst = maxf(worst, _worst_field(frames))
+		failed = _judge(run[0], worst) or failed
 	quit(int(failed))
 
 
-func _judge(what: String, frames: Array[PackedFloat32Array]) -> bool:
-	var share := _worst_field(frames)
+func _judge(what: String, share: float) -> bool:
 	print("%s: %d%% of a 10 degree field flashes more than 3 times a second, 25%% is the limit" % [what, roundi(share * 100)])
 	return share > 0.25
 

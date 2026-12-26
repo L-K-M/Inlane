@@ -17,22 +17,25 @@ const GROW := 0.12
 ## The lit table lights its neighbours. Far tables are darker, but every one can still be recognised.
 const NEAR := 0.94
 const FAR := 0.62
-## While tables rush past, their pictures would flash. They go dark, and a large sign says where
-## you are. SCAN is the slow start of a held flipper.
-enum Pace { REST, SCAN, RUSH }
-const GLOOM := [0.0, 0.6, 1.0]
-## The brightness left at the darkest. A change of 0.33 in the picture is less than a tenth of
-## full luminance, which does not count as a flash.
-const DARKEST := 0.33
+## While tables rush past, their pictures would flash. The faster they go, the more their bright
+## parts are toned down. In a RUSH the frame would flash as well. It dims, and a large sign that
+## the pictures shine through says where you are.
+enum Pace { REST, SCAN, RUN, RUSH }
+## Between full light and the calmest wall.
+const GLOOM := [0.0, 0.85, 1.0, 1.0]
+## How bright a picture can get at both ends, see calm.gdshader. A change of less than a tenth of
+## full luminance does not count as a flash.
+const BRIGHTEST := [2.5, 0.1]
+## What a RUSH leaves of the frame's light, and how much of the sign covers the pictures.
+const FRAME := 0.4
+const SIGN := 0.3
+## A brighter sign would add its light to the pictures, and those would flash behind it.
+const SIGN_LIGHT := 0.7
 const HALO := 16.0
 ## Headings, scores, stars and the frame stay lit down to this much light.
 const LAST_LIGHT := 0.45
 ## The apron covers this much of the wall at the sides.
 const COVERED := 34.0
-## How far the frame of the lit table reaches beyond its row.
-const FRAME := 40.0
-## So many tables before and after the lit one are on this page or the next.
-const AHEAD := 28
 
 var art: Art
 var sections: Array[Dictionary] = []
@@ -40,25 +43,37 @@ var cells: Array[Dictionary] = []
 var index := 0
 var pace := Pace.REST
 var gloom := 0.0
+var rush := 0.0
 ## Dimmed for a question or the plunger, 1 is normal.
 var dusk := 1.0
 ## Reduced motion: everything is at its goal at once. The dark of a fast run stays, it protects.
 var still := false
+## Rows that slide past flash more than rows that are exchanged. When whole rows follow each
+## other quickly, the wall goes to the next one at once.
+var slides := true
 ## The ball is on its way to the table, and nothing is lit until it lands.
 var unlit := false
 var scroll := 0.0
-## Whoever turns the spinner or rolls the ball looks for a table. The pictures then stand still
-## under the moving light, and the wall turns a page when the light would leave it. Everything
-## else keeps the light in the middle.
-var _paging := false
-var _page := 0.0
 var _starts := PackedInt32Array()
 var _headings: Array[Dictionary] = []
 var _length := 0.0
 var _glow := {}
 var _show_ratings := false
+var _calm := ShaderMaterial.new()
+## The headings, the frame and the sign are lamps and lie over the pictures, so they keep their light.
+## A frame that fades lies under the picture that is lit now.
+var _lights := Control.new()
+var _top := -1
 ## Only behind a name that stands in for a missing logo.
 var _shade := Look.shade(Color(0.03, 0.03, 0.04, 0.0), Color(0.03, 0.03, 0.04, 0.78), 0.6)
+
+
+func _init() -> void:
+	_calm.shader = preload("res://src/calm.gdshader")
+	material = _calm
+	_lights.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lights.draw.connect(_draw_lights)
+	add_child(_lights)
 
 
 func fill(new_sections: Array[Dictionary], show_ratings := false) -> void:
@@ -68,7 +83,6 @@ func fill(new_sections: Array[Dictionary], show_ratings := false) -> void:
 	_starts.clear()
 	_headings.clear()
 	_glow.clear()
-	_paging = false
 	var y := TOP
 	var row := 0
 	for at in sections.size():
@@ -119,8 +133,6 @@ func select(at: int) -> bool:
 	if at < 0 or at >= cells.size() or at == index:
 		return false
 	index = at
-	if _paging:
-		_turn_page()
 	# Tilt and wrapping can skip hundreds of rows. Show the destination
 	# immediately instead of requesting art for every row on the way.
 	if absf(_wanted() - scroll) > size.y:
@@ -130,47 +142,6 @@ func select(at: int) -> bool:
 	_glow[at] = maxf(_glow.get(at, 0.0), 0.7)
 	queue_redraw()
 	return true
-
-
-## Says how the wall follows the next step.
-func follow(by_page: bool) -> void:
-	if by_page and not _paging:
-		_page = _wanted()
-	_paging = by_page
-
-
-func is_paging() -> bool:
-	return _paging
-
-
-## Three rows further, with the heading or a part of the row before above them. The page changes
-## at once: pictures that slide past flash, and pictures that are exchanged do not.
-func _turn_page() -> void:
-	var tile: Rect2 = cells[index].rect
-	var room := size.y - COVERED
-	var before := _page
-	if tile.position.y - FRAME < _page:
-		_page = tile.end.y + FRAME - room
-	elif tile.end.y + FRAME > _page + room:
-		_page = tile.position.y - HEADING
-	_page = clampf(_page, 0.0, _most())
-	if _page != before:
-		scroll = _page
-	if art:
-		_read_ahead()
-
-
-## A new page should be complete at once. The pictures on the screen are asked for later, when
-## the wall is drawn, and the latest request comes first.
-func _read_ahead() -> void:
-	for at in range(maxi(0, index - AHEAD), mini(cells.size(), index + AHEAD + 1)):
-		for kind in ["tile", "mark"]:
-			if art.may_have(cells[at].game, kind):
-				art.texture(cells[at].game, kind)
-
-
-func _most() -> float:
-	return maxf(0.0, _length + COVERED - size.y + GAP)
 
 
 ## One table on, from the end of a row to the start of the next. After the last table a single
@@ -216,7 +187,6 @@ func jump(by: int) -> bool:
 
 ## Jumps to a table without lighting it.
 func aim(at: int) -> void:
-	_paging = false
 	index = at
 	unlit = true
 	settle()
@@ -245,19 +215,19 @@ func settle() -> void:
 func _wanted() -> float:
 	if cells.is_empty():
 		return 0.0
-	if _paging:
-		return _page
 	var tile: Rect2 = cells[index].rect
-	return clampf(tile.get_center().y - size.y * 0.5, 0.0, _most())
+	return clampf(tile.get_center().y - size.y * 0.5, 0.0, maxf(0.0, _length + COVERED - size.y + GAP))
 
 
 func _process(delta: float) -> void:
 	var moving := false
-	if gloom != GLOOM[pace]:
-		gloom = move_toward(gloom, GLOOM[pace], delta / (0.24 if pace == Pace.REST else 0.12))
+	if gloom != GLOOM[pace] or rush != float(pace == Pace.RUSH):
+		var fade := delta / (0.24 if pace == Pace.REST else 0.12)
+		gloom = move_toward(gloom, GLOOM[pace], fade)
+		rush = move_toward(rush, float(pace == Pace.RUSH), fade)
 		moving = true
 	var wanted := _wanted()
-	if absf(wanted - scroll) > 0.5 and not still:
+	if absf(wanted - scroll) > 0.5 and slides and not still:
 		scroll = lerpf(scroll, wanted, 1.0 - exp(-16.0 * delta))
 		moving = true
 	elif scroll != wanted:
@@ -290,22 +260,7 @@ func _lamps() -> float:
 	return minf(1.0, dusk / LAST_LIGHT)
 
 
-## Near the darkest the name of the section takes the place of the frame, which would flash.
-func _rush() -> float:
-	return smoothstep(0.65, 1.0, gloom)
-
-
 func _draw() -> void:
-	for number in _headings.size():
-		var heading: Dictionary = _headings[number]
-		var y: float = heading.y - scroll + 48
-		if y < -HEADING or y > size.y + HEADING:
-			continue
-		var room := size.x - MARGIN * 2
-		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
-		var beside := room - Look.width(Look.MEDIUM, count, 40) - 32
-		Look.line(self, Look.lamp(), heading.name, Vector2(MARGIN, y), Look.fitted(Look.lamp(), heading.name, beside, 68, 30), Color(Look.LIT if number == section() else Look.TEXT, _lamps()), HORIZONTAL_ALIGNMENT_LEFT, beside)
-		Look.line(self, Look.MEDIUM, count, Vector2(MARGIN, y), 40, Color(Look.QUIET, _lamps()), HORIZONTAL_ALIGNMENT_RIGHT, room)
 	var lit: Array[int] = []
 	for at in cells.size():
 		var y: float = cells[at].rect.position.y - scroll
@@ -318,14 +273,40 @@ func _draw() -> void:
 		else:
 			_draw_tile(at, 0.0)
 	lit.sort_custom(func(a, b): return _glow[a] < _glow[b])
+	_top = -1 if lit.is_empty() else lit[-1]
 	for at in lit:
 		_draw_tile(at, _glow[at])
-	# A page that stands still needs no sign, because its headings can be read.
-	var sign_ := 0.0 if _paging else _rush()
-	if sign_ > 0.0:
+		if at != _top:
+			_draw_frame(self, at)
+	# Equal steps for the eye.
+	_calm.set_shader_parameter("cap", BRIGHTEST[0] * pow(BRIGHTEST[1] / BRIGHTEST[0], gloom))
+	_lights.queue_redraw()
+
+
+func _draw_lights() -> void:
+	for number in _headings.size():
+		var heading: Dictionary = _headings[number]
+		var y: float = heading.y - scroll + 48
+		if y < -HEADING or y > size.y + HEADING:
+			continue
+		var room := size.x - MARGIN * 2
+		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
+		var beside := room - Look.width(Look.MEDIUM, count, 40) - 32
+		Look.line(_lights, Look.lamp(), heading.name, Vector2(MARGIN, y), Look.fitted(Look.lamp(), heading.name, beside, 68, 30), Color(Look.LIT if number == section() else Look.TEXT, _lamps()), HORIZONTAL_ALIGNMENT_LEFT, beside)
+		Look.line(_lights, Look.MEDIUM, count, Vector2(MARGIN, y), 40, Color(Look.QUIET, _lamps()), HORIZONTAL_ALIGNMENT_RIGHT, room)
+	if _top >= 0:
+		_draw_frame(_lights, _top)
+	if rush > 0.0 and not sections.is_empty():
 		var name_: String = sections[section()].name
 		var points := Look.fitted(Look.lamp(850), name_, size.x - 120, 560, 120)
-		Look.line(self, Look.lamp(850), name_, Vector2(0, size.y * 0.46), points, Color(Look.LIT, sign_), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		Look.line(_lights, Look.lamp(850), name_, Vector2(0, size.y * 0.46), points, Color(Look.LIT.darkened(1.0 - SIGN_LIGHT), rush * SIGN), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+func _draw_frame(on: Control, at: int) -> void:
+	var glow: float = _glow[at] * _lamps()
+	var box := _rect(at, _glow[at])
+	on.draw_rect(box.grow(4), Color(0, 0, 0, glow), false, 6.0)
+	on.draw_rect(box.grow(10), Color(Look.LIT.darkened((1.0 - FRAME) * rush), glow), false, 10.0)
 
 
 func _draw_tile(at: int, glow: float) -> void:
@@ -341,12 +322,11 @@ func _draw_tile(at: int, glow: float) -> void:
 	if detail:
 		picture = art.texture(game, "detail")
 	var under := Look.PANEL if picture else art.panel(game)
-	var dark := lerpf(1.0, DARKEST, gloom) * dusk
 	# Without light a tile is as dark as the wall around it, and not a black hole.
-	draw_rect(box, Color(under.r * dark, under.g * dark, under.b * dark, lamps))
+	draw_rect(box, Color(under.r * dusk, under.g * dusk, under.b * dusk, lamps))
 	var way: Vector2 = cells[at].rect.get_center() - cells[index].rect.get_center()
 	var away := smoothstep(0.8, 3.4, (way / (TILE + Vector2.ONE * GAP)).length())
-	var light := art.exposure(game, "detail" if detail else "tile") * lerpf(lerpf(NEAR, FAR, away), 1.0, glow) * dark
+	var light := art.exposure(game, "detail" if detail else "tile") * lerpf(lerpf(NEAR, FAR, away), 1.0, glow) * dusk
 	if picture:
 		draw_texture_rect(picture, box, false, Color(light, light, light, lamps))
 	var words := Rect2(box.position + Vector2(8, 0) * scale, box.size - Vector2(16, 0) * scale)
@@ -362,7 +342,7 @@ func _draw_tile(at: int, glow: float) -> void:
 			if shadow:
 				var margin := place.size / mark.get_size() * Art.SHADOW
 				draw_texture_rect(shadow, Rect2(place.position - margin, place.size + margin * 2), false, Color(1, 1, 1, lamps))
-		var on := lerpf(lerpf(1.0, 0.75, away), 1.0, glow) * dark
+		var on := lerpf(lerpf(1.0, 0.75, away), 1.0, glow) * dusk
 		draw_texture_rect(mark, place, false, Color(on, on, on, lamps))
 	else:
 		# A name also stands in for the artwork while it loads.
@@ -373,10 +353,6 @@ func _draw_tile(at: int, glow: float) -> void:
 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
 		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65 * lamps))
 		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale, Color(Look.STAR, lamps))
-	glow *= (1.0 - _rush()) * lamps
-	if glow > 0.0:
-		draw_rect(box.grow(4), Color(0, 0, 0, glow), false, 6.0)
-		draw_rect(box.grow(10), Color(Look.LIT, glow), false, 10.0)
 
 
 ## In Ratings the score is what you compare. The heading says where it comes from.
