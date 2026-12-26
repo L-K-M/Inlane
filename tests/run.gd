@@ -356,6 +356,7 @@ func _pictures() -> void:
 	_brightness()
 	_programs_fit()
 	_problems_fit()
+	_contrast()
 
 
 func _brightness() -> void:
@@ -378,6 +379,27 @@ func _brightness() -> void:
 
 
 ## Every message has to be read on the open table, above its buttons.
+## WCAG 2.2: 4.5 for text, 3 for the edges of controls.
+func _contrast() -> void:
+	var light := func(color: Color) -> float: return color.srgb_to_linear().get_luminance()
+	var ratio := func(a: Color, b: Color) -> float:
+		var pair := [light.call(a) + 0.05, light.call(b) + 0.05]
+		return pair.max() / pair.min()
+	for night in [false, true]:
+		Look.set_night(night)
+		for pair in [
+			["letters on enamel", Look.letters, Look.enamel, 7.0], ["letters on a card", Look.letters, Look.card, 7.0],
+			["facts on enamel", Look.faint, Look.enamel, 4.5], ["arrows on enamel", Look.red, Look.enamel, 4.5],
+			["a button's name", Look.key_letters, Look.key_fill, 7.0], ["a button on enamel", Look.key_fill, Look.enamel, 3.0],
+			["you are here", Color.WHITE, Look.here, 4.5], ["its plate on enamel", Look.here, Look.enamel, 3.0],
+			["what Start will do", Look.INK, Look.FILL, 7.0], ["a note", Look.BLUE, Look.PAPER, 4.5],
+			["lit words", Look.LIT, Look.BACK, 7.0], ["words beside them", Look.QUIET, Look.BACK, 7.0], ["reels", Look.INK, Look.DRUM, 7.0],
+		]:
+			var got: float = ratio.call(pair[1], pair[2])
+			check(got >= pair[3], "%s, %s: %.1f to 1" % [pair[0], "night" if night else "day", got])
+	Look.set_night(false)
+
+
 func _problems_fit() -> void:
 	for text in [
 		"It failed.", "Visual Pinball X does not close. Restart the PC if it stays on the screen.",

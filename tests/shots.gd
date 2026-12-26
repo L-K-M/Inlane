@@ -6,6 +6,7 @@ const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
 const Glass := preload("res://src/glass.gd")
 const Library := preload("res://src/library.gd")
+const Look := preload("res://src/look.gd")
 const Store := preload("res://src/store.gd")
 
 
@@ -63,6 +64,10 @@ func _run() -> void:
 			app.sheet.problem = action.substr(4).replace("_", " ")
 		elif action.begins_with("busy:"):
 			app.sheet.busy = action.substr(5)
+		elif action == "night":
+			Look.set_night(true)
+			for part: Control in [app.console, app.leaving, app.sheet, glass]:
+				part.queue_redraw()
 		elif action == "stuck":
 			app.stay("PinballX did not open. Try once more, or press Exit to stay here.")
 		else:

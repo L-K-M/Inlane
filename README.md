@@ -52,4 +52,4 @@ To shut down the cabinet PC, press **Exit** on the wall. Use the flippers to sel
 
 [How Inlane works](docs/how-it-works.md) explains how tables are put together, how games are started and closed, and how to run the tests.
 
-Inlane is in the public domain, see [LICENSE](LICENSE). The typeface is Barlow Condensed, under the [SIL Open Font License](fonts/OFL.txt). The Windows build includes ffmpeg under the LGPL. The table artwork in the pictures belongs to its owners and is not part of Inlane.
+Inlane is in the public domain, see [LICENSE](LICENSE). The typefaces are Barlow Condensed and Big Shoulders, both under the SIL Open Font License ([Barlow](fonts/OFL.txt), [Big Shoulders](fonts/BigShoulders-OFL.txt)). The Windows build includes ffmpeg under the LGPL. The table artwork in the pictures belongs to its owners and is not part of Inlane.

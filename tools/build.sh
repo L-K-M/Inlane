@@ -20,5 +20,5 @@ x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -O2 -static -s -municode native/
 godot --headless --path . --import >/dev/null 2>&1 || true
 godot --headless --path . --export-release Windows build/windows/Inlane.exe 2>&1 | grep -iE "error" | grep -v "debugger" >&2 || true
 [ -s build/windows/Inlane.exe ] && [ -s build/windows/Inlane.pck ]
-cp fonts/OFL.txt build/windows/font-license.txt
+cat fonts/OFL.txt fonts/BigShoulders-OFL.txt > build/windows/font-license.txt
 echo "$PWD/build/windows"
