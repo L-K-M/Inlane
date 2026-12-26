@@ -847,6 +847,11 @@ func _tiltburst() -> void:
 	check(Image.load_from_file(base + ".full.jpg").get_pixel(200, 20).r > 0.8, "the playfield is complete")
 	same(Tiltburst.tables({"executable": "tiltburst.exe"}), [] as Array[Dictionary], "an entry without a folder")
 	check(not Tiltburst.is_painting(folder.path_join("Media/PinPort/Backglass Images/cabinet.png")), "a backglass that has the same file name stays whole")
+	_write_bytes("Media/Tiltburst/Backglass Images/Night Hive.png", Image.create_empty(160, 120, false, Image.FORMAT_RGB8).save_png_to_buffer())
+	_write_bytes("Media/Tiltburst/Wheel Images/Night Hive.png", Image.create_empty(60, 30, false, Image.FORMAT_RGBA8).save_png_to_buffer())
+	media.scan()
+	same([media.find(hive, "glass"), media.find(hive, "logo")], [folder.path_join("Media/Tiltburst/Backglass Images/Night Hive.png"), folder.path_join("Media/Tiltburst/Wheel Images/Night Hive.png")], "its own backglass and logo in PinballX's folder count first")
+	same(media.find(hive, "table"), place.path_join("tables/night-hive/cabinet.png"), "the painting stays its playfield")
 	folder = usual
 
 

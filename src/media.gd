@@ -89,7 +89,9 @@ func find(game: Game, kind: String) -> String:
 	for version in game.versions:
 		var given: String = version.get("pictures", {}).get(kind, "")
 		if given:
-			return given
+			# For the backglass that is only a part of the playfield's painting.
+			var own := _find_own(version, kind, "still") if kind == "glass" else ""
+			return own if own else given
 		var order := ["still", "film"]
 		if kind == "table" and version.system in VIDEO_FIRST:
 			order = ["film", "still"]
