@@ -4,6 +4,7 @@ extends SceneTree
 const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
 const Console := preload("res://src/console.gd")
+const Details := preload("res://src/details.gd")
 const Embedded := preload("res://src/embedded.gd")
 const Game := preload("res://src/game.gd")
 const Ball := preload("res://src/ball.gd")
@@ -1620,6 +1621,7 @@ func _reading_and_saves() -> void:
 	one.scores = [{"name": "É".repeat(100), "score": 987654321012345}]
 	for i in 3:
 		one.versions.append(one.versions[0].merged({"engine": "Program " + str(i)}, true))
+	one.seconds = 3720
 	sheet.open(one, Rect2())
 	sheet.turn(-1)
 	sheet.step(1)
@@ -1627,18 +1629,32 @@ func _reading_and_saves() -> void:
 	for large in [false, true]:
 		sheet.large_print = large
 		sheet.read_details("Unabridged section")
-		var text := ""
-		for page in sheet.details.pages:
-			for row in page:
-				text += row + " "
-				check(Look.width(Look.MEDIUM, row, sheet.details.scale * 42) <= 960, "measured Details row")
-		check("Edition" in text and "Unabridged section" in text and "End of note." in text and "Program 2" in text and "987,654,321,012,345" in text, "all overflow text and scores")
+		var pitch := Details.PITCH * sheet.details.scale
+		var words: String = sheet.details.heading()
+		for at in sheet.details.pages.size():
+			var used := 0.0
+			for row in sheet.details.pages[at]:
+				used += row.height
+				if row.kind in ["text", "score"]:
+					check(Look.width(Look.SEMIBOLD, row.text, Details.VALUE * sheet.details.scale) <= Details.WIDTH if large else Details.ROOM, "measured Details row")
+			check(used <= Details.BOTTOM - sheet.details._top() + pitch, "a page ends above the footer")
+			words += " " + sheet.details.words(at)
+		check("Edition" in words and "Unabridged section" in words and "End of note." in words and "Program 2" in words and "987,654,321,012,345" in words and "High score" in words and "1 h 2 min" in words, "all text, the heading, the time played and the scores")
 		sheet.details.step(1000)
 		check(sheet.details.page > 0 and sheet.details.page == sheet.details.pages.size() - 1, "last page clamps")
 		sheet.details.step(-1000)
 		same(sheet.details.page, 0, "first page clamps")
 		sheet.read_details("")
 		same([sheet.choice, sheet.version_at], [1, 3], "retains action and version")
+	same([Details._duration(0), Details._duration(45), Details._duration(60), Details._duration(5400), Details._duration(7200), Details._duration(3720)],
+		["", "Under a minute", "1 minute", "1 h 30 min", "2 hours", "1 h 2 min"], "time in words")
+	sheet.large_print = false
+	sheet.open(_game(_open(), "Gold Strike"), Rect2())
+	sheet.read_details("A to Z  ·  G")
+	var first: Array = sheet.details.pages[0]
+	same([first[0].label, first[0].text, first[1].text, sheet.details.pages.size()], ["Maker", "Gottlieb", "1975", 1], "a fact is a label and a value")
+	check("Never" in sheet.details.narration() and "Played" in sheet.details.narration(), "narration names the facts")
+	check(first.all(func(row): return row.height == Details.PITCH), "ordinary rows share one pitch")
 	sheet.ask = func(_version): return "Game starter stopped. Restart Inlane."
 	sheet.choice = 0
 	sheet.revalidate()
