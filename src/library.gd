@@ -237,12 +237,18 @@ static func parse_date(text: String) -> int:
 	var hour: int = number.call(4)
 	if half:
 		hour = hour % 12 + (12 if half == "p" else 0)
-	if month < 1 or month > 12 or day < 1 or day > 31:
+	if month < 1 or month > 12 or day < 1 or day > _days(month, year) or hour > 23 or number.call(5) > 59:
 		return 0
 	return Time.get_unix_time_from_datetime_dict({
 		"year": year, "month": month, "day": day,
 		"hour": hour, "minute": number.call(5), "second": 0,
 	})
+
+
+static func _days(month: int, year: int) -> int:
+	if month == 2:
+		return 29 if year % 4 == 0 and (year % 100 != 0 or year % 400 == 0) else 28
+	return 30 if month in [4, 6, 9, 11] else 31
 
 
 ## Section names keep their case, keys become lower case.
