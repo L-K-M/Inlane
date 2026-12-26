@@ -10,9 +10,6 @@ const KINDS := {
 	"glass": ["Backglass Images", "Backglass Videos"],
 	"logo": ["Wheel Images"],
 }
-## The playfield pictures of this system are screenshots of the desktop, but
-## its videos are fine.
-const VIDEO_FIRST := ["Pinball FX3"]
 
 var _root := ""
 var _titles: Titles
@@ -92,10 +89,7 @@ func find(game: Game, kind: String) -> String:
 			# For the backglass that is only a part of the playfield's painting.
 			var own := _find_own(version, kind, "still") if kind == "glass" else ""
 			return own if own else given
-		var order := ["still", "film"]
-		if kind == "table" and version.system in VIDEO_FIRST:
-			order = ["film", "still"]
-		for form: String in order:
+		for form: String in ["still", "film"]:
 			var path := _find_own(version, kind, form)
 			if path:
 				return path

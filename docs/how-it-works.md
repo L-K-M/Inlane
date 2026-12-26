@@ -52,7 +52,7 @@ After three minutes without a touch the cabinet dresses up: both screens become 
 
 ## Pictures
 
-Prepared pictures are in `%APPDATA%\Inlane\pictures`. Inlane compares them with PinballX's Media folder at every start and prepares what is new. `Inlane.exe --headless -- --prepare` does the same without a window. If a table has only a video, ffmpeg takes a typical frame out of it. If a table has no artwork of its own, a picture of the same machine from another PinballX folder is used.
+Prepared pictures are in `%APPDATA%\Inlane\pictures`. Inlane compares them with PinballX's Media folder at every start and prepares what is new. `Inlane.exe --headless -- --prepare` does the same without a window. A picture wins over a video. If a table has only a video, ffmpeg takes a typical frame out of it. If a table has no artwork of its own, a picture of the same machine from another PinballX folder is used.
 
 Inlane also checks alternate names in `data/corrections.json`, Visual Pinball's matching `.directb2s` files and the menu icons and backgrounds inside PSP disc images. If only the backglass is available, a crop of it appears on the wall. Missing or empty cached pictures are rebuilt. The preparation report lists tables with no artwork and counts ratings by source.
 
