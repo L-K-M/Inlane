@@ -95,6 +95,10 @@ func _run() -> void:
 	await _playing(app)
 	_sound(app)
 	await _shutdown(app)
+	main.sound.on = false
+	for player in main.sound._players.values():
+		player.stop()
+	await create_timer(0.15).timeout
 	print("keys: %d failures" % failures)
 	tap(KEY_Q)
 	same(app.leaving.visible, true, "exit asks")
@@ -195,6 +199,15 @@ func _night(app: Control) -> void:
 
 ## As if nobody had been there for three minutes.
 func _resting(app: Control) -> void:
+	# The input test needs a real pair, even in a library with one illustrated game.
+	# tests/run.gd controls missing and late arrivals separately.
+	for game in app.library.games:
+		if main.prepare.has(game, "table") and main.prepare.has(game, "glass") and app._can_be_suggested(game):
+			app._parade.assign([game, game])
+			break
+	if app._parade.is_empty():
+		same(false, true, "fixture needs one playable table with prepared playfield and glass")
+		return
 	app.show_view(Views.DECADES)
 	await create_timer(0.3).timeout
 	var at: int = app.wall.index

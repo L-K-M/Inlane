@@ -93,6 +93,10 @@ func _ready() -> void:
 	library.open(folder)
 	prepare = Prepare.new(pictures, Media.new(folder, library.titles))
 	if "--prepare" in args:
+		# No windows, input, idle clock or audio players on the batch path.
+		set_process(false)
+		set_process_input(false)
+		sound.free()
 		_prepare_only()
 		return
 	app = App.new()

@@ -62,6 +62,7 @@ func _run() -> void:
 	_history()
 	_tiltburst()
 	_controller()
+	_sparse()
 	await _app()
 	await _playing()
 	await _dressing_up()
@@ -1413,3 +1414,38 @@ func _remove(path: String) -> void:
 	for file in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path.path_join(file))
 	DirAccess.remove_absolute(path)
+
+## Control missing media and arrival order without depending on the shuffled idle list.
+func _sparse() -> void:
+	var app := App.new()
+	app.library = _open()
+	var art := Art.new()
+	art.folder = folder.path_join("sparse")
+	app.art = art
+	app.store = Store.new(folder.path_join("sparse.cfg"))
+	root.add_child(app)
+	var a := app.library.games[0]
+	var b := app.library.games[1]
+	app._parade.assign([a, b])
+	app.show_off()
+	app._dress_up()
+	same(app._next, a, "idle waits for the first pair")
+	app._asked_at -= 5001
+	app._dress_up()
+	same(app._next, b, "five seconds without art advances one candidate")
+	var tile := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGB8))
+	for kind in ["full", "glass"]:
+		art._ready_ones[Prepare.file_id(a) + Art.FILES[kind]] = tile
+	art._ready_ones[Prepare.file_id(b) + Art.FILES.full] = tile
+	app._dress_up()
+	check(not app.is_resting() and app._next == b, "late first pair and half the second leave the wall up")
+	art._ready_ones[Prepare.file_id(b) + Art.FILES.glass] = tile
+	app._dress_up()
+	check(app.is_resting() and app.sheet.game == b, "only a complete current pair is shown")
+	app.wake()
+	for game in app.library.games:
+		art._missing[Prepare.file_id(game) + Art.FILES.full] = true
+	app.show_off()
+	check(app._next == null and not app.is_resting(), "no eligible art leaves the wall")
+	app.free()
+	art.free()
