@@ -42,13 +42,13 @@ func rating_text() -> String:
 	return "%s %.1f/10" % [rating_source, rating] if rating > 0 else ""
 
 
-## "Gottlieb 1975, electromechanical, IPDB 7.5/10, never played"
+## Short, independently scannable facts for the playfield.
 func facts() -> String:
 	var parts := PackedStringArray()
 	for part in [origin(), kind, rating_text(), history()]:
 		if part:
 			parts.append(part)
-	var text := ", ".join(parts)
+	var text := "  ·  ".join(parts)
 	return text.left(1).to_upper() + text.substr(1)
 
 

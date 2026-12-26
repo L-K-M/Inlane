@@ -30,6 +30,7 @@ func _run() -> void:
 	# Tables with "broken" in the list show the reason, all others show Play.
 	app.sheet.ask = func(version): return version.broken
 	app.lit.connect(glass.show_table)
+	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
 	var field := _screen(app, Vector2i(1080, 1920))
 	var back := _screen(glass, Vector2i(1920, 1920))
 	glass.size = Vector2(1920, 1920)
@@ -37,13 +38,19 @@ func _run() -> void:
 		if action.begins_with("shot:"):
 			app.settle()
 			glass.settle()
-			for i in 25:
-				await process_frame
-				app.wall.queue_redraw()
-				app.sheet.queue_redraw()
+			# A new wall may need several rounds of requests, including
+			# fallbacks. Capture only after two quiet frames have been drawn.
+			var quiet := 0
+			var until := Time.get_ticks_msec() + 5000
+			while quiet < 2 and Time.get_ticks_msec() < until:
 				glass.queue_redraw()
-			await create_timer(0.25).timeout
-			await process_frame
+				await process_frame
+				if art._waiting.is_empty() and art._loading.is_empty() and art._loaded.is_empty():
+					quiet += 1
+				else:
+					quiet = 0
+			if quiet < 2:
+				push_warning("Pictures still loading for " + action)
 			field.get_texture().get_image().save_png(args[2].path_join(action.substr(5) + "-playfield.png"))
 			back.get_texture().get_image().save_png(args[2].path_join(action.substr(5) + "-backglass.png"))
 		elif action.begins_with("go:"):

@@ -4,9 +4,7 @@ extends RefCounted
 
 const BACK := Color("101113")
 const PANEL := Color("1b1c20")
-## The arrangement in use. It is quieter than white, which follows the flippers.
-const CHOSEN := Color("33363f")
-const RAIL := Color("565962")
+const RAIL := Color("696e79")
 const LIT := Color("ffffff")
 const INK := Color("101113")
 const TEXT := Color("f2f3f5")
@@ -30,7 +28,13 @@ static func width(font: Font, text: String, size: int) -> float:
 ## The largest size at which the text fits, down to a limit.
 static func fitted(font: Font, text: String, room: float, size: int, least: int) -> int:
 	var natural := width(font, text, size)
-	return size if natural <= room else maxi(least, floori(size * room / natural))
+	if natural <= room:
+		return size
+	# Glyph widths round separately, so check the actual run after scaling.
+	var points := maxi(least, floori(size * room / natural))
+	while points > least and width(font, text, points) > room:
+		points -= 1
+	return points
 
 
 ## The text in rows that fit, broken at spaces.
@@ -53,58 +57,88 @@ static func line(
 	on.draw_string(font, Vector2(at.x, at.y + size * 0.35), text, align, room, size, color)
 
 
-## The name of a cabinet button, drawn as a button cap.
-static func cap(on: CanvasItem, text: String, center: Vector2, size := 30) -> void:
-	var box := cap_size(text, size)
+## Cabinet button caps stay outlined. Only the selected item is filled.
+static func cap(on: CanvasItem, text: String, center: Vector2, size := 32, direction := 0, fade := 1.0) -> void:
+	var box := cap_size(text, size, direction)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color.TRANSPARENT
 	style.set_border_width_all(2)
-	style.border_color = QUIET
+	style.border_color = Color(QUIET, fade)
 	style.set_corner_radius_all(int(box.y / 2))
 	on.draw_style_box(style, Rect2(center - box / 2, box))
-	line(on, SEMIBOLD, text, Vector2(center.x - box.x / 2, center.y), size, TEXT, HORIZONTAL_ALIGNMENT_CENTER, box.x)
+	var at := Vector2(center.x - box.x / 2 - direction * size * 0.32, center.y)
+	line(on, SEMIBOLD, text, at, size, Color(TEXT, fade), HORIZONTAL_ALIGNMENT_CENTER, box.x)
+	if direction:
+		var tip := center + Vector2(direction * (box.x / 2 - size * 0.45), 0)
+		var arm := size * 0.23
+		var offset := Vector2(-direction * arm, arm)
+		var points := PackedVector2Array([tip + offset, tip, tip + Vector2(offset.x, -arm)])
+		on.draw_polyline(points, Color(TEXT, fade), 3.5, true)
 
 
-static func cap_size(text: String, size := 30) -> Vector2:
-	return Vector2(width(SEMIBOLD, text, size) + size * 1.1, size * 1.55)
+static func cap_size(text: String, size := 32, direction := 0) -> Vector2:
+	return Vector2(width(SEMIBOLD, text, size) + size * (1.75 if direction else 1.1), size * 1.6)
+
+
+## Right-aligned, returning the space left for the table title.
+static func start_hint(on: CanvasItem, action: String, end: Vector2, fade := 1.0) -> float:
+	var label := width(SEMIBOLD, action, 36)
+	var box := cap_size("Start")
+	var x := end.x - label - 14 - box.x
+	cap(on, "Start", Vector2(x + box.x / 2, end.y), 32, 0, fade)
+	line(on, SEMIBOLD, action, Vector2(end.x - label, end.y), 36, Color(TEXT, fade))
+	return x
+
+
+static func title(on: CanvasItem, text: String, at: Vector2, room: float, size: int, fade := 1.0) -> void:
+	var points := fitted(BOLD, text, room, size, 36)
+	line(on, BOLD, text, at, points, Color(TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, room)
+
+
+static func insert(on: CanvasItem, box: Rect2, color: Color) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(mini(10, int(box.size.y * 0.5)))
+	on.draw_style_box(style, box)
+
+
+## Keep long maker and program names intact beneath the action.
+static func button_rows(lines: Array, room: float) -> Array:
+	if lines.size() == 2 and width(SEMIBOLD, lines[1], 26) > room:
+		var rows := wrapped(SEMIBOLD, lines[1], room, 26)
+		if rows.size() == 2:
+			return [lines[0], rows[0], rows[1]]
+	return lines
 
 
 ## A button with one to three lines, each with the size it has if there is room.
-static func button(on: CanvasItem, box: Rect2, lines: Array, points: Array, lit: bool, fade := 1.0) -> void:
+static func button(on: CanvasItem, box: Rect2, lines: Array, points: Array, lit: bool, fade := 1.0, secondary := false) -> void:
 	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(20)
+	style.set_corner_radius_all(12)
 	style.bg_color = Color(LIT if lit else PANEL, fade)
-	if not lit:
+	if not lit and not secondary:
 		style.set_border_width_all(2)
 		style.border_color = Color(RAIL, fade)
 	on.draw_style_box(style, box)
+	var room := box.size.x - 24
+	var rows := button_rows(lines, room)
 	var sizes: Array[int] = []
+	for i in rows.size():
+		sizes.append(fitted(SEMIBOLD, rows[i], room, points[mini(i, lines.size() - 1)], 26))
+	if rows.size() > lines.size():
+		sizes[1] = mini(sizes[1], sizes[2])
+		sizes[2] = sizes[1]
 	var height := 0.0
-	for i in lines.size():
-		sizes.append(fitted(SEMIBOLD, lines[i], box.size.x - 24, points[i], 26))
-		height += sizes[i] * 1.1
+	for points_ in sizes:
+		height += points_ * 1.1
 	var tight := minf(1.0, (box.size.y - 16.0) / height)
 	height *= tight
 	var y := box.get_center().y - height / 2
-	for i in lines.size():
+	for i in rows.size():
 		sizes[i] = floori(sizes[i] * tight)
-		line(on, SEMIBOLD, lines[i], Vector2(box.position.x + 12, y + sizes[i] * 0.55), sizes[i], Color(INK if lit else TEXT, fade), HORIZONTAL_ALIGNMENT_CENTER, box.size.x - 24)
+		var color := QUIET if i == 0 and rows.size() > 1 else TEXT
+		line(on, SEMIBOLD, rows[i], Vector2(box.position.x + 12, y + sizes[i] * 0.55), sizes[i], Color(INK if lit else color, fade), HORIZONTAL_ALIGNMENT_CENTER, room)
 		y += sizes[i] * 1.1
-
-
-## How far a longer row is faded out at its ends, instead of cutting a word in half.
-const FADE := 56.0
-
-
-## Covers one end of a row that goes on beyond it.
-static func fade_end(on: CanvasItem, box: Rect2, to_left: bool) -> void:
-	var clear := Color(BACK, 0.0)
-	var outer := box.position.x if to_left else box.end.x
-	var inner := box.end.x if to_left else box.position.x
-	on.draw_polygon(
-		PackedVector2Array([Vector2(outer, box.position.y), Vector2(inner, box.position.y), Vector2(inner, box.end.y), Vector2(outer, box.end.y)]),
-		PackedColorArray([BACK, clear, clear, BACK])
-	)
 
 
 static func star(on: CanvasItem, center: Vector2, radius: float, color := STAR) -> void:

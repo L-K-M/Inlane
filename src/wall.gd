@@ -13,10 +13,10 @@ const TOP := 14.0
 const HEADING := 118.0
 ## More room above a heading than below it, so that it belongs to what follows.
 const BETWEEN := 64.0
-const GROW := 0.18
+const GROW := 0.12
 ## Unlit tables are a little darker, but every playfield can still be recognised.
 const DIM := 0.72
-const HALO := 12.0
+const HALO := 10.0
 
 var art: Art
 var sections: Array[Dictionary] = []
@@ -27,12 +27,14 @@ var _starts := PackedInt32Array()
 var _headings: Array[Dictionary] = []
 var _length := 0.0
 var _glow := {}
+var _show_ratings := false
 ## Only behind the logo. The playfield above it stays clear.
 var _shade := Look.shade(Color(0.03, 0.03, 0.04, 0.0), Color(0.03, 0.03, 0.04, 0.78), 0.6)
 
 
-func fill(new_sections: Array[Dictionary]) -> void:
+func fill(new_sections: Array[Dictionary], show_ratings := false) -> void:
 	sections = new_sections
+	_show_ratings = show_ratings
 	cells.clear()
 	_starts.clear()
 	_headings.clear()
@@ -87,6 +89,11 @@ func select(at: int) -> bool:
 	if at < 0 or at >= cells.size() or at == index:
 		return false
 	index = at
+	# Tilt and wrapping can skip hundreds of rows. Show the destination
+	# immediately instead of requesting art for every row on the way.
+	if absf(_wanted() - scroll) > size.y:
+		settle()
+		return true
 	# Lit at once, so that the light keeps up with a held flipper.
 	_glow[at] = maxf(_glow.get(at, 0.0), 0.7)
 	queue_redraw()
@@ -194,7 +201,7 @@ func _draw() -> void:
 		var room := size.x - MARGIN * 2
 		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
 		var beside := room - Look.width(Look.MEDIUM, count, 34) - 32
-		Look.line(self, Look.BOLD, heading.name, Vector2(MARGIN, y), Look.fitted(Look.BOLD, heading.name, beside, 58, 30), Look.TEXT)
+		Look.line(self, Look.BOLD, heading.name, Vector2(MARGIN, y), Look.fitted(Look.BOLD, heading.name, beside, 58, 30), Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, beside)
 		Look.line(self, Look.MEDIUM, count, Vector2(MARGIN, y), 34, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, room)
 	var lit: Array[int] = []
 	for at in cells.size():
@@ -237,14 +244,33 @@ func _draw_tile(at: int, glow: float) -> void:
 		if picture:
 			place.position.y = words.end.y - place.size.y
 		draw_texture_rect(mark, place, false, Color(1, 1, 1, lerpf(0.88, 1.0, glow)))
-	elif not art.may_have(game, "mark"):
+	else:
+		# A name also stands in for the artwork while it loads.
 		_draw_title(game.title, words, scale, picture != null)
+	if _show_ratings and game.rating > 0:
+		_draw_rating(game, box, scale)
 	# Among the favourites every table would have one.
 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
 		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65))
 		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale)
 	if glow > 0.0:
 		draw_rect(box.grow(1), Color(Look.LIT, glow), false, 7.0)
+
+
+## In Ratings the exact score and its source are useful before selecting a table.
+func _draw_rating(game: Game, box: Rect2, scale: float) -> void:
+	var points := roundi(28 * scale)
+	var score := "%.1f" % game.rating
+	var value_width := Look.width(Look.BOLD, score, points + 7)
+	var source_width := Look.width(Look.MEDIUM, game.rating_source, points)
+	var width := source_width + value_width + 30 * scale
+	# Stay below the frame of a selected table in the preceding row.
+	var plate := Rect2(box.end.x - width, box.position.y + 16 * scale, width, 48 * scale)
+	draw_rect(plate, Color(Look.INK, 0.94))
+	var at := Vector2(plate.position.x + 10 * scale, plate.get_center().y)
+	Look.line(self, Look.MEDIUM, game.rating_source, at, points, Look.QUIET)
+	at.x += source_width + 10 * scale
+	Look.line(self, Look.BOLD, score, at, points + 7, Look.LIT)
 
 
 func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void:

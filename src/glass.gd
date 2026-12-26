@@ -81,17 +81,23 @@ func _draw() -> void:
 
 
 func _draw_facts() -> void:
-	var scores := _game.scores.slice(0, 3)
+	# PinballX also writes empty slots with no initials and a zero score.
+	var scores := _game.scores.filter(func(entry): return entry.score != 0 or not entry.name.is_empty()).slice(0, 3)
 	var room := SIDE - MARGIN * 2
 	var left := room if scores.is_empty() else 1080.0
 	var y := PICTURE.end.y + 128
-	_draw_title(y, room)
+	var title_room := room
+	if _game.rating > 0:
+		title_room -= _draw_rating(y) + 60
+	_draw_title(y, title_room)
 	var lines := PackedStringArray()
-	var origin := ", ".join(Array([_game.origin(), _game.kind, _game.rating_text()]).filter(func(part): return part != ""))
+	var origin := "  ·  ".join(Array([_game.origin(), _game.kind]).filter(func(part): return part != ""))
 	if origin:
 		lines.append(origin.left(1).to_upper() + origin.substr(1))
 	lines.append(_history())
 	y += 134
+	if not scores.is_empty():
+		_draw_scores(scores, Vector2(MARGIN + left + 60, y), room - left - 60)
 	for i in lines.size():
 		var size_ := Look.fitted(Look.MEDIUM, lines[i], left, 66, 40)
 		Look.line(self, Look.MEDIUM, lines[i], Vector2(MARGIN, y), size_, Look.TEXT if i == 0 else Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, left)
@@ -100,23 +106,37 @@ func _draw_facts() -> void:
 	for row in programs.rows:
 		Look.line(self, Look.MEDIUM, row, Vector2(MARGIN, y), programs.size, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, left)
 		y += 72
-	y = PICTURE.end.y + 128 + 134
-	var x := MARGIN + left + 40
-	var width := room - left - 40
-	if not scores.is_empty():
-		Look.line(self, Look.MEDIUM, "High scores", Vector2(x, y), 66, Look.TEXT)
-		y += 88
-	for i in scores.size():
-		Look.line(self, Look.MEDIUM, scores[i].name, Vector2(x, y), 66, Look.QUIET)
-		Look.line(self, Look.SEMIBOLD, Look.number(scores[i].score), Vector2(x, y), 66, Look.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, width)
-		y += 88
+
+
+## The machine rating belongs with the title, separate from players' scores.
+func _draw_rating(y: float) -> float:
+	var x := SIDE - MARGIN
+	var rating := "%.1f" % _game.rating
+	x -= Look.width(Look.MEDIUM, "/10", 58)
+	Look.line(self, Look.MEDIUM, "/10", Vector2(x, y + 14), 58, Look.QUIET)
+	x -= Look.width(Look.BOLD, rating, 106) + 8
+	Look.line(self, Look.BOLD, rating, Vector2(x, y), 106, Look.TEXT)
+	x -= Look.width(Look.MEDIUM, _game.rating_source, 58) + 24
+	Look.line(self, Look.MEDIUM, _game.rating_source, Vector2(x, y + 14), 58, Look.QUIET)
+	return SIDE - MARGIN - x
+
+
+func _draw_scores(scores: Array, at: Vector2, room: float) -> void:
+	Look.line(self, Look.SEMIBOLD, "High scores", at, 66, Look.TEXT)
+	for entry in scores:
+		at.y += 88
+		var value := Look.number(entry.score)
+		var points := Look.fitted(Look.SEMIBOLD, value, room - 150, 66, 32)
+		var name_room := room - Look.width(Look.SEMIBOLD, value, points) - 28
+		var name_size := Look.fitted(Look.MEDIUM, entry.name, name_room, 66, 32)
+		Look.line(self, Look.MEDIUM, entry.name, at, name_size, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, name_room)
+		Look.line(self, Look.SEMIBOLD, value, at, points, Look.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, room)
 
 
 ## Where a table has no artwork at all, its title takes that room.
 func _draw_title(y: float, room: float) -> void:
 	if art.may_have(_game, "glass") or art.may_have(_game, "logo") or art.may_have(_game, "full"):
-		var points := Look.fitted(Look.BOLD, _game.title, room, 150, 84)
-		Look.line(self, Look.BOLD, _game.title, Vector2(MARGIN, y), points, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room)
+		Look.title(self, _game.title, Vector2(MARGIN, y), room, 150)
 		return
 	var rows := Look.wrapped(Look.BOLD, _game.title, room, 220)
 	for i in rows.size():
@@ -129,9 +149,10 @@ func _history() -> String:
 		return "Never played"
 	var date := Time.get_date_dict_from_unix_time(_game.last_played)
 	var times := _game.history()
-	return "%s, last on %d %s %d" % [
-		times.left(1).to_upper() + times.substr(1), date.day, MONTHS[date.month - 1], date.year
-	]
+	var day := "%d %s %d" % [date.day, MONTHS[date.month - 1], date.year]
+	if _game.starts == 1:
+		return "Played once on " + day
+	return times.left(1).to_upper() + times.substr(1) + "  ·  Last on " + day
 
 
 ## Beside the scores there is only room for about two programs. More of them

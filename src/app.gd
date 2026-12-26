@@ -100,7 +100,7 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 	console.view = view
 	var sections := Views.arrange(view, library.games)
 	wall.index = 0
-	wall.fill(sections)
+	wall.fill(sections, view == Views.RATINGS)
 	var names := PackedStringArray()
 	for section in sections:
 		names.append(section.name)

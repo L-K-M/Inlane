@@ -6,7 +6,7 @@ const Game := preload("res://src/game.gd")
 const Art := preload("res://src/art.gd")
 const Look := preload("res://src/look.gd")
 const Views := preload("res://src/views.gd")
-const MARGIN := 40.0
+const MARGIN := 28.0
 const APRON := 1424.0
 const PLAY_ROW := Rect2(28, 1604, 1024, 140)
 const ROW := Rect2(28, 1760, 1024, 124)
@@ -207,13 +207,15 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 	if game.favourite:
 		Look.star(self, Vector2(MARGIN + 28, y - 2), 28, Color(Look.STAR, fade))
 		left += 72
-	var points := Look.fitted(Look.BOLD, game.title, room + MARGIN - left, 88, 44)
-	Look.line(self, Look.BOLD, game.title, Vector2(left, y), points, Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, room + MARGIN - left)
+	var edge := size.x - MARGIN
+	if not busy:
+		edge = Look.start_hint(self, "Select", Vector2(edge, y), fade) - 24
+	Look.title(self, game.title, Vector2(left, y), edge - left, 88, fade)
 	if failed:
 		Look.problem(self, problem, Vector2(MARGIN, FACTS_Y - up), room, 42, fade, 2)
 	else:
 		var facts := game.facts()
-		Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, FACTS_Y), Look.fitted(Look.MEDIUM, facts, room, 42, 30), Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, room)
+		Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, FACTS_Y), Look.fitted(Look.MEDIUM, facts, room, 42, 30), Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_LEFT, room)
 	_draw_buttons(fade)
 	draw_set_transform(Vector2.ZERO)
 
@@ -234,9 +236,9 @@ func _draw_buttons(fade: float) -> void:
 		if list[i].lines.size() > 1:
 			name_size = mini(name_size, Look.fitted(Look.SEMIBOLD, list[i].lines[1], _box(i, list).size.x - 24, 52, 26))
 	for i in list.size():
-		var points := [40, 40]
+		var points := [34, 42]
 		if list[i].id == PLAY:
 			points = [64] if list[i].lines.size() == 1 else [32, name_size, 32]
-		Look.button(self, _box(i, list), list[i].lines, points, i == choice, fade)
+		Look.button(self, _box(i, list), list[i].lines, points, i == choice, fade, list[i].id != PLAY)
 	if _playable.is_empty():
 		Look.problem(self, refusal, Vector2(MARGIN, PLAY_ROW.position.y + 28), size.x - MARGIN * 2, 42, fade, 3)

@@ -3,6 +3,7 @@ extends SceneTree
 
 const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
+const Console := preload("res://src/console.gd")
 const Embedded := preload("res://src/embedded.gd")
 const Game := preload("res://src/game.gd")
 const Glass := preload("res://src/glass.gd")
@@ -51,6 +52,7 @@ func _run() -> void:
 	_ratings()
 	_views()
 	_moving()
+	_section_strip()
 	_turning()
 	_pictures()
 	_preparing()
@@ -272,10 +274,42 @@ func _moving() -> void:
 		wall.settle()
 		var box := wall.lit_rect()
 		check(box.position.y >= 0 and box.end.y <= wall.size.y and box.position.x >= 0 and box.end.x <= 1080, "lit table %d is fully visible" % at)
+	wall.fill([{"name": "many", "games": games + games + games}, {"name": "last", "games": games}])
+	wall.select(0)
+	wall.settle()
+	wall.jump(1)
+	var screen := Rect2(Vector2.ZERO, wall.size)
+	check(screen.encloses(wall.lit_rect()), "a distant section is visible at once")
+	wall.select(wall.cells.size() - 1)
+	wall.settle()
+	check(screen.encloses(wall.lit_rect().grow(5)), "the last table's frame clears the console")
+	wall.step(1, true)
+	check(screen.encloses(wall.lit_rect()), "wrapping back to the start skips the intervening rows")
 	wall.fill([])
 	same(wall.place(), Vector2i.ZERO, "no place on an empty wall")
 	check(wall.current() == null and not wall.step(1, true) and not wall.climb(1) and not wall.jump(1), "empty wall")
 	wall.free()
+
+
+func _section_strip() -> void:
+	var strip := Console.new()
+	strip.size = Vector2(App.SIZE.x, App.CONSOLE)
+	var room := strip.size.x - 2 * strip._strip_margin()
+	var alphabet := PackedStringArray(["0–9"])
+	for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+		alphabet.append(letter)
+	for names in [alphabet, PackedStringArray(["Favourites", "Recently played", "Played earlier", "Never played"])]:
+		strip.show_sections(names)
+		strip.show_table(null, 0, Vector2i.ZERO)
+		same(strip._visible_sections(room), Vector2i(0, names.size() - 1), "all short sections fit between Tilt buttons")
+	var makers := PackedStringArray(["Atari", "Bally", "Capcom", "Data East", "Gottlieb", "Midway", "Stern", "Williams", "Zen Studios", "Others"])
+	strip.show_sections(makers)
+	for i in makers.size():
+		strip.show_table(null, i, Vector2i.ZERO)
+		var span := strip._visible_sections(room)
+		check(span.x <= i and span.y >= i, "the selected maker stays visible")
+		check(strip._total(strip._widths.slice(span.x, span.y + 1)) <= room, "only whole names are drawn")
+	strip.free()
 
 
 func _turning() -> void:
@@ -316,6 +350,8 @@ func _pictures() -> void:
 	check(cut.get_width() == 192 and absi(cut.get_height() - 96) <= 4, "black bars: %s" % cut.get_size())
 	same(Look.number(8000000), "8,000,000", "large number")
 	same(Look.number(12), "12", "small number")
+	var maker := Look.button_rows(["More by", "General Computer Corporation"], 220)
+	same(maker, ["More by", "General Computer", "Corporation"], "the whole maker fits below the action")
 	same(Glass._joined(PackedStringArray(["A", "B", "C"])), "A, B and C", "list of names")
 	_brightness()
 	_programs_fit()
