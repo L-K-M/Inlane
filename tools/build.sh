@@ -4,13 +4,20 @@
 # licence travels with it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-RELEASE=autobuild-2026-12-24-14-01
-NAME=ffmpeg-n9.1-58-gdc3fa0e87b-win64-lgpl-shared-9.1
-SHA=${FFMPEG_SHA256:-ef7f4a6d1a268cdff484d0d92d44746401b04aa2bfa6d3da08fd56f84417b9e5}
+# Upstream deletes daily builds after two weeks and keeps the last one of each month for two
+# years. Only pin one of those, and take the checksum from the release page.
+RELEASE=autobuild-2026-11-30-12-45
+NAME=ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-shared-9.1
+SHA=${FFMPEG_SHA256:-6a8af335105d39a89a4314b03d913e5e2d37a54301ba3c88e9d4a02b04fdced7}
 mkdir -p build/windows build/ffmpeg
 zip="build/ffmpeg/$NAME.zip"
 if [ ! -f "$zip" ]; then
-	curl -sfL -o "$zip.part" "https://github.com/BtbN/FFmpeg-Builds/releases/download/$RELEASE/$NAME.zip"
+	url="https://github.com/BtbN/FFmpeg-Builds/releases/download/$RELEASE/$NAME.zip"
+	if ! curl -sfL --retry 3 -o "$zip.part" "$url"; then
+		echo "Could not download $url" >&2
+		echo "If the release is gone, pin a newer one from the end of a month in tools/build.sh." >&2
+		exit 1
+	fi
 	mv "$zip.part" "$zip"
 fi
 echo "$SHA  $zip" | shasum -a 256 -c - >&2
