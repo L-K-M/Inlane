@@ -126,6 +126,8 @@ godot -s tests/shots.gd -- FOLDER PICTURES OUT "launch right start shot:name"
 tools/build.sh                                                     # Windows build
 ```
 
+Before you make pictures for the documentation, run `python3 tools/invent_plays.py COPY_OF_PINBALLX` on a copy of the PinballX folder. It replaces the real play history with an invented one.
+
 Give `tests/keys.gd` and `tests/rest.gd` a copy of the prepared pictures. They run the whole program, which removes the pictures of every table that has no artwork in PinballX's Media folder.
 
 `tests/runner.sh` runs `tests/runner.ps1` on a cabinet that has an SSH server. It tests the runner on Windows with `tests/fake_game.cpp` in place of games, and it needs no screen. Only the tests of the Start button do: `runner.ps1 -Screen` runs them on the cabinet's desktop. The top of the script says how to give it the cabinet's address. Both native programs are built with mingw. The options are in `tools/build.sh` for the runner and in `tests/runner.sh` for the other one.

@@ -322,7 +322,7 @@ If a pool is empty its plate is missing and the others share the width. Arcade g
 
 ## 10. Screens, before and after
 
-Pictures: [wall](wall.jpg), [opened table](table.jpg), [backglass](backglass.jpg), [backglass variants](backglass-more.jpg), [states](states.jpg), [problems and ratings](problems.jpg), [night](night.jpg). They are rendered from the code in `reference/` with invented play data. "Plunger pulled" and the note in "Starting" show finished looks whose behaviour is still to be built.
+Pictures: [wall](wall.jpg), [opened table](table.jpg), [backglass](backglass.jpg), [backglass variants](backglass-more.jpg), [states](states.jpg), [problems and ratings](problems.jpg), [night](night.jpg). They were rendered before the work began, with invented play data. The light apron has become darker since, see [README.md](README.md#what-the-owner-decided-at-the-cabinet).
 
 ### Wall
 

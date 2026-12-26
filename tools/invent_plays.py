@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Replaces the play history in a COPY of a PinballX folder by invented data, so that pictures
-of the menu can be published: python3 invent_plays.py COPY_OF_PINBALLX
+of the menu can be published: python3 tools/invent_plays.py COPY_OF_PINBALLX
 
 Keeps nothing of the real file except the names of the tables."""
 import random

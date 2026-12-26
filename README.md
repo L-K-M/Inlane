@@ -53,6 +53,6 @@ Inlane clicks and chimes like an old machine, except from 22:00 to 8:00. **Turn 
 
 ## More
 
-[How Inlane works](docs/how-it-works.md) explains how tables are put together, how games are started and closed, and how to run the tests.
+[How Inlane works](docs/how-it-works.md) explains how tables are put together, how games are started and closed, the settings, how to leave notes for players, and how to run the tests.
 
 Inlane is in the public domain, see [LICENSE](LICENSE). The typefaces are Barlow Condensed and Big Shoulders, both under the SIL Open Font License ([Barlow](fonts/OFL.txt), [Big Shoulders](fonts/BigShoulders-OFL.txt)). The Windows build includes ffmpeg under the LGPL. The table artwork in the pictures belongs to its owners and is not part of Inlane.

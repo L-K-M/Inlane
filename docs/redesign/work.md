@@ -1,5 +1,7 @@
 # Inlane redesign: the work
 
+**Done.** What was built differently is in [README.md](README.md#what-differs-from-the-plan). The folder `reference/`, which is named in several places below, is only in the history of the repository now.
+
 Twelve packages, to be done in this order. The reasons are in [design.md](design.md), summary and priorities in [README.md](README.md).
 
 ## Before you start
@@ -7,7 +9,7 @@ Twelve packages, to be done in this order. The reasons are in [design.md](design
 - Start commit: `e212db9`. If `main` has moved on, read what changed. The patches may then need `git apply --3way`. (The commit that added this plan only touches `docs/redesign/`.)
 - Tools: Godot 4.7.2 with its Windows export templates, mingw-w64, Python 3.
 - Get data to look at: a copy of a PinballX folder (`Config`, `Databases`, and `Media` or the prepared pictures from `%APPDATA%\Inlane\pictures`). Keep the copy outside of the repository. Without `Media`, copy the prepared pictures too, and give `tests/keys.gd` and `tests/rest.gd` a second copy of them. Both run the whole program, and that deletes pictures it cannot find a source for. If the copy of the PinballX folder has no `Media`, take away the right to write (`chmod a-w COPY_OF_PICTURES`), or the tests run without pictures.
-- **This repository is public.** Nothing about the owner goes into it: no address, no user name, no path, no play history, no scores. Run `python3 docs/redesign/reference/invent_plays.py COPY_OF_PINBALLX` on the copy before you make pictures for the documentation.
+- **This repository is public.** Nothing about the owner goes into it: no address, no user name, no path, no play history, no scores. Run `python3 tools/invent_plays.py COPY_OF_PINBALLX` on the copy before you make pictures for the documentation.
 - New scripts get a `.uid` file from `godot --headless --path . --import`. Commit it with the script.
 
 ## For every package
