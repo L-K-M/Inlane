@@ -235,10 +235,14 @@ func _act_on_sheet(action: String) -> void:
 			sheet.step(-1)
 		"right", "spin_right", "slide_right":
 			sheet.step(1)
-		"up", "previous":
+		"up":
 			sheet.climb(-1)
-		"down", "next":
+		"down":
 			sheet.climb(1)
+		"previous":
+			sheet.turn(-1)
+		"next":
+			sheet.turn(1)
 		"start":
 			var chosen: Dictionary = sheet.choices()[sheet.choice]
 			sheet.problem = ""

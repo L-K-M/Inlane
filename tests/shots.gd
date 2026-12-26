@@ -64,6 +64,15 @@ func _run() -> void:
 			app.sheet.problem = action.substr(4).replace("_", " ")
 		elif action.begins_with("busy:"):
 			app.sheet.busy = action.substr(5)
+		elif action.begins_with("after:"):
+			app.sheet.after = int(action.substr(6))
+			app.sheet.queue_redraw()
+		elif action.begins_with("advice:"):
+			app.sheet.advice = action.substr(7).replace("_", " ")
+			app.sheet.queue_redraw()
+		elif action == "idle":
+			app.act("start")
+			app.sheet.idle = true
 		elif action.begins_with("pull:"):
 			app.console.pull = action.substr(5).to_float()
 			app.console.queue_redraw()

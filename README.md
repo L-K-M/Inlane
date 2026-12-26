@@ -4,11 +4,11 @@ Inlane is a menu for virtual pinball cabinets. It shows all your tables as a wal
 
 <p align="center">
   <img src="docs/wall.jpg" height="340" alt="The wall: rows of playfields from the 1990s, with Fish Tales lit">
-  <img src="docs/table.jpg" height="340" alt="Fish Tales opened, with a Play button for each of the three programs that have it">
+  <img src="docs/table.jpg" height="340" alt="Fish Tales opened, with one large PLAY and the name of the program it will start">
   <img src="docs/backglass.jpg" height="340" alt="The Fish Tales backglass with maker, year, IPDB rating and play history">
 </p>
 
-- **One entry per machine.** If a table exists in Visual Pinball, Pinball Arcade and Pinball FX3, it is still one table, with a Play button for each.
+- **One entry per machine.** If a table exists in Visual Pinball, Pinball Arcade and Pinball FX3, it is still one table with one PLAY. Tilt changes the program.
 - **Find a table** by favourite, recent play, title, decade, maker or rating. Or let Inlane surprise you.
 - **Works with your PinballX setup.** Inlane reads PinballX's settings, lists, artwork and play history, and never changes them.
 - **Starts and closes the games.** The Exit button always brings you back to the wall, even if a game hangs.
@@ -39,7 +39,7 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 | Control | Key | What it does |
 |---|---|---|
 | Flippers | Left and right Shift | Previous and next table. Hold to run along the wall |
-| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Hold to go on. Shuffles again in "Surprise me" |
+| Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Hold to go on. Shuffles again in "Surprise me". On an opened table: another program or version |
 | Start | 1, or button 9 of a VirtuaPin controller | Open the table. Press twice to play. Also starts a game inside most tables |
 | Launch | Space | Next way to sort |
 | Spinner | Mouse, sideways only | Previous and next table, row after row |

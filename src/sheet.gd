@@ -7,18 +7,27 @@ const Art := preload("res://src/art.gd")
 const Look := preload("res://src/look.gd")
 const Views := preload("res://src/views.gd")
 const MARGIN := 28.0
-const APRON := 1424.0
-const PLAY_ROW := Rect2(28, 1604, 1024, 140)
-const ROW := Rect2(28, 1760, 1024, 124)
+const APRON := 1440.0
+const DIP := 44.0
+const PLAY_ROW := Rect2(28, 1626, 1024, 132)
+const ROW := Rect2(28, 1774, 1024, 76)
 const LOGO := Rect2(90, 260, 900, 900)
-const TITLE_Y := 1486.0
-const FACTS_Y := 1558.0
+const TITLE_Y := 1526.0
+const FACTS_Y := 1592.0
+const EXIT_Y := 1886.0
 enum { PLAY, BACK, FAVOURITE, MAKER, DECADE }
 
 var art: Art
 var game: Game
 var amount := 0.0
 var choice := 0
+var version_at := 0
+## Nobody has touched the controls for a while, and the cabinet shows this table.
+var idle := false
+## Minutes of the game that has just ended, or 0.
+var after := 0
+## What the owner wants players to know about this table.
+var advice := ""
 ## Shown instead of the facts, for example when a table did not start.
 var problem := ""
 ## While a table runs: what happens now. The choices are gone until it ends.
@@ -32,7 +41,6 @@ var ask := func(_version: Dictionary) -> String: return ""
 var _playable: Array[Dictionary] = []
 var _from := Rect2()
 var _wanted := 0.0
-var _shade := Look.shade(Color(Look.BACK, 0.0), Look.BACK)
 
 
 func open(new_game: Game, from: Rect2) -> void:
@@ -52,7 +60,8 @@ func open(new_game: Game, from: Rect2) -> void:
 			refusal = reason
 	if not _playable.is_empty():
 		refusal = ""
-	choice = _latest()
+	choice = 0
+	version_at = _latest()
 	queue_redraw()
 
 
@@ -82,38 +91,27 @@ func settle() -> void:
 
 func choices() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
-	for version in _playable:
-		list.append({"id": PLAY, "row": 0, "lines": _play_lines(version), "version": version})
-	list.append({"id": BACK, "row": 1, "lines": ["Back to", "the wall"]})
-	list.append({"id": FAVOURITE, "row": 1, "lines": ["Remove from" if game.favourite else "Add to", "favourites"]})
+	if _playable.is_empty():
+		# So that Start twice, which plays any other table, does no harm here.
+		list.append({"id": BACK, "row": 1, "lines": ["Back to the wall"]})
+	else:
+		list.append({"id": PLAY, "row": 0, "lines": ["PLAY"], "version": _playable[version_at]})
+	list.append({"id": FAVOURITE, "row": 1, "lines": ["Remove favourite" if game.favourite else "Add to favourites"]})
 	if game.maker:
-		list.append({"id": MAKER, "row": 1, "lines": ["More by", game.maker]})
+		list.append({"id": MAKER, "row": 1, "lines": ["More by " + game.maker]})
 	if game.year:
-		list.append({"id": DECADE, "row": 1, "lines": ["More from", "the " + Views.decade_name(game)]})
+		list.append({"id": DECADE, "row": 1, "lines": ["More from the " + Views.decade_name(game)]})
 	return list
 
 
-## The program is only named where there is a choice, and then its name is what counts.
-func _play_lines(version: Dictionary) -> Array:
-	if _playable.size() == 1:
-		return ["Play"]
-	var lines := ["Play in", version.engine]
-	var twins := _playable.filter(func(other): return other.engine == version.engine)
-	if twins.size() > 1:
-		var note: String = version.note
-		if note.is_empty():
-			note = "Version %d" % (twins.find(version) + 1)
-		if _engines() == 1:
-			return ["Play", note]
-		lines.append(note)
-	return lines
-
-
-func _engines() -> int:
-	var names := {}
-	for version in _playable:
-		names[version.engine] = true
-	return names.size()
+## Another program or author of the same table.
+func turn(by: int) -> bool:
+	if _playable.size() < 2 or busy:
+		return false
+	version_at = posmod(version_at + by, _playable.size())
+	choice = 0
+	queue_redraw()
+	return true
 
 
 ## Left and right run through all choices in reading order.
@@ -189,8 +187,13 @@ func _draw() -> void:
 
 func _draw_apron(fade: float, has_picture: bool) -> void:
 	draw_set_transform(Vector2(0, (1.0 - fade) * 60.0))
-	draw_texture_rect(_shade, Rect2(0, APRON - 170, size.x, 170), false, Color(1, 1, 1, fade))
-	draw_rect(Rect2(0, APRON, size.x, size.y - APRON + 60), Color(Look.BACK, fade))
+	var failed := problem != "" and busy.is_empty()
+	var room := size.x - MARGIN * 2
+	# The apron grows for a second row.
+	var up := Look.alarm_height(problem, room) - 58.0 if failed else 0.0
+	Look.apron(self, Rect2(0, APRON - up, size.x, size.y - APRON + up + 60), DIP, fade)
+	if advice:
+		_draw_advice(fade)
 	if not has_picture:
 		var size_ := "logo" if art.may_have(game, "logo") else "glass"
 		var picture := art.texture(game, size_)
@@ -198,47 +201,83 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 			draw_texture_rect(picture, Look.placed(picture.get_size(), LOGO, 2.0), false, Color(1, 1, 1, fade))
 		elif not art.may_have(game, "tile") and not art.may_have(game, "full") and not art.may_have(game, size_):
 			Look.line(self, Look.MEDIUM, "No picture of this table", Vector2(0, LOGO.get_center().y), 46, Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	var failed := problem != "" and busy.is_empty()
-	var room := size.x - MARGIN * 2
-	# The title makes way for a second row.
-	var up: float = (Look.problem_rows(problem, room, 42, 2).rows.size() - 1) * 50.0 if failed else 0.0
-	var y := TITLE_Y - up
 	var left := MARGIN
 	if game.favourite:
-		Look.star(self, Vector2(MARGIN + 28, y - 2), 28, Color(Look.STAR, fade))
-		left += 72
-	var edge := size.x - MARGIN
-	if not busy:
-		edge = Look.start_hint(self, "Select", Vector2(edge, y), fade) - 24
-	Look.title(self, game.title, Vector2(left, y), edge - left, 88, fade)
+		Look.star(self, Vector2(MARGIN + 28, TITLE_Y - up - 2), 28, Color(Look.red, fade))
+		left += 68
+	Look.line(self, Look.BOLD, game.title, Vector2(left, TITLE_Y - up), Look.fitted(Look.BOLD, game.title, size.x - MARGIN - left, 92, 40), Color(Look.letters, fade), HORIZONTAL_ALIGNMENT_LEFT, size.x - MARGIN - left)
 	if failed:
-		Look.problem(self, problem, Vector2(MARGIN, FACTS_Y - up), room, 42, fade, 2)
+		Look.alarm(self, problem, Vector2(MARGIN, FACTS_Y - 29 - up), room, fade)
+	elif after:
+		Look.line(self, Look.SEMIBOLD, "You played %d minute%s." % [after, "" if after == 1 else "s"], Vector2(MARGIN, FACTS_Y), 42, Color(Look.letters, fade))
 	else:
-		var facts := game.facts()
-		Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, FACTS_Y), Look.fitted(Look.MEDIUM, facts, room, 42, 30), Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_LEFT, room)
+		Look.facts(self, game, Vector2(MARGIN, FACTS_Y), room, 42, fade)
 	_draw_buttons(fade)
 	draw_set_transform(Vector2.ZERO)
 
 
+## A card on the glass, where owners tape theirs.
+func _draw_advice(fade: float) -> void:
+	var points := 40
+	var rows := Look.wrapped(Look.SEMIBOLD, advice, 700, points)
+	var width := 0.0
+	for row in rows:
+		width = maxf(width, Look.width(Look.SEMIBOLD, row, points))
+	var box := Rect2(MARGIN, APRON - 34 - rows.size() * 50 - 36, width + 64, rows.size() * 50 + 36)
+	Look.plate(self, box, Color(Look.PAPER, fade), 4)
+	Look.plate(self, box.grow(-8), Color.TRANSPARENT, 4, 3, Color(Look.BLUE, fade))
+	for i in rows.size():
+		Look.line(self, Look.SEMIBOLD, rows[i], Vector2(box.position.x + 32, box.position.y + 43 + i * 50), points, Color(Look.BLUE, fade))
+
+
+func _draw_idle(fade: float) -> void:
+	Look.key(self, "START", Vector2(MARGIN, 1706), 44, 0, fade)
+	Look.line(self, Look.SEMIBOLD, "opens this table", Vector2(MARGIN + Look.key_width("START", 44) + 20, 1706), 54, Color(Look.letters, fade))
+	Look.hands(self, 1840, "FLIPPER BUTTONS SHOW ALL TABLES", 42, fade)
+
+
 func _draw_buttons(fade: float) -> void:
+	if idle:
+		_draw_idle(fade)
+		return
+	Look.key(self, "EXIT", Vector2(MARGIN, EXIT_Y), 30, 0, fade)
+	var beside := MARGIN + Look.key_width("EXIT", 30) + 14
+	Look.line(self, Look.SEMIBOLD, "ends the game and brings you back here" if busy else "back to the wall", Vector2(beside, EXIT_Y), 34, Color(Look.letters, fade))
 	if busy:
-		Look.line(self, Look.BOLD, busy, Vector2(MARGIN, 1660), 76, Color(Look.TEXT, fade), HORIZONTAL_ALIGNMENT_LEFT, size.x - MARGIN * 2)
-		var y := 1744.0
-		for text in [patience, "The exit button brings you back here."]:
-			if text:
-				Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, y), 42, Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_LEFT, size.x - MARGIN * 2)
-				y += 58
+		Look.line(self, Look.lamp(900), busy.to_upper(), Vector2(MARGIN, 1690), 104, Color(Look.letters, fade))
+		if patience:
+			Look.line(self, Look.MEDIUM, patience, Vector2(MARGIN, 1786), 42, Color(Look.faint, fade))
 		return
 	var list := choices()
-	# The names of the programs share one size, the largest at which all of them fit.
-	var name_size := 52
-	for i in _playable.size():
-		if list[i].lines.size() > 1:
-			name_size = mini(name_size, Look.fitted(Look.SEMIBOLD, list[i].lines[1], _box(i, list).size.x - 24, 52, 26))
 	for i in list.size():
-		var points := [34, 42]
+		var box := _box(i, list)
+		Look.choice(self, box, i == choice, fade)
 		if list[i].id == PLAY:
-			points = [64] if list[i].lines.size() == 1 else [32, name_size, 32]
-		Look.button(self, _box(i, list), list[i].lines, points, i == choice, fade, list[i].id != PLAY)
+			_draw_play(box, list[i].version, i == choice, fade)
+		else:
+			var text: String = list[i].lines[0]
+			var room := box.size.x - 24
+			Look.line(self, Look.SEMIBOLD, text, Vector2(box.position.x + 12, box.get_center().y), Look.fitted(Look.SEMIBOLD, text, room, 40, 24), Color(Look.on_choice(i == choice), fade), HORIZONTAL_ALIGNMENT_CENTER, room)
 	if _playable.is_empty():
-		Look.problem(self, refusal, Vector2(MARGIN, PLAY_ROW.position.y + 28), size.x - MARGIN * 2, 42, fade, 3)
+		Look.alarm(self, refusal, PLAY_ROW.position, PLAY_ROW.size.x, fade, 3)
+
+
+func _draw_play(box: Rect2, version: Dictionary, lit: bool, fade: float) -> void:
+	var ink := Color(Look.on_choice(lit), fade)
+	var verb := "SHOOT AGAIN" if after else "PLAY"
+	var middle := box.get_center().y
+	Look.line(self, Look.lamp(900), verb, Vector2(box.position.x + 36, middle), 104, ink)
+	var x := box.position.x + 68 + Look.width(Look.lamp(900), verb, 104)
+	var room := box.end.x - 24 - x
+	var several := _playable.size() > 1
+	var where: String = "in " + version.engine
+	# Two authors of one table differ only in the note.
+	if version.note and _playable.filter(func(other): return other.engine == version.engine).size() > 1:
+		where += ", " + version.note
+	Look.line(self, Look.SEMIBOLD, where, Vector2(x, middle - (26 if several else 0)), Look.fitted(Look.SEMIBOLD, where, room, 44, 28), ink)
+	if several:
+		Look.key(self, "TILT", Vector2(x, middle + 30), 28, -1, fade, lit)
+		x += Look.key_width("TILT", 28, true) + 8
+		Look.key(self, "TILT", Vector2(x, middle + 30), 28, 1, fade, lit)
+		x += Look.key_width("TILT", 28, true) + 14
+		Look.line(self, Look.MEDIUM, "version %d of %d" % [version_at + 1, _playable.size()], Vector2(x, middle + 30), 36, ink)

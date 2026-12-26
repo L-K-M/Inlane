@@ -28,7 +28,7 @@ PinballX's list can have whole numbers only. For decimal scores, download the [I
 
 ## Starting tables
 
-Inlane takes the program, folders, parameters and the commands before and after a game from `PinballX.ini`, so a change there also counts here. A table that exists in several programs has one Play button for each, and the one played last is lit.
+Inlane takes the program, folders, parameters and the commands before and after a game from `PinballX.ini`, so a change there also counts here. A table that exists in several programs has one PLAY for the version played last, and Tilt changes the version. If no version can be started, the reason takes the place of PLAY, and "Back to the wall" is lit, so that pressing Start twice does no harm.
 
 A table can ask for another program of the same folder with `<alternateexe>` in PinballX's list. The newest Visual Pinball tables need it: they only fit into the memory of `VPinballX64.exe`.
 
