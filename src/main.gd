@@ -83,6 +83,7 @@ func _ready() -> void:
 	app.sheet.ask = _refusal
 	app.play.connect(_play)
 	app.leave.connect(_ask_for_pinballx)
+	app.shutdown.connect(_ask_for_shutdown)
 	glass.art = art
 	app.lit.connect(glass.show_table)
 	app.changed.connect(glass.refresh)
@@ -280,6 +281,8 @@ func _on_runner(event: PackedStringArray) -> void:
 			_cannot("Tables can't be started, because a part of Inlane has stopped. Leave and open Inlane again.")
 			if _game_open:
 				_over(0, "Inlane lost track of this table.")
+			elif app.leaving.visible:
+				app.stay("Inlane lost its connection. Press Exit to stay here.")
 		"took":
 			if event.size() > 1:
 				_cannot("Tables can't be started, because PinballX is still open. Restart the PC.")
@@ -289,6 +292,9 @@ func _on_runner(event: PackedStringArray) -> void:
 					app.stay("PinballX did not open. Try once more, or press Exit to stay here.")
 				"ready", "here":
 					_leave(true)
+		"shutdown":
+			if event[1] == "failed":
+				app.stay("The PC is still on. Try again or press Exit to stay here.")
 
 
 func _cannot(reason: String) -> void:
@@ -435,6 +441,12 @@ func _ask_for_pinballx() -> void:
 		runner.open("", _menu)
 	if not runner.send("pinballx"):
 		_leave(true)
+
+
+## On success Windows closes both programs. A normal exit would reopen PinballX.
+func _ask_for_shutdown() -> void:
+	if not runner.send("shutdown"):
+		app.stay("Could not request shutdown. Press Exit to stay here.")
 
 
 ## Without a word to the runner, it opens PinballX when Inlane is gone.

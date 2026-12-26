@@ -7,6 +7,7 @@ signal changed
 ## A version of a table was chosen. "said" on the runner tells how it goes.
 signal play(game: Game, version: Dictionary)
 signal leave
+signal shutdown
 
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
@@ -124,10 +125,10 @@ func act(action: String) -> void:
 	if action == "exit":
 		_exit()
 		return
-	if problem or sheet.busy:
-		return
 	if leaving.visible:
 		_act_on_leaving(action)
+		return
+	if problem or sheet.busy:
 		return
 	if sheet.is_open():
 		_act_on_sheet(action)
@@ -171,14 +172,14 @@ func _exit() -> void:
 	_held = 0
 	if sheet.busy or leaving.waiting:
 		return
-	if problem or not (leaving.visible or sheet.is_open() or can_play):
-		leave.emit()
-	elif leaving.visible:
+	if leaving.visible:
 		leaving.visible = false
 	elif sheet.is_open():
 		sheet.close(wall.lit_rect())
-	else:
+	elif can_play:
 		leaving.open()
+	else:
+		leave.emit()
 
 
 func _act_on_leaving(action: String) -> void:
@@ -190,19 +191,24 @@ func _act_on_leaving(action: String) -> void:
 		"right", "spin_right", "slide_right":
 			leaving.step(1)
 		"start":
-			if leaving.choice == Leave.STAY:
-				leaving.visible = false
-			else:
-				leaving.waiting = true
-				leaving.queue_redraw()
-				leave.emit()
+			match leaving.choice:
+				Leave.STAY, Leave.CANCEL:
+					leaving.visible = false
+				Leave.POWER:
+					leaving.open(true)
+				Leave.GO, Leave.SHUT_DOWN:
+					leaving.waiting = true
+					leaving.queue_redraw()
+					if leaving.choice == Leave.SHUT_DOWN:
+						shutdown.emit()
+					else:
+						leave.emit()
 
 
-## PinballX did not open, so the menu stays here.
+## Keep the menu usable if Windows refuses a request.
 func stay(reason: String) -> void:
-	leaving.waiting = false
+	leaving.open()
 	leaving.problem = reason
-	leaving.queue_redraw()
 
 
 func _act_on_sheet(action: String) -> void:

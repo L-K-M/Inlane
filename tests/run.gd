@@ -8,6 +8,7 @@ const Game := preload("res://src/game.gd")
 const Glass := preload("res://src/glass.gd")
 const History := preload("res://src/history.gd")
 const Launch := preload("res://src/launch.gd")
+const Leave := preload("res://src/leave.gd")
 const Library := preload("res://src/library.gd")
 const Look := preload("res://src/look.gd")
 const Main := preload("res://src/main.gd")
@@ -824,11 +825,44 @@ func _playing() -> void:
 	app.stay("It did not open.")
 	app.act("exit")
 	check(not app.leaving.visible, "can stay after a failure")
+	_shutdown(app)
+	same(left[0], 1, "shutdown never requests PinballX")
 	app.can_play = false
 	app.act("exit")
 	same(left[0], 2, "without the runner there is no question")
 	app.free()
 	art.free()
+
+
+func _shutdown(app: App) -> void:
+	var requests := []
+	app.shutdown.connect(func(): requests.append("shutdown"))
+	var question := app.leaving
+	var before := app.wall.current()
+	for action in ["exit", "left", "right", "right", "right"]:
+		app.act(action)
+	same(question.choice, Leave.POWER, "shutdown is last and does not wrap")
+	app.act("start")
+	same([question.choice, question.waiting, requests.size()], [Leave.CANCEL, false, 0], "confirmation defaults to Cancel")
+	app.act("start")
+	same([question.visible, requests.size()], [false, 0], "a double press cancels safely")
+	for action in ["exit", "spin_right", "slide_right", "start", "left", "up", "down", "launch"]:
+		app.act(action)
+	same(question.choice, Leave.CANCEL, "no other direction can select shutdown")
+	app.act("right")
+	same(question.choice, Leave.SHUT_DOWN, "right selects the confirmation")
+	app.act("left")
+	same(question.choice, Leave.CANCEL, "left returns to Cancel")
+	app.act("right")
+	app.act("exit")
+	same([question.visible, requests.size(), app.wall.current()], [false, 0, before], "Exit cancels and restores the same table")
+	for action in ["exit", "right", "right", "start", "right", "start", "start", "exit", "left"]:
+		app.act(action)
+	same([requests.size(), question.waiting, question.visible], [1, true, true], "exactly one shutdown request while waiting")
+	app.stay("The PC is still on.")
+	same([question.choice, question.problem, question.waiting], [Leave.STAY, "The PC is still on.", false], "a failure returns to Stay here")
+	app.act("start")
+	same([requests.size(), question.visible], [1, false], "back to the wall without retrying")
 
 
 func _broken() -> void:
@@ -847,6 +881,12 @@ func _broken() -> void:
 	for action in ["left", "right", "start", "launch", "up", "next"]:
 		app.act(action)
 	check(app.problem != "", "stays on the message")
+	app.can_play = true
+	for action in ["exit", "right", "right", "start"]:
+		app.act(action)
+	same(app.leaving.choice, Leave.CANCEL, "can still reach shutdown with an empty library")
+	app.act("exit")
+	check(not app.leaving.visible, "can cancel with an empty library")
 	app.free()
 	art.free()
 

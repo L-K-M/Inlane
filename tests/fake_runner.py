@@ -30,6 +30,8 @@ while True:
         say("took")
     elif word == "pinballx":
         say("pinballx", "failed" if os.environ.get("INLANE_TEST_STUCK") else "ready")
+    elif word == "shutdown":
+        say("shutdown", "failed")
     elif word == "play":
         say("starting")
         if "never" in line:

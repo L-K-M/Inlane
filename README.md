@@ -32,7 +32,7 @@ tools/build.sh
 
 Copy the folder `build/windows` to the cabinet and start `Inlane.exe`. The first start prepares the pictures, which takes a while with many tables.
 
-To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the Startup folder and take PinballX's shortcut out. PinballX has to stay installed. Inlane opens it when you leave.
+To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the Startup folder and take PinballX's shortcut out. Keep PinballX installed so you can switch to it from Inlane.
 
 ## Controls
 
@@ -44,7 +44,9 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 | Launch | Space | Next way to sort |
 | Spinner | Mouse, sideways only | Previous and next table, row after row |
 | Trackball | Mouse | Move in all directions |
-| Exit | Q or Escape | End the game, go back, or leave Inlane |
+| Exit | Q or Escape | End the game, go back, or open the exit menu |
+
+To shut down the cabinet PC, press **Exit** on the wall. Use the flippers to select **Shut down PC** and press **Start**. The confirmation starts on **Cancel**. Press the right flipper and **Start** to shut down, or **Exit** to return to the wall.
 
 ## More
 

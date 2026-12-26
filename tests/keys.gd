@@ -83,6 +83,7 @@ func _run() -> void:
 		print("no trackball test without a screen")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await _playing(app)
+	await _shutdown(app)
 	print("keys: %d failures" % failures)
 	tap(KEY_Q)
 	same(app.leaving.visible, true, "exit asks")
@@ -91,6 +92,31 @@ func _run() -> void:
 	await create_timer(3.0).timeout
 	printerr("FAIL did not leave")
 	quit(1)
+
+
+func _shutdown(app: Control) -> void:
+	tap(KEY_ESCAPE)
+	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
+	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
+	tap(KEY_1)
+	same(app.leaving.choice, app.Leave.CANCEL, "shutdown asks first")
+	tap(KEY_RIGHT)
+	tap(KEY_Q)
+	same(app.leaving.visible, false, "Exit cancels shutdown")
+	# Only the Python stand-in may receive a confirmed shutdown in this test.
+	var args := OS.get_cmdline_user_args()
+	if "--runner" not in args or args[args.find("--runner") + 1] != ProjectSettings.globalize_path("res://tests/fake_runner.py"):
+		return
+	for code in [KEY_Q, KEY_RIGHT, KEY_RIGHT, KEY_ENTER, KEY_RIGHT, KEY_ENTER]:
+		tap(code)
+	same(app.leaving.waiting, true, "waiting for Windows")
+	for i in 120:
+		if not app.leaving.waiting:
+			break
+		await process_frame
+	same([app.leaving.choice, app.leaving.problem.is_empty()], [app.Leave.STAY, false], "the runner reports a refused shutdown")
+	tap(KEY_1)
+	same(app.leaving.visible, false, "the wall still works")
 
 
 func roll(by: Vector2) -> void:

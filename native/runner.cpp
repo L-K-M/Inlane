@@ -9,10 +9,11 @@
 //   close                  the same as the exit button
 //   start                  the same as a short press of Start on the plunger's controller
 //   pinballx               start PinballX                      -> pinballx ready | pinballx failed
+//   shutdown               ask Windows to turn off the PC      -> shutdown failed if still here
 //   bye                    Inlane ends
 // Without being asked it says "pinballx here" when somebody else started PinballX.
 // After "bye", or when the pipe breaks because Inlane has crashed, the runner makes sure that PinballX is open,
-// so that the cabinet never ends up without a menu.
+// unless the session is shutting down.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmsystem.h>
@@ -392,7 +393,34 @@ static bool start_menu(bool wait_for_window) {
 
 // The last act of the runner. The cabinet must not be left without a menu.
 static void open_some_menu() {
-    for (int i = 0; i < 3 && !start_menu(true); i++) Sleep(1000);
+    for (int i = 0; i < 3 && !GetSystemMetrics(SM_SHUTTINGDOWN) && !start_menu(true); i++) Sleep(1000);
+}
+
+// Let Windows close Inlane. If another app blocks shutdown and the player cancels,
+// give the buttons back to Inlane instead of leaving the cabinet on the desktop.
+static void shut_down() {
+    wchar_t folder[MAX_PATH];
+    UINT length = GetSystemDirectoryW(folder, MAX_PATH);
+    if (!length || length >= MAX_PATH) return;
+    Command c;
+    c.exe = wstring(folder) + L"\\shutdown.exe";
+    c.args = L"/s /t 0";  // A positive timeout would force apps with unsaved work to close.
+    c.hide = true;
+    Started request = start(c, false);
+    if (!request.process) return;
+    // The command can return before Windows starts ending the session.
+    ULONGLONG until = GetTickCount64() + 10000;
+    while (GetTickCount64() < until || GetSystemMetrics(SM_SHUTTINGDOWN)) {
+        if (request.process && !request.alive()) {
+            DWORD code = 1;
+            GetExitCodeProcess(request.process, &code);
+            request.forget();
+            if (code != 0) return;
+        }
+        if (inlane_gone()) ExitProcess(0);  // No PinballX during shutdown.
+        Sleep(100);
+    }
+    request.forget();
 }
 
 // ---------- a game ----------
@@ -748,6 +776,9 @@ int wmain(int count, wchar_t **words) {
             } else if (word == "pinballx") {
                 leaving = start_menu(true);
                 say(leaving ? "pinballx\tready" : "pinballx\tfailed");
+            } else if (line == "shutdown") {
+                shut_down();
+                say("shutdown\tfailed");
             }
         }
         if (inlane_gone()) {
