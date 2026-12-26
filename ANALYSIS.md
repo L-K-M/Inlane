@@ -3,7 +3,7 @@
 Inlane runs on a Windows pinball cabinet. A player should be able to walk up with a title
 in mind, light that machine in seconds, tell which version Start will play and find the
 way back without a keyboard. Start by timing [launch during picture
-preparation](#give-start-priority-over-artwork-preparation), [the first plunger
+preparation](#measure-launch-priority-with-cold-videos), [the first plunger
 pull](#keep-the-first-plunger-pull-responsive) and [process ownership](#verify-process-ownership-before-cleaning-up-a-late-launch).
 For a navigation project, compare [a flipper prefix chooser](#find-a-title-with-a-few-flipper-taps)
 with the existing spinner and Tilt route.
@@ -31,13 +31,21 @@ current state before treating them as available on `main`.
 | #17 | Group Details into Identity, Rating, Play history, Availability, Program, Owner's note and Scores | `src/details.gd`, `src/access.gd` |
 | #18 | Validate history, favourites, picture indexes and PinballX clock values before applying them | `src/history.gd`, `src/store.gd`, `src/prepare.gd`, `src/library.gd` |
 | #19 | Jump to title prefixes with letter keys in A to Z; Q remains Exit | `src/main.gd`, `src/console.gd`, `src/large.gd` |
+| #20 | Cancel a pending idle table when a plunger pull or held Launch begins | `src/app.gd`, `src/main.gd` |
+| #21 | Show the authored broken-add-on reason instead of a generic refusal | `src/main.gd` |
+| #22 | Use night-print colours on the owner's note card | `src/look.gd`, `src/sheet.gd` |
+| #24 | Stop preparing pictures without blocking a game launch; resume once after retirement | `src/prepare.gd`, `src/main.gd` |
+| #25 | Find media named by the cleaned table title | `src/media.gd` |
+| #26 | Letter/prefix title jump with a FIND hint on any wall order | `src/app.gd`, `src/main.gd`, `src/console.gd`, `src/large.gd` |
+| #27 | Redraw the app icon in the painted-apron palette | `icon.svg` |
 
-PR #19 addresses the direct prefix-search core. An optional explicit search mode for titles
-beginning with Q remains under [keyboard search](#finish-keyboard-search-for-reserved-keys).
+PR #19 (A to Z) and PR #26 (any order, with a FIND hint) both cover keyboard prefix jumping;
+pick one when merging. An optional explicit search mode for titles beginning with Q remains
+under [keyboard search](#finish-keyboard-search-for-reserved-keys).
 
 ## Highest-priority next work
 
-1. Give Start priority over artwork preparation.
+1. Measure launch priority with cold videos and confirm a single resume (PR #24).
 2. Keep the first plunger pull responsive on a large or slow library.
 3. Track descendants for elevated or otherwise untracked game launches.
 4. Verify process ownership before cleaning up a late launch.
@@ -46,15 +54,15 @@ beginning with Q remains under [keyboard search](#finish-keyboard-search-for-res
 
 ## Launch and browsing latency
 
-### Give Start priority over artwork preparation
+### Measure launch priority with cold videos
 
-In `src/main.gd`, `_play` calls `Prepare.stop` on the UI thread before sending the runner
-a launch. Workers in `src/prepare.gd` can be inside synchronous ffmpeg extraction, and
-`stop()` also serializes the entire index. Record input-to-runner time and frame gaps with
-cold MP4s, a warm cache and an artificially slow decoder. Prototype pausing new assignments
-immediately and draining outstanding jobs off the input path. Preserve a single writer,
-resume exactly once after a short game, and handle menu exit midway. Accept when launch no
-longer waits for the slowest decode and a restart recovers all completed pictures.
+PR #24 moves picture preparation off the launch path: `Prepare.stop_soon()` lets workers
+finish their current job and retire, and planning waits for them without blocking the UI.
+Record input-to-runner time and frame gaps on the cabinet with cold MP4s, a warm cache and an
+artificially slow decoder. Confirm the next plan starts exactly once after a short game and
+after exiting Inlane midway through a job, and that a restart recovers all completed
+pictures. Accept when Start never waits for the slowest decode and a failed launch right
+after stopping preparation still leaves the menu responsive.
 
 ### Keep the first plunger pull responsive
 
@@ -115,6 +123,13 @@ adding storage. Measure a sustained run, a reversal and a return from a sheet se
 - **Titles, trivial effort.** `show_table()` can reuse `Look.title` by ID, title, favourite
   state and available width. Keep the scanning face distinct. Compare before and after
   toggling the star on the longest title.
+- **Plate styles, small effort.** `Look.plate()` builds a new `StyleBoxFlat` on every draw.
+  Cache a small bounded set by colour, radius, border width and border colour; compare held
+  flipper and fast spinner CPU.
+- **Unillustrated tiles, small effort.** `Wall._draw_title()` shapes a new `TextParagraph`
+  for each visible tile without a logo on every scroll frame. Cache the paragraph or its
+  wrapped rows by title and size so libraries with many missing pictures scroll as cheaply
+  as illustrated ones.
 
 ### Reduce polling only where profiling warrants it
 
@@ -126,7 +141,15 @@ tile.
 In `src/main.gd`, `_read_clock()` reads the system clock per frame before checking the
 minute. A one-second timer is a trivial alternative. Refresh immediately at startup and on
 resume. Check the night transition, idle clock and a system clock change, including across
-midnight. Require the same quiet rest samples and unchanged sound schedules.
+midnight. Require the same quiet rest samples and unchanged sound schedules. Compare the hour
+as well as the minute so a DST shift or manual jump that keeps the same minute still switches
+the night print.
+
+In `src/glass.gd`, `_roll()` calls `_digits()` (a new `PackedInt32Array`) every frame even
+when neither year nor clock changed. Cache the last digits and recompute only on a change.
+
+In `src/access.gd`, `_process()` evaluates `_layer()` every frame while `_dirty` is false.
+Gate the layer check with the same invalidation signals or a state version.
 
 ## Catalogue and launcher correctness
 
@@ -153,7 +176,9 @@ Keep real games and other people's processes out of the test.
 ### Identify title collisions before changing persistent IDs
 
 `Titles.key` drops all characters outside ASCII letters and digits after limited
-transliteration. `Library._add` also uses a missing maker as a wildcard. Try unrelated
+transliteration. It also strips standalone articles mid-title and returns an empty string for
+`A`, `The` and `&`, so such titles can merge with one another and are skipped by
+`Ratings.read`. `Library._add` also uses a missing maker as a wildcard. Try unrelated
 Japanese titles with the same year, an all-punctuation name and two real makers preceded by
 an unnamed record. Inspect membership, scores, notes, favourites and picture IDs with the
 input order reversed. Define a conservative identity fallback and a migration for existing
@@ -175,13 +200,61 @@ an owner diagnostics page that lists malformed history, favourites, notes and pi
 indexes, explains which file was preserved, and offers safe retry or open-folder actions.
 Never delete a damaged file automatically or expose private paths in public captures.
 
+### Do not read a year-only parenthetical as maker and year
+
+`Titles.read` matches `"Blade Runner (2049)"` with an empty maker and year 2049, stripping the
+parenthetical from the title. Require a maker group with at least one letter before treating
+a parenthetical as `(maker year)`, and add tests for year-only parentheses and titles such as
+"Blind Date (1985)" with and without a listed year.
+
+### Match maker corrections case-insensitively
+
+`data/corrections.json` maps `"BALLY"` to `"Bally"`, but `Titles.fix_maker` compares exact
+case. A list entry written `"Bally"` misses the correction. Lower-case the lookup keys or
+try a case-insensitive match, and test upper, lower and mixed case makers.
+
+### Guard command-line arguments
+
+`Main._ready()` indexes `args[args.find("--pinballx") + 1]` (and the same for `--pictures`
+and `--runner`) without checking that a value follows. A trailing flag crashes before the
+window opens. Use a helper that returns the default when the flag is missing or last, and
+test the missing-value paths.
+
+### Retry transient picture read failures
+
+`Prepare.plan` skips an entry when its source stamp matches, even if the last read failed
+(antivirus or sync lock, temporarily missing drive). Only `write_error` clears the stamp.
+Decide whether a `failed` entry should be retried on the next start (or after a delay) while
+keeping deliberately damaged sources from slowing every launch; update the test that expects
+a damaged picture to stay failed.
+
+### Try sanitised media file names
+
+`Media._find_own` removes only `:` from the description candidate. PinballX/Wikipedia titles
+can contain `?`, `*`, `"`, `<`, `>`, `|`, which Windows file names cannot. Try a sanitised
+variant (invalid characters replaced consistently) alongside the cleaned title, without
+changing the existing match order.
+
+### Guard an empty backglass selection
+
+`Glass.show_table(null)` returns early when `_next` is already null, leaving an old `_game`
+on screen if the app ever emits `lit(null)` with no pending table. Guard the early return
+with a non-null check; library reload paths should clear the glass explicitly.
+
+### Clean ffmpeg temp frames after a crash
+
+`Prepare._frame` and `_busiest_frame` leave `frame%d.png` and `look%d-*.jpg` behind if the
+process ends mid-job. Remove those known temporary names at the start of `plan()` and never
+touch other files in the picture folder.
+
 ## Find, read and maintain the collection
 
 ### Finish keyboard search for reserved keys
 
-PR #19 provides direct prefix jump in A to Z, with Q reserved for Exit. If titles beginning
-with Q or a visible search mode are important, prototype an explicit keyboard-only search
-mode rather than weakening the cabinet's Exit binding. Keep immediate Shift flippers, Tilt,
+PR #19 (A to Z) and PR #26 (any order, FIND hint) provide direct prefix jump, with Q
+reserved for Exit. If titles beginning with Q or a visible search mode are important,
+prototype an explicit keyboard-only search mode rather than weakening the cabinet's Exit
+binding. Keep immediate Shift flippers, Tilt,
 arrows, Tab and Backspace working in their usual contexts. Test repeated initials, a missing
 letter, no match, timeout, cancel, focus loss and both Shift settings.
 
@@ -194,6 +267,28 @@ using real players, since holds already repeat. Keep a one-press cancel back to 
 original position. Test a numeric title, accented spelling, a repeated title across years,
 and a single remaining result. Measure presses and mistakes against the spinner and Tilt
 before choosing a binding.
+
+### Remember the last view and table across restarts
+
+There is no persistence of the selected order or machine; every start opens My tables on the
+first favourite. Store `view` and the selected game ID in a small write-safe profile file
+(debounced, never on idle or rest), restore by ID and section then by ID anywhere then the
+first cell, and default to current behaviour when absent or invalid. Test removed tables,
+renamed titles, a fresh profile and a failed write. Keep `--startup` and tests deterministic.
+
+### Small keyboard and recovery conveniences
+
+Low impact, small effort. Map keypad Enter and `KP_1` to Start; let the empty-library screen
+retry loading (Start) instead of requiring a restart; and name the `--pinballx FOLDER`
+option and the folder that was checked on the error screen without exposing paths in public
+captures. Check that retry rebuilds views, peers and the picture plan exactly once.
+
+### Complete the Details page
+
+PR #17 groups the reading page. Add whether the table is a favourite and one row per
+version (program, note, last played) so the page answers every question the apron can raise.
+Keep measured wrapping, 200% layout and stable screen-reader order; test many versions and
+long notes.
 
 ### Back up favourites and history
 
@@ -265,6 +360,57 @@ including overscan, reflections and 200% text. Try the real spinner, switch boun
 plunger disconnect. With Narrator, check that a settled machine, a version change and a
 Details page each announce once. Keep cabinet photos and personal records private.
 
+### Fill or calm the sides of a portrait backglass
+
+Medium/low impact, small effort. A portrait backglass in a 1920-square screen is drawn about
+785 px wide with roughly 567 px black on each side. Try drawing the table's playfield art
+dimmed behind as side panels (a flat modulated quad, no blur), or tint the sides with the
+panel colour from its logo, while keeping the sharp picture centred. Check contrast, bulb
+shader coverage, 200% text and the idle/sleep states.
+
+### Give unknown years a deliberate reel state
+
+Low impact, trivial. For `year == 0` all four drums are empty white rectangles. Show a dim
+`----` or dark empty drums so an undated table reads as unknown rather than broken.
+
+### Keep picture progress visible when the title wraps
+
+Low impact, small effort. `Console._draw_table` returns after a two-row title, hiding the
+`note` ("Pictures 37%") and the facts row during first-run preparation. Show the preparation
+note in the section strip or beside the START plate when the facts row is suppressed.
+
+### Show when Idle show is disabled
+
+Low impact, small effort. With `after=0` the SHOW choice is disabled in the model and the
+accessibility tree but drawn like an enabled choice (amber when focused), and Start does
+nothing. Draw disabled choices muted and keep the context explanation nearby.
+
+### Tune the backglass maker line
+
+Low impact, trivial. A long maker such as International Amusement Workshop clips to
+“International Amusement Wor…”. Try two measured lines or a slightly smaller minimum while
+keeping the strip height; the title remains on the apron and Details.
+
+### Give the wall screen reader neighbours
+
+Medium/low impact, medium effort. `Access` exposes only the lit table on the wall (one
+button); a Narrator user can activate it but has no native next/previous actions, and
+browse-mode arrows may not reach the app's keyboard handler. Add non-visual Previous/Next
+actions (or document and verify the keyboard path) without changing the single visible
+focus frame. Test focus, bounds, activation and announcements after rotation and 200%.
+
+### Check the note card in the 200% layout
+
+Low impact, small effort. The owner's note card is drawn at 40→32 px in the standard sheet
+and is skipped in the 200% sheet layout. Check whether a 200% reader needs the note in the
+large sheet (or in Details only) and keep the card's night colours.
+
+### Remove unused Leave.still
+
+Low impact, trivial. `Main._apply_settings` and the tests set `leaving.still`, but
+`leave.gd` has no animation and never reads it. Remove the dead state or use it if a
+transition is added.
+
 ## Cabinet personality
 
 ### Table of the day
@@ -333,6 +479,21 @@ one real play fact on the backglass. A maker journey could show “Next stop: Wi
 with a tiny maker/decade trail from the session. Keep both ideas quiet, use only real data,
 and reject them if they delay play or add perpetual motion.
 
+### Smaller cabinet personality seeds
+
+Low effort, exploratory; keep each quiet and driven by real data:
+
+- **Ball saved:** after a failed or very short launch, flash a brief “BALL SAVED” lamp and
+  keep the table selected for one more Start; play a short chime, honour quiet hours.
+- **Cabinet birthday:** on the anniversary of first install (store the date once), show a
+  small “HAPPY BIRTHDAY” backglass word and play the high chime once.
+- **Play streak:** when history has consecutive days, show “3 nights in a row” on the apron or
+  idle backglass; count only visits ≥45 s.
+- **Attract-mode facts:** rotate rating, year or maker on the idle backglass instead of only
+  GAME OVER and the clock; keep the clock reels.
+- **Owner note index:** a small owner-facing list of tables with notes (complements PR #6's
+  wall marker) so notes can be reviewed and edited deliberately.
+
 ## Deferred or retired ideas
 
 - **Pulsing flipper arrows:** rejected. The red guide is already clear, and animation would
@@ -360,6 +521,20 @@ Godot 4.7.2 on macOS with an isolated profile and the generated 416-table fixtur
 - Windows export built successfully with the runner, PCK, ffmpeg, DLLs and licences. The
   combined build installed and reopened Inlane; a concurrent model then installed a different
   review build, which was left untouched.
+
+A second review pass (PRs #20–#27) ran the baseline tree at 42d9c9a and each branch with an
+isolated profile and the 416-table fixture:
+
+- `tests/run.gd` baseline 2,046 checks; branches with added checks 2,048–2,054, 0 failures.
+- `tests/keys.gd` windowed with the fake runner: 0 failures, including new Launch/pull and
+  letter-jump checks.
+- `plunger` 124, `idle` 18, `settings` 87, `sound` 34 and `notes` 17: 0 failures.
+- Rendered day/night, 100%/200%, pull, details, busy, cabinet, confirm, empty and backglass
+  states; verified the night note card and FIND indicator visually.
+- Reproductions: a pending idle show opened over an active pull; a 400 ms slow picture job
+  blocked `Prepare.stop()` for 546 ms; media named by the cleaned title was missed.
+- No review feedback arrived on PRs #20–#27 during this pass (GLM unavailable/timed out);
+  they were left open for review.
 
 Physical controls, Narrator speech, real game launch/return and the lowest line from a
 standing player position still require a person at the cabinet.
