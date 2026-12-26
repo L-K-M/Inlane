@@ -12,11 +12,6 @@ This document consolidates the current backlog. It preserves the earlier review 
 removes duplicate entries, and records submitted changes without claiming they are merged.
 Check current `main` and the linked PR before taking an item.
 
-Several pull requests cover the same ground this round; merge one per topic and close the
-rest: picture preparation at launch (#24, #36, #41), the Details page (#15, #17, #35, #42),
-the app icon (#23, #27), continuous integration (#33, #37) and videogames on the wall
-(#14, #28, #39, #46).
-
 ## Submitted changes
 
 These items are implemented in open pull requests at the time of this review. Verify their
@@ -39,24 +34,55 @@ current state before treating them as available on `main`.
 | #20 | Cancel a pending idle table when a plunger pull or held Launch begins | `src/app.gd`, `src/main.gd` |
 | #21 | Show the authored broken-add-on reason instead of a generic refusal | `src/main.gd` |
 | #22 | Use night-print colours on the owner's note card | `src/look.gd`, `src/sheet.gd` |
+| #23 | Windows exe with its own icon, product name and version resource, plus a lit-table icon | `export_presets.cfg`, `icon.svg` |
 | #24 | Stop preparing pictures without blocking a game launch; resume once after retirement | `src/prepare.gd`, `src/main.gd` |
 | #25 | Find media named by the cleaned table title | `src/media.gd` |
 | #26 | Letter/prefix title jump with a FIND hint on any wall order | `src/app.gd`, `src/main.gd`, `src/console.gd`, `src/large.gd` |
 | #27 | Redraw the app icon in the painted-apron palette | `icon.svg` |
-| #23 | Windows exe with its own icon, product name and version resource, plus a lit-table icon | `export_presets.cfg`, `icon.svg` |
+| #28 | Keep video games apart from pinball tables of the same name and year; keep titles without Latin letters apart | `src/library.gd`, `src/titles.gd`, `src/media.gd` |
+| #29 | Read play dates with dots, dashes and the year first; reject impossible dates and times | `src/library.gd` |
+| #30 | Start during the fade into the idle show no longer starts the table that is leaving; unplayable tables are skipped at show time | `src/app.gd`, `src/sheet.gd` |
+| #31 | Details, Cabinet and Display close by themselves when nobody is there, so the idle show and the dark screen still come | `src/app.gd` |
+| #32 | Pin an ffmpeg build that upstream keeps for two years; fail the build when a script is broken or nothing was exported | `tools/build.sh` |
+| #33 | Run the headless suites and compile the runner on every pull request; flash tests fail without tables | `.github/workflows/checks.yml`, `tests/headless.sh` |
+| #34 | Group before sorting: Ratings 42 → 4 ms, Decades 20 → 4 ms and related tables 32 → 15 ms with 5,000 entries | `src/views.gd` |
 | #35 | Details as the machine's backglass over the apron and rows of label and value, with the time played | `src/details.gd`, `src/access.gd` |
+| #36 | Start a table at once while pictures are being prepared (6.2 s → 0 with a slow decoder) | `src/prepare.gd`, `src/main.gd` |
 | #37 | Headless suites, `--prepare`, script checks and the mingw runner build on every push and pull request | `.github/workflows/ci.yml`, `.gitignore` |
+| #38 | Keep at most 600 small pictures and let them go while a table runs (268 → 57 MB of textures) | `src/art.gd`, `src/app.gd`, `src/main.gd` |
+| #39 | A sixth order, Arcade, if there are video games; the plunger picks one there | `src/views.gd`, `src/console.gd`, `src/app.gd` |
+| #40 | Align START Open with the right margin | `src/console.gd` |
 | #41 | Non-blocking `Prepare.halt()` and `halted()`; preparation restarts from `_process` once no game runs | `src/prepare.gd`, `src/main.gd` |
+| #42 | Turn Details into a score card that comes up from the apron: high scores with places, labelled facts, time played | `src/details.gd`, `src/sheet.gd`, `src/game.gd` |
 | #43 | The empty-library screen names the folder checked, prints `EXIT` on its plate and may go dark | `src/app.gd`, `src/main.gd` |
+| #44 | Show the bookkeeping on the backglass while Cabinet is open: games, time, tables tried, the five played longest | `src/books.gd`, `src/glass.gd` |
 | #45 | Remember per table and version whether it can start; forget it after a game or a lost runner | `src/app.gd`, `src/main.gd` |
 | #46 | An ARCADE plate in the corner of videogame tiles | `src/wall.gd` |
+| #47 | Set tables without artwork in type, one dark colour per maker | `src/wall.gd`, `src/art.gd` |
+| #48 | Holding both Tilt buttons for a second tilts the machine | `src/app.gd`, `src/glass.gd`, `src/console.gd` |
 | #49 | Tiltburst's folder read once per list; unused `Game.facts()` removed | `src/library.gd`, `src/game.gd` |
+
+Several pull requests cover the same ground. Merge one per topic, or combine them by hand, and
+close the rest:
+
+- **Picture preparation at launch:** #24, #36, #41.
+- **The Details page:** #15, #17, #35, #42. #17 groups the text into sections, #35 puts the
+  backglass above rows of label and value, #42 draws a score card that comes up from the apron and
+  leaves the playfield in sight above it.
+- **The app icon:** #23, #27.
+- **Continuous integration:** #33, #37.
+- **Video games on the wall:** #14 and #39 are two ways to reach them, #46 marks them. #28 is
+  independent: it keeps a video game from disappearing behind a table of its name.
+- **Dates from PinballX:** #18 and #29. #29 also covers impossible dates.
+- **The same lines, other topics:** #2 and #47 (tiles), #25 and #28 (`src/media.gd`), #36 and #45
+  (starting a table).
+
+#28–#34, #36, #38–#40, #42, #44, #47 and #48 were tested together: they merge into each other
+without a conflict, and the combined tree passes every suite.
 
 PR #19 (A to Z) and PR #26 (any order, with a FIND hint) both cover keyboard prefix jumping;
 pick one when merging. An optional explicit search mode for titles beginning with Q remains
 under [keyboard search](#finish-keyboard-search-for-reserved-keys).
-PRs #28–#34 and #38–#48 come from other reviews running at the same time and are known here
-only by their titles; their authors describe them.
 
 ## Highest-priority next work
 
@@ -73,7 +99,8 @@ only by their titles; their authors describe them.
 ### Measure launch priority with cold videos
 
 PR #24 moves picture preparation off the launch path: `Prepare.stop_soon()` lets workers
-finish their current job and retire, and planning waits for them without blocking the UI.
+finish their current job and retire, and planning waits for them without blocking the UI. PR #36
+does the same with `Prepare.pause()` and takes the wait into `_process`.
 Record input-to-runner time and frame gaps on the cabinet with cold MP4s, a warm cache and an
 artificially slow decoder. Confirm the next plan starts exactly once after a short game and
 after exiting Inlane midway through a job, and that a restart recovers all completed
@@ -81,7 +108,19 @@ pictures. Accept when Start never waits for the slowest decode and a failed laun
 after stopping preparation still leaves the menu responsive.
 PR #41 reaches the same goal with `Prepare.halt()` and `halted()`: `_play()` only sets the
 flag, `_process()` joins the workers over the following frames, and preparation restarts from
-there once no game runs. PR #36 is a third route. Measure whichever is merged.
+there once no game runs. Measure whichever is merged.
+
+Leaving Inlane is the other half: `Prepare.stop()` in `src/prepare.gd` waits for every worker,
+so Exit to PinballX can hang on a slow ffmpeg. Give the film tool a time limit or end its
+process, and remove its temporary frames.
+
+### Save the picture index away from the main thread
+
+Low impact, small effort. `Prepare` writes the complete `index.json` every four seconds
+(`SAVE_EVERY`) on the main thread while pictures are prepared. With thousands of entries on a
+slow disk that is a regular hitch during the very first visit. Serialise a snapshot on a worker,
+keep the safe replacement of the old file, and never let two writers overlap. Measure the
+longest frame with 5,000 entries before and after.
 
 ### Keep the first plunger pull responsive
 
@@ -94,6 +133,10 @@ each with one version. The timing excludes rendering, input handling and Windows
 |---|---:|---:|
 | FX3 with a configured executable | 1.66 ms | 20.10 ms |
 | Visual Pinball with missing files | 2.95 ms | 36.88 ms |
+
+The idle line-up (`App._line_up`) makes the same scan. A sleeping hard disk or a network share
+costs far more than these figures, because every Visual Pinball file is looked up. One way out
+is to keep the answers that the planning thread already has for each version.
 
 Measure pull-to-highlight latency on a mixed cabinet and a slow volume. If it misses a
 frame, build availability incrementally from immutable inputs, refresh after failed starts
@@ -118,12 +161,28 @@ again.
 
 ### Bound the small-art texture cache
 
-Large images are limited to twelve, but tile, mark and detail textures stay in
-`Art._ready_ones` forever. That is reasonable for a few hundred tables and expensive for a
-multi-thousand-table library. Add a byte-bounded LRU for small textures, pin the current
-working set, and expose cache statistics for an owner diagnostics page. Accept when a
-5,000-table synthetic library remains correct under a stated memory budget and rapid
-reversal does not thrash the visible set.
+On `main`, tile, mark and detail textures stay in `Art._ready_ones` forever: one trip along 416
+tables without logos leaves 206 MB. PR #38 keeps the 600 most recent small pictures and drops
+nearly everything while a table runs. What is left after it: a limit in bytes instead of a
+count (logos and their shadows weigh more than tiles, and tiles for 4K would weigh four times as
+much), and cache statistics for an owner diagnostics page. Accept when a 5,000-table synthetic
+library remains correct under a stated memory budget and rapid reversal does not thrash the
+visible set.
+
+### Prepare tiles for the screen they are shown on
+
+Medium impact, medium effort. `Pictures.TILE` is 288 × 432, but a tile is drawn at up to
+547 × 820 on a 3840 × 2160 playfield, so the wall is soft on the cabinets with the best
+screens. Choose the size from the height of the playfield window, store it in the recipe of
+`src/prepare.gd` and prepare again when it changes. Depends on a limit in bytes for small
+textures, see above. Compare sharpness, first-run time, disk space and memory at 1080p and 4K.
+
+### Look at pictures without copying them at full size
+
+Low impact, trivial. `Prepare` calls `Pictures.is_blank(_flat(image))`, which flattens and
+duplicates the full-size picture only to shrink it to 48 × 48. With several workers and 4K
+sources that is a spike of hundreds of megabytes. Shrink first, then flatten. The answers for
+transparent logos and for the few dots of arcade screens must not change.
 
 ### Measure backglass layout work during warm-up
 
@@ -153,7 +212,8 @@ adding storage. Measure a sustained run, a reversal and a return from a sheet se
 - **Unillustrated tiles, small effort.** `Wall._draw_title()` shapes a new `TextParagraph`
   for each visible tile without a logo on every scroll frame. Cache the paragraph or its
   wrapped rows by title and size so libraries with many missing pictures scroll as cheaply
-  as illustrated ones.
+  as illustrated ones. PR #47 adds the year, the maker and a frame to these tiles, so measure
+  with it.
 
 ### Reduce polling only where profiling warrants it
 
@@ -199,23 +259,17 @@ Keep real games and other people's processes out of the test.
 
 ### Identify title collisions before changing persistent IDs
 
-`Titles.key` drops all characters outside ASCII letters and digits after limited
-transliteration. It also strips standalone articles mid-title and returns an empty string for
-`A`, `The` and `&`, so such titles can merge with one another and are skipped by
-`Ratings.read`. `Library._add` also uses a missing maker as a wildcard. Try unrelated
-Japanese titles with the same year, an all-punctuation name and two real makers preceded by
-an unnamed record. Inspect membership, scores, notes, favourites and picture IDs with the
-input order reversed. Define a conservative identity fallback and a migration for existing
-favourite keys before changing grouping. Preserve intentional Bally/Midway/Williams matches
-and avoid silently copying a favourite to two machines.
-
-### Reject impossible calendar dates from PinballX
-
-PR #18 rejects invalid hours and minutes. Finish the boundary validation in
-`src/library.gd`: reject non-numeric components and impossible dates such as 31 February,
-while retaining day-first 24-hour and month-first AM/PM inputs. Add tests for noon,
-midnight, leap day and invalid dates. An invalid record should leave the machine eligible
-for Never played and preserve its favourite flag.
+PR #28 separates video games from tables and gives titles that used to have an empty key
+(Japanese names, `A`, `The`, `&`) a key of their own, without changing any other id. Three cases
+remain. `Library._add` uses a missing maker as a wildcard, so an unnamed record can join two
+real makers, depending on the order of the lists. `Titles.key` also strips standalone articles
+in the middle of a title. And the first of two machines with one name and year gets the short
+id, so adding a system later can hand an id, with its favourite and pictures, to the other
+machine. Try two real makers preceded by an unnamed record, and a video game that is joined by a
+table of its name. Inspect membership, scores, notes, favourites and picture IDs with the input
+order reversed. Define a migration for existing favourite keys before changing grouping.
+Preserve intentional Bally/Midway/Williams matches and avoid silently copying a favourite to two
+machines.
 
 ### Keep damaged local data recoverable
 
@@ -255,8 +309,8 @@ shorten the wait, and keep the refusal path (`shutdown failed`) intact.
 ### Keep a Launch press from moving a pulled plunger
 
 Low impact, trivial. `Main._hold_launch()` writes Launch's own ramp into `app.pull()` while the
-real plunger may still be pulled, so the plates jump if both are used at once. Ignore a Launch
-hold while the plunger reports a pull, as a plunger pull is ignored behind an open table.
+real plunger may still be pulled, so the plates jump if both are used at once, and the shot goes
+where Launch was and not where the plunger is. Ignore a Launch hold while the plunger reports a pull, as a plunger pull is ignored behind an open table.
 
 ### Retry transient picture read failures
 
@@ -285,7 +339,37 @@ with a non-null check; library reload paths should clear the glass explicitly.
 process ends mid-job. Remove those known temporary names at the start of `plan()` and never
 touch other files in the picture folder.
 
+### Settle a late failure and a bracket in a note
+
+Low impact, small effort each.
+
+- After a game, a second start that fails clears GAME OVER and SHOOT AGAIN although the earlier
+  visit still counts (`Sheet.after`, `App.played`). Decide what the player should see and test it.
+- A line of a note that begins with `[` starts a new section in `src/notes.gd`, even inside a
+  quoted text of several lines. The rest of that note is lost and reported as another table.
+
 ## Find, read and maintain the collection
+
+### Read the owner's button settings
+
+High impact for other cabinets, large effort. Inlane has fixed keys (`Main._key`), and
+`native/runner.cpp` only knows Q for ending a game. PinballX stores the keys of a cabinet in
+`PinballX.ini`. Read them for the wall, hand the exit key to the runner, and say on the Cabinet
+page when a key cannot be used. Keep the present keys as the default and Escape as a way out.
+Test two actions on one key, an unknown key code and a game that uses the exit key itself.
+
+### Let the owner name other systems with video games
+
+Medium impact, small effort. Only the systems in `Library.ARCADE` (MAME and AdvanceMAME) count
+as video games. A list in `settings.cfg` could add others, such as Daphne or a console. They then
+stay out of the plunger and the idle show and, with PR #39, get their place in the Arcade order.
+
+### Put a table away that does not work
+
+Medium impact, medium effort. A broken table stays on the wall unless somebody switches it off
+in PinballX's setup, which needs a keyboard. Offer "Put away" on the opened table after a failed
+start, keep the list in Inlane's own file and add a page in Cabinet that brings tables back.
+Never write into PinballX. Test a table with one broken and one good version.
 
 ### Finish keyboard search for reserved keys
 
@@ -325,14 +409,15 @@ lets the screen go dark after the idle time; keypad Enter, `KP_1` and a Start re
 
 ### Complete the Details page
 
-PR #17 groups the reading page. Add whether the table is a favourite and one row per
-version (program, note, last played) so the page answers every question the apron can raise.
+PR #17 groups the reading page, PR #42 turns it into a score card with the favourite's star and
+the time played. Add one row per version (program, note, last played) so the page answers every
+question the apron can raise.
 Keep measured wrapping, 200% layout and stable screen-reader order; test many versions and
 long notes.
 PR #35 takes another route: the backglass, its logo or a typeset title in a dark band over the
 apron, the title with its star, and rows of a quiet label and a strong value, 13 rows a page
-instead of 26, with the time played in all added. PRs #15, #17 and #42 keep the text-only
-page. Whichever merges, one row per version is still missing.
+instead of 26, with the time played in all added. Whichever merges, one row per version is still
+missing.
 
 ### Let new tables wear a lamp
 
@@ -380,6 +465,17 @@ Low impact, small effort. In `src/wall.gd`, try a corner year on A to Z tiles on
 distinct machines share a displayed title and the year helps distinguish them. Compare a
 remake beside its original against the apron, Details and reel cues. Leave the favourite
 star clear, omit unknown years and remove the extra ink if players cannot choose faster.
+
+### Name one neighbour when there are only two sections
+
+Low impact, trivial. With two sections the row on the apron reads “Unrated | PinballX stars |
+Unrated” (`Console._index`). Leave one side empty, or let both Tilt keys point at the same name.
+
+### Give the idle show its large print
+
+Low impact, small effort. `Sheet._draw` uses the standard apron for the idle show even with 200%
+text, so the only line that says how to go on is small. Draw “START opens this table” and the
+flipper line in the large sizes and keep the picture as it is.
 
 ### Give the Windows program its own icon and name
 
@@ -487,12 +583,6 @@ Low impact, small effort. The owner's note card is drawn at 40→32 px in the st
 and is skipped in the 200% sheet layout. Check whether a 200% reader needs the note in the
 large sheet (or in Details only) and keep the card's night colours.
 
-### Remove unused Leave.still
-
-Low impact, trivial. `Main._apply_settings` and the tests set `leaving.still`, but
-`leave.gd` has no animation and never reads it. Remove the dead state or use it if a
-transition is added.
-
 ## Cabinet personality
 
 ### Table of the day
@@ -516,8 +606,9 @@ changeover.
 Medium impact, small initial experiment. The current axis is clamped at full travel. Reserve
 a narrow final band inside that range in `src/plunger.gd` for an opt-in wildcard that can
 include playable arcade games. Show its label and eligible count before release in both
-layouts. Update `App.pools`, `shoot`, `Console._draw_pull` and the accessible description
-together. Check zone boundaries, eased cancellation, simulated Launch, bounce, duplicate
+layouts. PR #39 already lets the plunger pick a video game in the Arcade order, so ask first whether
+anybody still misses this. Update `App.pools`, `shoot`, `Console._draw_pull` and the accessible
+description together. Check zone boundaries, eased cancellation, simulated Launch, bounce, duplicate
 exclusions and sparse pools. Preserve easy access to Never played.
 
 ### Pinball passport
@@ -526,7 +617,8 @@ Medium impact, medium effort. Count distinct machines played per maker or decade
 merged history. A spectator might see “47 of 132 Williams tables played” on the idle
 backglass, or the owner could open a progress view. Work in `src/history.gd`, `src/views.gd`
 and `src/glass.gd`. Count each machine once across versions and shortcuts, skip short visits
-and test a collection with no prior play.
+and test a collection with no prior play. PR #44 already counts games, time and tables tried in
+`src/books.gd`, and a second page of it could hold this.
 
 ### Sound packages by era
 
@@ -567,6 +659,11 @@ Low effort, exploratory; keep each quiet and driven by real data:
 
 - **Ball saved:** after a failed or very short launch, flash a brief “BALL SAVED” lamp and
   keep the table selected for one more Start; play a short chime, honour quiet hours.
+- **Match:** after a game the last digits of a real machine roll, and one player in ten gets a
+  free one. Light a number beside GAME OVER and knock if it equals the last digit of the seconds
+  played. Once per visit, silent in quiet hours.
+- **Birthday tables:** “Fathom is 45 this year” in the idle show, only for round numbers.
+- **A quieter goodbye:** roll the reels to 0000 before the lamps go out when the PC shuts down.
 - **Cabinet birthday:** on the anniversary of first install (store the date once), show a
   small “HAPPY BIRTHDAY” backglass word and play the high chime once.
 - **Play streak:** when history has consecutive days, show “3 nights in a row” on the apron or
@@ -595,8 +692,10 @@ Low effort, exploratory; keep each quiet and driven by real data:
 Low impact, in a pull request. Nothing ran the suites or compiled the runner on a push. PR #37
 runs the six headless suites on Godot 4.7.2 for Linux (pinned and hashed), `--prepare` and
 `dump.gd` on the synthetic library, `py_compile`, `shellcheck`, and builds `runner.cpp` and
-`fake_game.cpp` with `-Werror`; it is green on `ubuntu-latest`. PR #33 is the alternative. The
-windowed tests still need a display.
+`fake_game.cpp` with `-Werror`; it is green on `ubuntu-latest`. PR #33 is the alternative and
+green too: `tests/headless.sh` finds the suites by itself, gives each a time limit, counts script
+errors as failures and also runs on a Mac. The best of both is that script inside the workflow of
+#37. The windowed tests still need a display.
 
 ### Publish the Windows build on a tag
 
@@ -617,6 +716,21 @@ motion tables.
 Trivial. `tests/shots.gd` aborts on an `after:` action before a table is open (`sheet.game` is
 null). A guard, or a clear message, would make the script easier to use.
 
+## Tests and tools
+
+- **Make the runner tests fail the shell.** `tests/runner.ps1` prints FAIL and ends normally, and
+  `tests/runner.sh` runs more commands after it, so a script that calls them sees success. Count
+  the failures, return them through SSH, and still remove the folder on the cabinet.
+- **Keep windowed tests apart.** `tests/keys.gd` captures the mouse. When another test opens a
+  window at the same moment, the trackball checks can fail (seen once under load).
+  Repeat the capture before those checks, or skip them with a message as without a screen.
+- **Cover what no suite reaches.** `Settings.system_defaults()` and the way from a controller event
+  to Start and the plunger (`Main._input`, `_controller_start`, `_plunge`) have no test.
+  `is_controller` and the plunger's curves have.
+- **Review the runner once more.** `native/runner.cpp` ends processes and can shut the PC down. The
+  helper model timed out on it, and one reading by the author of this list found nothing
+  certain. Its behaviour can only be tested on a Windows PC.
+
 ## Deferred or retired ideas
 
 - **Pulsing flipper arrows:** rejected. The red guide is already clear, and animation would
@@ -627,10 +741,18 @@ null). A guard, or a clear message, would make the script easier to use.
   arcade games; only the opt-in, clearly labelled wildcard above is worth exploring.
 - **Both-flippers shortcut:** rejected. It adds a timing and dexterity requirement to the
   two busiest controls.
+- **A lamp on every table that nobody has played:** rejected. On most cabinets that is most of the
+  wall, and a mark on the normal case is noise.
+- **Maker and year beside a long title on the wall, and Tilt keys without neighbours for long
+  names:** both decided in the cabinet index. The second row takes the place of the facts, and
+  Details has everything.
+- **PinballX's short last session hides earlier ones:** not a bug. `SecondsPlayed` is the sum of
+  all sessions, so a small number means that nobody ever really played.
+- **Remove `Leave.still`:** not dead code. `Leave.label` reads it for “Motion reduced”.
 - **Generic view crossfade, year on every tile, or a Details hero image:** keep as experiments,
   not defaults. Each must prove faster choice or better comprehension without clutter.
- PR #35 is the experiment for the hero image; keep it out of the default until a player at
-the cabinet prefers it to #15, #17 or #42.
+  PR #35 is the experiment for the hero image; keep it out of the default until a player at the
+  cabinet prefers it to #15, #17 or #42.
 
 ## Verification record for this review
 
@@ -685,6 +807,21 @@ flight state machine; the backglass debounce and late art; the related-jump retu
 rollback and damaged history files; both date formats; `let_go()` before every game; the
 backglass redraw on each wall step (one clear, not worth removing); `md5_text()` per tile
 lookup.
+
+A fourth review (PRs #28–#34, #36, #38–#40, #42, #44, #47, #48) used Godot 4.7.2 on macOS, isolated profiles and invented libraries of
+416, 600 and 5,000 tables, with and without artwork and video games:
+
+- Every branch passes the headless suites, and those that change a screen also the key tests in both
+  window modes, the rest test and the flash tests. New suites: arcade 18, books 32, memory 40,
+  orders 8, tiles 10 and tilt 11 checks.
+- All fifteen branches merged into one tree: 12 headless suites (2,313 core checks), keys, rest,
+  flash and two-window tests pass. The first key run failed on the trackball while other windowed
+  tests were running. Three repeats passed, as did three on `main`, see
+  [Tests and tools](#tests-and-tools).
+- A wall without any artwork stays at 15% in the worst flash test (25% is the limit).
+- Independent reviews of all diffs by Step 5 and Mistral Large 4 led to fixes in #28, #33, #44 and
+  #47. GLM 5.4 gave no answer twice. No other feedback arrived on the pull requests.
+- A complete Windows build was made from PR #32. Nothing was installed or run on the cabinet.
 
 Physical controls, Narrator speech, real game launch/return and the lowest line from a
 standing player position still require a person at the cabinet.
