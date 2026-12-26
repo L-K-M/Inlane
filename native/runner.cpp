@@ -318,7 +318,8 @@ static BOOL CALLBACK read_screen(HMONITOR monitor, HDC, LPRECT area, LPARAM data
 }
 
 // The command before a game may turn the playfield screen, which also moves the backglass screen. Inlane's
-// pictures have to fit until the game covers them, and again after it.
+// pictures have to fit until the game covers them, and again after it. The command after a game may end before
+// the screen has turned back, so the runner also looks while no game runs.
 struct Screens {
     RECT areas[2] = {};
     Screens() { read(areas); }
@@ -339,6 +340,8 @@ struct Screens {
         }
     }
 };
+
+static Screens screens;
 
 // ---------- PinballX ----------
 
@@ -490,7 +493,6 @@ static void run(const Play &play) {
     Pids helpers_before;
     for (const wchar_t *name : HELPERS)
         for (DWORD pid : named(name)) helpers_before.insert(pid);
-    Screens screens;
     run_and_wait(play.before);
     screens.follow();
 
@@ -623,7 +625,8 @@ int wmain(int count, wchar_t **words) {
     SetProcessDPIAware();
     std::thread(listen).detach();
     say("ready");
-    ULONGLONG looked = 0, guard_until = 0;
+    screens = Screens();  // the first look came before SetProcessDPIAware
+    ULONGLONG looked = 0, fitted = 0, guard_until = 0;
     // Inlane is usually started from PinballX. That one does not count, because Inlane replaces it.
     bool here = menu_runs(), leaving = false;
     for (;;) {
@@ -658,6 +661,7 @@ int wmain(int count, wchar_t **words) {
             ExitProcess(0);
         }
         ULONGLONG now = GetTickCount64();
+        if (now - fitted > 250) fitted = now, screens.follow();
         if (now - looked > 500) {
             looked = now;
             bool runs = menu_runs();

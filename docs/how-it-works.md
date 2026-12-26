@@ -29,7 +29,7 @@ A table can ask for another program of the same folder with `<alternateexe>` in 
 - **Exit button.** While a game runs, the runner watches Q. First the game may react by itself. Then its windows are asked to close. Only after that it is stopped. Visual Pinball gets 15 seconds after the request, because a large table saves for that long. Future Pinball gets 45 seconds, because its starter saves the scores. A program that ignores the request, such as AdvanceMAME, also gets the Escape key.
 - **What stays behind** is closed: everything the game started, and the backglass helpers of Visual Pinball. Steam is left alone.
 - **Pinball Arcade** cannot be told which table to open. The runner walks through its menu with key presses while Inlane's picture covers it: past the title, down to "Arcade", then the column and row from PinballX's list, and Start on the card of the table. That takes about a minute.
-- **A turned screen.** Some games turn the playfield with a command before the start. Inlane's two windows follow, and again when the game has ended.
+- **A turned screen.** Some games turn the playfield with a command before the start. Inlane's two windows follow, and again after the game, even if the screen turns back a few seconds later.
 
 Visits of 45 seconds or more are kept in `%APPDATA%\Inlane\history.json` and added to PinballX's history.
 
