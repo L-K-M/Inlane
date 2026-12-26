@@ -306,7 +306,16 @@ func _moving() -> void:
 	wall.select(4999)
 	check(not wall.jump(1) and not wall.jump(-1), "one section never moves on Tilt")
 	same([wall.current().id, wall.place()], ["4999", Vector2i(5000, 5000)], "five thousand entries keep their exact place")
+	for at in [0, 4, 2368, 4996]:
+		var edge: float = wall.cells[at].rect.position.y
+		same(wall._cell_y.bsearch(edge), at, "seek includes the entire first row")
+		same(wall._cell_y.bsearch(edge, false), at + 4, "seek includes the entire last row")
+	wall.fill([{"name": "a", "games": games.slice(0, 5)}, {"name": "b", "games": games.slice(5)}])
+	same(wall._cell_y.size(), 10, "refill discards old tile positions")
+	same(wall._heading_y.size(), 2, "one entry per new heading")
+	same(wall._cell_y.bsearch(wall._heading_y[1]), 5, "seek past a partial row")
 	wall.fill([])
+	check(wall._cell_y.is_empty() and wall._heading_y.is_empty(), "empty wall clears both indexes")
 	same(wall.place(), Vector2i.ZERO, "no place on an empty wall")
 	check(wall.current() == null and not wall.step(1, true) and not wall.climb(1) and not wall.jump(1), "empty wall")
 	wall.free()

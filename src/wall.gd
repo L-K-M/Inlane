@@ -57,6 +57,10 @@ var covered := false
 var scroll := 0.0
 var _starts := PackedInt32Array()
 var _headings: Array[Dictionary] = []
+## Sorted top edges for seeking directly to the visible slice, including
+## every column of the first row when the overscan lands exactly on it.
+var _cell_y := PackedFloat64Array()
+var _heading_y := PackedFloat64Array()
 var _length := 0.0
 var _glow := {}
 var _show_ratings := false
@@ -83,12 +87,15 @@ func fill(new_sections: Array[Dictionary], show_ratings := false) -> void:
 	cells.clear()
 	_starts.clear()
 	_headings.clear()
+	_cell_y.clear()
+	_heading_y.clear()
 	_glow.clear()
 	var y := TOP
 	var row := 0
 	for at in sections.size():
 		_starts.append(cells.size())
-		_headings.append({"y": y, "name": sections[at].name, "count": sections[at].games.size()})
+		_heading_y.append(y + 48)
+		_headings.append({"name": sections[at].name, "count": sections[at].games.size()})
 		y += HEADING
 		var column := 0
 		for game: Game in sections[at].games:
@@ -96,6 +103,7 @@ func fill(new_sections: Array[Dictionary], show_ratings := false) -> void:
 				column = 0
 				row += 1
 				y += TILE.y + GAP
+			_cell_y.append(y)
 			cells.append({
 				"game": game, "section": at, "row": row, "column": column,
 				"rect": Rect2(MARGIN + column * (TILE.x + GAP), y, TILE.x, TILE.y),
@@ -263,12 +271,9 @@ func _lamps() -> float:
 
 func _draw() -> void:
 	var lit: Array[int] = []
-	for at in cells.size():
-		var y: float = cells[at].rect.position.y - scroll
-		if y > size.y + TILE.y:
-			break
-		if y < -TILE.y * 2:
-			continue
+	var first := _cell_y.bsearch(scroll - TILE.y * 2)
+	var end := _cell_y.bsearch(scroll + size.y + TILE.y, false)
+	for at in range(first, end):
 		if _glow.get(at, 0.0) > 0.0:
 			lit.append(at)
 		else:
@@ -285,11 +290,11 @@ func _draw() -> void:
 
 
 func _draw_lights() -> void:
-	for number in _headings.size():
+	var first := _heading_y.bsearch(scroll - HEADING)
+	var end := _heading_y.bsearch(scroll + size.y + HEADING, false)
+	for number in range(first, end):
 		var heading: Dictionary = _headings[number]
-		var y: float = heading.y - scroll + 48
-		if y < -HEADING or y > size.y + HEADING:
-			continue
+		var y := _heading_y[number] - scroll
 		var room := size.x - MARGIN * 2
 		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
 		var beside := room - Look.width(Look.MEDIUM, count, 40) - 32
