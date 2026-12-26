@@ -24,6 +24,7 @@ var note := ""
 ## How far the plunger is pulled, 0 to 1, and what a shot can choose from.
 var pull := 0.0
 var shots := PackedStringArray()
+var counts := PackedInt32Array()
 ## Launch acts when it is let go. Its plate shows that it has been pressed.
 var pressed := false
 var has_plunger := false
@@ -152,14 +153,19 @@ func _draw_views() -> void:
 
 
 func _draw_pull() -> void:
-	Look.line(self, Look.BOLD, "Let go to shoot for a table", Vector2(MARGIN, 92), 82, Look.letters)
 	var count := shots.size()
-	if count > 1:
-		var how := "A little for one you know, all the way for one you have never played." if shots[-1] == NEVER else "How far you pull decides which."
-		Look.line(self, Look.MEDIUM, how, Vector2(MARGIN, 158), 38, Look.faint)
+	if not count:
+		Look.block(self, Look.BOLD, "No playable pinball tables", Rect2(28, 70, 1024, 216), 82, 44, 2, Look.letters)
+		return
+	Look.line(self, Look.BOLD, "Release to pick a table", Vector2(MARGIN, 92), 82, Look.letters)
+	Look.key(self, "EXIT", Vector2(MARGIN, 158))
+	Look.line(self, Look.SEMIBOLD, "Cancel", Vector2(MARGIN + Look.key_width("EXIT") + 12, 158), 38, Look.letters)
+	var number := counts[Plunger.zone(pull, count)]
+	var text := "%s eligible table%s" % [Look.number(number), "" if number == 1 else "s"]
+	Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 158), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, 1024)
 	var width := (size.x - MARGIN * 2 - 16 * (count - 1)) / count
 	for i in count:
 		var box := Rect2(MARGIN + i * (width + 16), 204, width, 132)
 		var lit := i == Plunger.zone(pull, count)
 		Look.choice(self, box, lit)
-		Look.line(self, Look.lamp(900), shots[i], Vector2(box.position.x, box.get_center().y), Look.fitted(Look.lamp(900), shots[i], width - 30, 66, 30), Look.on_choice(lit), HORIZONTAL_ALIGNMENT_CENTER, width)
+		Look.line(self, Look.lamp(900), shots[i], Vector2(box.position.x, box.get_center().y), Look.fitted(Look.lamp(900), shots[i], width - 30, 66, 32), Look.on_choice(lit), HORIZONTAL_ALIGNMENT_CENTER, width)

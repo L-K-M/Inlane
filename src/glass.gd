@@ -15,6 +15,7 @@ const WIDE := 1.45
 const WIDE_HEIGHT := 1080.0
 ## Wait this long before loading, so that running along the wall stays smooth.
 const PAUSE := 0.14
+const DEADLINE := 0.5
 ## Bulbs do not light together. Seconds until each one starts.
 const DELAY := [0.0, 0.05, 0.02, 0.08, 0.06, 0.1]
 const WARM := 0.055
@@ -52,6 +53,8 @@ func _init() -> void:
 
 
 func show_table(game: Game) -> void:
+	if game == _next:
+		return
 	_next = game
 	_wait = PAUSE
 
@@ -80,22 +83,24 @@ func settle() -> void:
 
 
 func _process(delta: float) -> void:
-	_roll(delta)
 	if not _on:
 		_cool(delta)
 		return
 	if _next != _game:
 		_wait -= delta
-		if _wait > 0.0:
-			return
-		_cool(delta)
-		if _warm[0] >= 0.1:
-			return
-		_game = _next
-		_lit_for = 0.0
-		_warm.fill(0.0)
-		queue_redraw()
-	if _game and _warm[5] < 1.0 and _is_loaded():
+		if _wait <= 0:
+			var ready := _is_loaded()
+			if ready or _wait <= PAUSE - DEADLINE:
+				_cool(delta)
+				# The deadline includes debounce. Late artwork may fill in only
+				# for the machine whose year and maker are already committed.
+				if _warm[0] < 0.1 or _wait <= PAUSE - DEADLINE:
+					_game = _next
+					_lit_for = 0.0
+					_warm.fill(0.0)
+					queue_redraw()
+	_roll(delta)
+	if _game and _next == _game and _warm[5] < 1.0:
 		_lit_for += INF if still else delta
 		for i in 6:
 			_warm[i] = 1.0 - exp(-maxf(0.0, _lit_for - DELAY[i]) / WARM)
@@ -119,7 +124,9 @@ func _roll(delta: float) -> void:
 		if digits[i] < 0 or _reels[i] == digits[i]:
 			continue
 		var left := fposmod(digits[i] - _reels[i], 10.0)
-		var by := INF if still else delta * REEL
+		# A long run of intermediate digits flashes most of a drum.
+		# Keep the short mechanical step, snap over longer distances.
+		var by := INF if still or left > 1.0 else delta * REEL
 		_reels[i] = float(digits[i]) if by >= left else fposmod(_reels[i] + by, 10.0)
 		queue_redraw()
 
@@ -127,24 +134,26 @@ func _roll(delta: float) -> void:
 ## Four digits, -1 for an empty reel.
 func _digits() -> PackedInt32Array:
 	var text := clock
-	if text.is_empty() and _next and _next.year:
-		text = "%04d" % _next.year
+	if text.is_empty() and _game and _game.year:
+		text = "%04d" % _game.year
 	var digits := PackedInt32Array([-1, -1, -1, -1])
 	for i in mini(4, text.length()):
 		digits[i] = text[i].to_int()
 	return digits
 
 
-func _kind() -> String:
+func _kind(game: Game) -> String:
 	for kind in ["glass", "logo", "full"]:
-		if art.may_have(_game, kind):
+		if art.may_have(game, kind):
 			return kind
 	return ""
 
 
 func _is_loaded() -> bool:
-	var kind := _kind()
-	return kind.is_empty() or art.texture(_game, kind) != null
+	if not _next or _wait > 0.0:
+		return false
+	var kind := _kind(_next)
+	return kind.is_empty() or art.texture(_next, kind) != null
 
 
 func _draw() -> void:
@@ -160,9 +169,9 @@ func _draw() -> void:
 		_draw_reels()
 		draw_set_transform(Vector2.ZERO)
 		return
-	var kind := _kind()
+	var kind := _kind(_game)
 	var picture := art.texture(_game, kind) if kind else null
-	var wide := kind.is_empty()
+	var wide := picture == null
 	if picture:
 		var shape := picture.get_size()
 		wide = shape.x / shape.y >= WIDE
@@ -179,7 +188,7 @@ func _draw() -> void:
 		_draw_reels()
 	else:
 		if wide:
-			_draw_panel(kind.is_empty())
+			_draw_panel(picture == null)
 		_draw_strip(wide)
 	draw_set_transform(Vector2.ZERO)
 

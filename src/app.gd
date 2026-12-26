@@ -264,8 +264,6 @@ func pull(at: float) -> void:
 		return
 	if at > 0.0 and not is_pulled():
 		_line_up_shots()
-		if _pools.is_empty():
-			return
 		let_go()
 		dim(AIMING, 0.12)
 	elif at <= 0.0 and is_pulled():
@@ -275,7 +273,7 @@ func pull(at: float) -> void:
 	var count := _pools.size()
 	var before := console.pull
 	console.pull = at
-	if before == 0.0 or at <= 0.0 or Plunger.zone(before, count) != Plunger.zone(at, count):
+	if before == 0.0 or at <= 0.0 or count > 0 and Plunger.zone(before, count) != Plunger.zone(at, count):
 		console.queue_redraw()
 
 
@@ -287,6 +285,9 @@ func is_pulled() -> bool:
 ## Without a lit plate nobody was shown a choice, and nothing happens.
 func shoot(at: float) -> void:
 	if problem or sheet.is_open() or leaving.visible or ball.flying or not is_pulled():
+		return
+	if _pools.is_empty():
+		pull(0.0)
 		return
 	console.pull = 0.0
 	console.queue_redraw()
@@ -321,6 +322,7 @@ func _line_up_shots() -> void:
 			_pools.append(lists[i])
 			names.append(["A FAVOURITE", "PLAYED BEFORE", Console.NEVER][i])
 	console.shots = names
+	console.counts = PackedInt32Array(_pools.map(func(pool): return pool.size()))
 
 
 ## Favourites, others that somebody has played, and others that nobody has.

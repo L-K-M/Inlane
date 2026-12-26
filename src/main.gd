@@ -430,7 +430,14 @@ func _plunge(what: int) -> void:
 
 
 func _find_plunger() -> void:
-	app.console.has_plunger = Array(Input.get_connected_joypads()).any(func(device): return is_controller(Input.get_joy_guid(device)))
+	_plunger_available(Array(Input.get_connected_joypads()).any(func(device): return is_controller(Input.get_joy_guid(device))))
+
+
+func _plunger_available(available: bool) -> void:
+	if app.console.has_plunger and not available:
+		_stop_pull()
+		_plunger.forget()
+	app.console.has_plunger = available
 	app.console.queue_redraw()
 
 

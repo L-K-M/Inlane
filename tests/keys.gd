@@ -181,6 +181,10 @@ func _plunger(app: Control) -> void:
 	plunge(now + 2000, [[0.4, 900], [0.0, 916]])
 	same(app.ball.flying, true, "and shoots the next ball")
 	tap(KEY_SPACE)
+	main._plunger_available(true)
+	app.pull(0.7)
+	main._plunger_available(false)
+	same([app.is_pulled(), app.ball.flying], [false, false], "loss of controller cancels the pull")
 	app.sheet.ask = main._refusal
 	app.settle()
 

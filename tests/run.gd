@@ -68,6 +68,7 @@ func _run() -> void:
 	await _app()
 	await _playing()
 	await _dressing_up()
+	_late_glass()
 	await _lamps()
 	await _shooting()
 	await _sounding()
@@ -1114,6 +1115,7 @@ func _shooting() -> void:
 	same(lists[1], [games[4], games[5]], "played before, and no favourites")
 	check(games[6] not in lists[2] and lists[2].size() == games.size() - 7, "never played, and only what can be started")
 	app.pull(0.2)
+	same(Array(app.console.counts), [lists[0].size(), lists[1].size(), lists[2].size()], "real counts after exclusions")
 	same([app.console.shots.size(), app.is_pulled(), app.may_rest()], [3, true, false], "a pull shows three plates")
 	app.pull(0.0)
 	same([app.is_pulled(), app.wall.current(), app.may_rest()], [false, games[1], true], "eased back: nothing happens")
@@ -1181,6 +1183,9 @@ func _shooting() -> void:
 	same(app.console.shots, PackedStringArray(["NEVER PLAYED"]), "an empty pool has no plate")
 	app.pull(0.0)
 	many[1].favourite = true
+	app.pull(0.2)
+	check(app.console.shots.size() == 2 and app.console.counts[0] == 1, "only two populated pools")
+	app.pull(0.0)
 	for i in 3:
 		app.pull(0.2)
 		app.shoot(0.2)
@@ -1189,6 +1194,7 @@ func _shooting() -> void:
 	app.sheet.ask = func(_version): return "No."
 	target = app.wall.current()
 	app.pull(1.0)
+	check(app.is_pulled() and app.console.shots.is_empty(), "empty pool holds the explanation until release")
 	app.shoot(1.0)
 	same([app.is_pulled(), app.ball.flying, app.wall.current()], [false, false, target], "without a table that can be started nothing happens")
 	app.sheet.ask = func(_version): return ""
@@ -1613,3 +1619,42 @@ func _reading_and_saves() -> void:
 	sheet.revalidate()
 	same(sheet.choices()[sheet.choice].id, Sheet.BACK, "lost runner removes Play safely")
 	sheet.free()
+
+func _late_glass() -> void:
+	var glass := Glass.new()
+	var art := Art.new()
+	glass.art = art
+	var games := _open().games.slice(0, 3)
+	var a: Game = games[0]
+	var b: Game = games[1]
+	var c: Game = games[2]
+	a.year = 1964
+	b.year = 1992
+	c.year = 2003
+	var image := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGB8))
+	glass.show_table(a)
+	glass.settle()
+	glass.show_table(b)
+	glass._process(0.13)
+	check(art._waiting.is_empty() and glass._digits()[1] == 9 and glass._digits()[2] == 6, "pending year and requests wait")
+	glass._process(0.02)
+	check(not art._waiting.is_empty() and glass._game == a, "unresolved B keeps A")
+	glass.show_table(c)
+	glass._process(0.49)
+	same(glass._game, a, "C has its own deadline")
+	glass._process(0.02)
+	same([glass._game, Array(glass._digits())], [c, [2, 0, 0, 3]], "text and year switch by 500 ms")
+	for game in [c, b]:
+		art._ready_ones[Prepare.file_id(game) + Art.FILES.glass] = image
+		glass.refresh()
+		glass._process(0.1)
+		same(glass._game, c, "late arrival cannot select a different machine")
+	glass.clock = "2318"
+	glass.show_table(b)
+	glass._process(0.1)
+	same(Array(glass._digits()), [2, 3, 1, 8], "clock has priority even with a pending year")
+	glass.clock = "2319"
+	glass._process(0.2)
+	same(Array(glass._digits()), [2, 3, 1, 9], "minute rolls at idle")
+	glass.free()
+	art.free()
