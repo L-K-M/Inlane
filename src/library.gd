@@ -25,7 +25,7 @@ const ENGINES := {
 }
 ## PinballX starts Inlane from an entry of its own.
 const MYSELF := "Inlane"
-const ARCADE := ["MAME", "AdvanceMAME"]
+const ARCADE := ["mame", "advancemame"]
 ## The first of these supplies the title and picture when a table has several.
 const ORDER := ["VPX", "Visual Pinball", "Future Pinball", "Pinball Arcade", "Pinball FX3"]
 ## A start shorter than this did not turn into a game.
@@ -154,12 +154,12 @@ func safe(file: String) -> String:
 
 func _add(version: Dictionary) -> void:
 	var key := "%s-%d" % [titles.key(version.title), version.year]
-	var arcade := is_arcade(version)
+	var arcade := is_arcade(version.system)
 	var twins: Array = _by_key.get_or_add(key, [])
 	for game: Game in twins:
 		# One film could become a pinball table and a video game in the same year, and Midway
 		# made both. They only share the name.
-		if is_arcade(game.versions[0]) == arcade and titles.same_maker(game.maker, version.maker, version.year):
+		if is_arcade(game.versions[0].system) == arcade and titles.same_maker(game.maker, version.maker, version.year):
 			game.versions.append(version)
 			return
 	var game := Game.new()
@@ -183,7 +183,7 @@ func _finish(game: Game) -> void:
 			game.maker = maker
 	var kinds := {"EM": "electromechanical", "SS": "solid state"}
 	var first: Dictionary = game.versions[0]
-	if is_arcade(first):
+	if is_arcade(first.system):
 		game.kind = "arcade game"
 	elif game.maker != "Zen Studios":
 		game.kind = kinds.get(first.type, "")
@@ -202,8 +202,9 @@ func _finish(game: Game) -> void:
 			game.scores = scores(record)
 
 
-static func is_arcade(version: Dictionary) -> bool:
-	return version.system in ARCADE
+## The owner types the names of the systems, in capitals or not.
+static func is_arcade(system: String) -> bool:
+	return system.to_lower() in ARCADE
 
 
 ## These names appear on lists for machines that other brands designed.

@@ -53,7 +53,7 @@ func _scan_folder(system: String, kind: String, folder: String) -> void:
 		if read.year > 0:
 			var key := "%s/%s-%d" % [kind, _titles.key(read.title), read.year]
 			_shared.get_or_add(key, []).append(
-				{"path": path.path_join(file), "maker": read.maker, "film": film, "arcade": system in Library.ARCADE}
+				{"path": path.path_join(file), "maker": read.maker, "film": film, "arcade": Library.is_arcade(system)}
 			)
 
 
@@ -131,7 +131,7 @@ func _find_own(version: Dictionary, kind: String, form: String) -> String:
 ## look like the pinball table of that name.
 func _find_shared(game: Game, kind: String) -> String:
 	var found := ""
-	var arcade := game.versions.any(Library.is_arcade)
+	var arcade := game.versions.any(func(version): return Library.is_arcade(version.system))
 	var names := [game.title]
 	if game.id in _titles.shared_pictures:
 		names.append(_titles.shared_pictures[game.id])

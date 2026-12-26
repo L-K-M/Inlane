@@ -209,6 +209,9 @@ func _twins() -> void:
 	library._add({"system": "MAME", "title": "Solo", "maker": "Atari", "year": 1981, "engine": "MAME"})
 	library._add({"system": "VPX", "title": "Solo", "maker": "Atari", "year": 1981, "engine": "VPX"})
 	same(library.games.slice(-5).map(func(game): return game.id), ["xevious-1982", "xevious-1982-namco", "solo-1981", "solo-1981-atari", "solo-1981-atari-table"], "three of one name")
+	library._add({"system": "Mame", "title": "Pole Position", "maker": "Williams", "year": 1982, "engine": "MAME"})
+	library._add({"system": "VPX", "title": "Pole Position", "maker": "Williams", "year": 1982, "engine": "VPX"})
+	same(library.games.slice(-2).map(func(game): return game.versions.size()), [1, 1], "the name of the system may be written in any case")
 	var titles := Titles.new()
 	same([titles.key("Fish Tales"), titles.key("Pokémon & The Ball"), titles.key("Žižkov")], ["fishtales", "pokemonball", "ikov"], "Latin titles keep their keys, and with them favourites and pictures")
 	# The picture of one must not stand in for the other.
