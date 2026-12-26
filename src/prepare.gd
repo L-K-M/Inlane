@@ -32,6 +32,7 @@ var _lock := Mutex.new()
 var _next := 0
 var _done := 0
 var _tasks: Array[int] = []
+var _retiring: Array[int] = []
 var _stop := false
 var _saved_at := 0
 var _saved_done := 0
@@ -97,6 +98,7 @@ func _missing_output(key: String, kind: String) -> bool:
 
 
 func start() -> void:
+	settle()
 	_stop = false
 	for i in mini(WORKERS, _jobs.size()):
 		_tasks.append(WorkerThreadPool.add_task(_work.bind(i), false, "Pictures"))
@@ -106,11 +108,26 @@ func is_running() -> bool:
 	return not _tasks.is_empty()
 
 
+func stop_soon() -> void:
+	if _tasks.is_empty():
+		return
+	_stop = true
+	_retiring.append_array(_tasks)
+	_tasks.clear()
+
+
+func settle() -> void:
+	for task in _retiring:
+		WorkerThreadPool.wait_for_task_completion(task)
+	_retiring.clear()
+
+
 func stop() -> void:
 	_stop = true
 	for task in _tasks:
 		WorkerThreadPool.wait_for_task_completion(task)
 	_tasks.clear()
+	settle()
 	save()
 
 

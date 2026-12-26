@@ -270,6 +270,7 @@ func _say_lit(rows: PackedStringArray) -> void:
 
 ## Comparing thousands of files takes a moment, so it happens on the side.
 func _start_preparing() -> void:
+	prepare.settle()
 	_planning = WorkerThreadPool.add_task(prepare.plan.bind(library.games), false, "Compare pictures")
 
 
@@ -559,7 +560,7 @@ func _play(_game: Game, version: Dictionary) -> void:
 	_window_was = Rect2i(get_window().position, get_window().size)
 	_pictures_wait = prepare.is_running()
 	if _pictures_wait:
-		prepare.stop()
+		prepare.stop_soon()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if _cabinet else Input.MOUSE_MODE_VISIBLE
 	if not runner.send(Launch.line(plan)):
 		_over(0, "Game did not open. Press Start to retry.")
