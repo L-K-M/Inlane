@@ -64,6 +64,7 @@ func _run() -> void:
 	_controller()
 	_sparse()
 	_related()
+	_reading_and_saves()
 	await _app()
 	await _playing()
 	await _dressing_up()
@@ -639,7 +640,10 @@ func _app() -> void:
 	check(app.sheet.is_open(), "start opens the table")
 	app.act("next")
 	app.act("launch")
-	same([app.view, app.sheet.is_open()], [Views.LETTERS, true], "other buttons do nothing on an open table")
+	same([app.view, app.sheet.reading, app.may_rest()], [Views.LETTERS, true, false], "Launch opens Details and blocks idle")
+	app.act("start")
+	check(app.sheet.reading and not app.sheet.busy, "Start never passes through Details")
+	app.act("exit")
 	same(app.sheet.choices().size(), 2, "no maker and no year, no such choices")
 	same(app.sheet.choice, 0, "tilt has only one version here")
 	app.act("exit")
@@ -959,7 +963,7 @@ func _playing() -> void:
 	same([asked.size(), app.sheet.problem], [2, ""], "and tries again")
 	var said := []
 	app.says.connect(func(rows): said.append(" ".join(rows)))
-	app.played(app.sheet.game.versions[0], 20)
+	app.played(app.sheet.game.versions[0], 44)
 	same([app.sheet.after, said], [0, []], "a short look is no game")
 	app.act("start")
 	app.sheet.choice = 1
@@ -1568,3 +1572,44 @@ func _related() -> void:
 	check(app.problem and not app.wall.visible and not app.console.visible, "empty library on restoration")
 	app.art.free()
 	app.free()
+
+func _reading_and_saves() -> void:
+	var store := Store.new(folder.path_join("missing/cannot-save.cfg"))
+	var library := _open()
+	var one := _game(library, "Table 1")
+	var two := _game(library, "Table 2")
+	check(store.set_favourite(one, true) != OK and not one.favourite, "failed write keeps model")
+	store._path = folder.path_join("second-save.cfg")
+	same(store.set_favourite(two, true), OK, "next write works")
+	var reloaded := _open()
+	Store.new(store._path).apply(reloaded.games)
+	check(not _game(reloaded, "Table 1").favourite and _game(reloaded, "Table 2").favourite, "no ghost after restart")
+	var sheet := Sheet.new()
+	one.title = "Farside Speedway and the Lost Machines of the Northern Coast Special Edition"
+	one.scores = [{"name": "É".repeat(100), "score": 987654321012345}]
+	for i in 3:
+		one.versions.append(one.versions[0].merged({"engine": "Program " + str(i)}, true))
+	sheet.open(one, Rect2())
+	sheet.turn(-1)
+	sheet.step(1)
+	sheet.advice = "Watch the left ramp. ".repeat(120) + "End of note."
+	for large in [false, true]:
+		sheet.large_print = large
+		sheet.read_details("Unabridged section")
+		var text := ""
+		for page in sheet.details.pages:
+			for row in page:
+				text += row + " "
+				check(Look.width(Look.MEDIUM, row, sheet.details.scale * 42) <= 960, "measured Details row")
+		check("Edition" in text and "Unabridged section" in text and "End of note." in text and "Program 2" in text and "987,654,321,012,345" in text, "all overflow text and scores")
+		sheet.details.step(1000)
+		check(sheet.details.page > 0 and sheet.details.page == sheet.details.pages.size() - 1, "last page clamps")
+		sheet.details.step(-1000)
+		same(sheet.details.page, 0, "first page clamps")
+		sheet.read_details("")
+		same([sheet.choice, sheet.version_at], [1, 3], "retains action and version")
+	sheet.ask = func(_version): return "Game starter stopped. Restart Inlane."
+	sheet.choice = 0
+	sheet.revalidate()
+	same(sheet.choices()[sheet.choice].id, Sheet.BACK, "lost runner removes Play safely")
+	sheet.free()

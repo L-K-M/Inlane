@@ -67,6 +67,7 @@ var _in_front := func() -> bool: return get_window().has_focus()
 var _pictures_wait := false
 ## Why no table can be started at all, or "".
 var _no_play := ""
+var _missing := {}
 var _menu := []
 ## Where the playfield window was before a game.
 var _window_was := Rect2i()
@@ -133,7 +134,7 @@ func _ready() -> void:
 		runner.open("", _menu)
 	app.can_play = runner.is_open()
 	if not app.can_play:
-		_no_play = "Tables can't be started, because a part of Inlane is missing: %s" % Runner.HELPER
+		_no_play = "Game starter missing. Reinstall Inlane."
 	_apply_settings()
 	_open_screens(_cabinet)
 	# The lamps come on, as on a machine that has just been switched on.
@@ -441,9 +442,11 @@ func _launch(pressed: bool) -> void:
 			_end_rest(false)
 		elif app.ball.flying:
 			app.act("launch")
+		elif app.leaving.visible or app.sheet.busy or app.problem:
+			return
 		else:
 			_launch_at = Time.get_ticks_msec()
-			app.console.pressed = true
+			app.console.pressed = not app.sheet.is_open()
 			app.console.queue_redraw()
 	elif _launch_at >= 0:
 		var held := Time.get_ticks_msec() - _launch_at
@@ -456,7 +459,7 @@ func _launch(pressed: bool) -> void:
 
 
 func _hold_launch() -> void:
-	if _launch_at >= 0 and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
+	if _launch_at >= 0 and not app.sheet.is_open() and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
 		app.pull(_launch_pull(Time.get_ticks_msec() - _launch_at))
 
 
@@ -481,10 +484,30 @@ func _finish_planning() -> void:
 func _refusal(version: Dictionary) -> String:
 	if _no_play:
 		return _no_play
-	return Launch.plan(version, library.settings).get("problem", "")
+	if History.name_of(version) in _missing:
+		return "Program missing. Choose another table."
+	var reason: String = Launch.plan(version, library.settings).get("problem", "")
+	if not reason:
+		return ""
+	if reason.begins_with("The table file is missing"):
+		return "Table file missing. Choose another table."
+	if "no program" in reason:
+		return "No program set in PinballX. Choose another table."
+	return "Table unavailable. Choose another table."
 
 
 func _play(_game: Game, version: Dictionary) -> void:
+	# Recheck right before sending. A file or the helper can disappear on the sheet.
+	var plan := Launch.plan(version, library.settings)
+	if "problem" in plan or not runner.is_open():
+		print("Launch refused: ", plan.get("problem", "Runner unavailable"))
+		if not runner.is_open():
+			_cannot("Game starter stopped. Restart Inlane.")
+		app.sheet.busy = ""
+		app.sheet.revalidate()
+		if not app.sheet.refusal:
+			app.sheet.problem = "Version unavailable. Choose another version."
+		return
 	_version = version
 	_game_open = true
 	# From now on nobody hears when a button is let go.
@@ -495,8 +518,8 @@ func _play(_game: Game, version: Dictionary) -> void:
 	if _pictures_wait:
 		prepare.stop()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if _cabinet else Input.MOUSE_MODE_VISIBLE
-	if not runner.send(Launch.line(Launch.plan(version, library.settings))):
-		_over(0, "%s could not be started. Try once more." % version.engine)
+	if not runner.send(Launch.line(plan)):
+		_over(0, "Game did not open. Press Start to retry.")
 
 
 func _on_runner(event: PackedStringArray) -> void:
@@ -507,16 +530,17 @@ func _on_runner(event: PackedStringArray) -> void:
 		"closing":
 			_say_busy("Closing")
 		"ended":
-			_over(event[1].to_int(), _reason(event[2]))
+			if _game_open:
+				_over(event[1].to_int(), _reason(event[2]))
 		"lost":
-			_cannot("Tables can't be started, because a part of Inlane has stopped. Leave and open Inlane again.")
+			_cannot("Game starter stopped. Restart Inlane.")
 			if _game_open:
 				_over(0, "Inlane lost track of this table.")
 			elif app.leaving.visible:
 				app.stay("Inlane lost its connection. Press Exit to stay here.")
 		"took":
 			if event.size() > 1:
-				_cannot("Tables can't be started, because PinballX is still open. Restart the PC.")
+				_cannot("PinballX is still open. Restart the PC.")
 		"pinballx":
 			match event[1]:
 				"failed":
@@ -531,6 +555,8 @@ func _on_runner(event: PackedStringArray) -> void:
 func _cannot(reason: String) -> void:
 	_no_play = reason
 	app.can_play = false
+	if app.sheet.is_open():
+		app.sheet.revalidate()
 
 
 func _say_busy(text: String) -> void:
@@ -541,15 +567,16 @@ func _say_busy(text: String) -> void:
 
 
 func _reason(how: String) -> String:
-	match how.get_slice(" ", 0):
-		"missing":
-			return "%s could not be started (Windows error %s)." % [_version.engine, how.get_slice(" ", 1)]
-		"never":
-			return "%s did not open. Try once more." % _version.engine
-		"early":
-			return "%s closed before the table was ready." % _version.engine
-		"stuck":
-			return "%s does not close. Restart the PC if it stays on the screen." % _version.engine
+	var result := how.get_slice(" ", 0)
+	if result in ["missing", "never", "early", "stuck"]:
+		print("Runner: ", _version.engine, " ", how)
+		if result == "stuck":
+			return "Game still open. Restart the PC if it stays on screen."
+		if how in ["missing 2", "missing 3"]:
+			_missing[History.name_of(_version)] = true
+			app.sheet.revalidate()
+			return "Program missing. Choose another table." if app.sheet.refusal else "Program missing. Choose another version."
+		return "Game did not open. Press Start to retry."
 	return ""
 
 
@@ -559,6 +586,8 @@ func _over(seconds: int, reason: String) -> void:
 	_exit_after = Time.get_ticks_msec() + EXIT_REST
 	OS.low_processor_usage_mode_sleep_usec = ProjectSettings.get_setting("application/run/low_processor_mode_sleep_usec")
 	app.played(_version, seconds, reason)
+	if app.sheet.refusal == reason:
+		app.sheet.problem = ""
 	_place_screens()
 	if _cabinet:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

@@ -197,6 +197,17 @@ func act(action: String) -> bool:
 		ball.stop()
 		_land()
 		return false
+	if sheet.reading:
+		let_go()
+		match action:
+			"exit", "launch":
+				sheet.reading = false
+			"up", "left", "spin_left", "slide_left":
+				sheet.details.step(-1)
+			"down", "right", "spin_right", "slide_right":
+				sheet.details.step(1)
+		sheet.queue_redraw()
+		return false
 	if action == "exit":
 		_exit()
 		return true
@@ -414,10 +425,15 @@ func _dim(delta: float) -> void:
 
 func _act_on_sheet(action: String) -> void:
 	match action:
-		"left", "spin_left", "slide_left":
+		"launch":
+			let_go()
+			sheet.read_details(Views.NAMES[view] + "  ·  " + wall.sections[wall.section()].name)
+		"left", "spin_left":
 			sheet.step(-1)
-		"right", "spin_right", "slide_right":
+		"right", "spin_right":
 			sheet.step(1)
+		"slide_left", "slide_right":
+			sheet.slide(1 if action == "slide_right" else -1)
 		"up":
 			sheet.climb(-1)
 		"down":
@@ -429,6 +445,8 @@ func _act_on_sheet(action: String) -> void:
 		"start":
 			let_go()
 			var chosen: Dictionary = sheet.choices()[sheet.choice]
+			if not chosen.enabled:
+				return
 			sheet.problem = ""
 			if chosen.id == Sheet.PLAY:
 				_forget_game()
@@ -448,9 +466,8 @@ func _choose(id: int) -> void:
 			sheet.close(wall.lit_rect())
 		Sheet.FAVOURITE:
 			if store.set_favourite(game, not game.favourite) != OK:
-				game.favourite = not game.favourite
-				sheet.problem = "The favourite could not be saved."
-			sheet.queue_redraw()
+				sheet.problem = "Favourite unchanged. Try again."
+			sheet.rebuild(Sheet.FAVOURITE)
 			_refill()
 		Sheet.MAKER, Sheet.DECADE:
 			var target := Views.MAKERS if id == Sheet.MAKER else Views.DECADES
@@ -492,7 +509,7 @@ func played(version: Dictionary, seconds: int, reason := "") -> void:
 		if not history.add(game, version, seconds):
 			sheet.problem = "This visit could not be saved in the play history."
 		_refill()
-	sheet.queue_redraw()
+	sheet.rebuild()
 
 
 func _forget_game() -> void:
@@ -507,7 +524,7 @@ func is_resting() -> bool:
 
 
 func may_rest() -> bool:
-	return problem.is_empty() and sheet.busy.is_empty() and not leaving.waiting and _held == 0 and not is_pulled() and not ball.flying
+	return not sheet.reading and problem.is_empty() and sheet.busy.is_empty() and not leaving.waiting and _held == 0 and not is_pulled() and not ball.flying
 
 
 ## Nobody is there, and the cabinet becomes another table as soon as both pictures are read.

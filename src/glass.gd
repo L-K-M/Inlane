@@ -13,10 +13,6 @@ const STRIP := 1660.0
 ## Pictures at least this wide leave room for the title and the scores below them.
 const WIDE := 1.45
 const WIDE_HEIGHT := 1080.0
-const MONTHS := [
-	"January", "February", "March", "April", "May", "June", "July",
-	"August", "September", "October", "November", "December",
-]
 ## Wait this long before loading, so that running along the wall stays smooth.
 const PAUSE := 0.14
 ## Bulbs do not light together. Seconds until each one starts.
@@ -201,7 +197,7 @@ func _draw_panel(alone: bool) -> void:
 	var y := 1372.0
 	if not scores.is_empty():
 		_draw_scores(scores, Vector2(MARGIN + left + 80, y), room - left - 80)
-	Look.line(self, Look.MEDIUM, Look.clipped(Look.MEDIUM, _history(), left, 48), Vector2(MARGIN, y), Look.fitted(Look.MEDIUM, _history(), left, 62, 48), Look.TEXT)
+	Look.line(self, Look.MEDIUM, Look.clipped(Look.MEDIUM, _game.play_history(), left, 48), Vector2(MARGIN, y), Look.fitted(Look.MEDIUM, _game.play_history(), left, 62, 48), Look.TEXT)
 	var programs := _programs(_game.engines(), left)
 	for row in programs.rows:
 		y += 80
@@ -283,17 +279,6 @@ static func _turned(from: float, to: float, dark: float, light: float) -> Gradie
 	texture.gradient.set_offset(0, from)
 	texture.gradient.set_offset(1, to)
 	return texture
-
-
-func _history() -> String:
-	if _game.last_played == 0:
-		return "Never played"
-	var date := Time.get_date_dict_from_unix_time(_game.last_played)
-	var times := _game.history()
-	var day := "%d %s %d" % [date.day, MONTHS[date.month - 1], date.year]
-	if _game.starts == 1:
-		return "Played once on " + day
-	return times.left(1).to_upper() + times.substr(1) + ", last on " + day
 
 
 ## Beside the scores there is only room for about two programs. More of them

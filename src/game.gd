@@ -2,6 +2,11 @@ extends RefCounted
 ## One table on the wall. The same table in several programs is one game with
 ## several versions.
 
+const MONTHS := [
+	"January", "February", "March", "April", "May", "June", "July",
+	"August", "September", "October", "November", "December",
+]
+
 var id := ""
 var title := ""
 var sort_key := ""
@@ -56,3 +61,14 @@ func history() -> String:
 	if last_played == 0:
 		return "never played"
 	return "played once" if starts == 1 else "played %d times" % starts
+
+
+func play_history() -> String:
+	if last_played == 0:
+		return "Never played"
+	var date := Time.get_date_dict_from_unix_time(last_played)
+	var times := history()
+	var day := "%d %s %d" % [date.day, MONTHS[date.month - 1], date.year]
+	if starts == 1:
+		return "Played once on " + day
+	return times.left(1).to_upper() + times.substr(1) + ", last on " + day

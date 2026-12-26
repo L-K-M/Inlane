@@ -2,6 +2,7 @@ extends Control
 ## An opened table: its playfield fills the whole screen, life size, with the
 ## choices on the apron where a real table has its cards.
 
+const Details := preload("res://src/details.gd")
 const Game := preload("res://src/game.gd")
 const Art := preload("res://src/art.gd")
 const Look := preload("res://src/look.gd")
@@ -14,12 +15,16 @@ const ROW := Rect2(28, 1774, 1024, 76)
 const LOGO := Rect2(90, 260, 900, 900)
 const TITLE_Y := 1526.0
 const FACTS_Y := 1592.0
-const EXIT_Y := 1886.0
+const EXIT_Y := 1882.0
 ## The owner's note: how wide a row is, and how many rows there are at most.
 const NOTE_ROOM := 700.0
 const NOTE_ROWS := 3
 enum { PLAY, BACK, FAVOURITE, MAKER, DECADE }
 
+var reading := false
+var details := Details.new()
+var large_print := false
+var _choices: Array[Dictionary] = []
 var art: Art
 var game: Game
 var peers := {}
@@ -55,6 +60,7 @@ var still := false
 
 
 func open(new_game: Game, from: Rect2) -> void:
+	reading = false
 	game = new_game
 	_from = from
 	_wanted = 1.0
@@ -65,7 +71,14 @@ func open(new_game: Game, from: Rect2) -> void:
 	after = 0
 	idle = false
 	_coming = null
+	revalidate(false)
+
+
+func revalidate(keep_focus := true) -> void:
+	var selected := _playable[version_at] if keep_focus and _playable else {}
+	var focus := int(_choices[choice].id) if keep_focus and _choices else -1
 	_playable.clear()
+	refusal = ""
 	for version in game.versions:
 		var reason: String = ask.call(version)
 		if reason.is_empty():
@@ -74,9 +87,27 @@ func open(new_game: Game, from: Rect2) -> void:
 			refusal = reason
 	if not _playable.is_empty():
 		refusal = ""
-	choice = 0
-	version_at = _latest()
+	version_at = _playable.find(selected) if selected in _playable else _latest()
 	_find_advice()
+	rebuild(focus)
+
+
+func program() -> String:
+	if _playable.is_empty():
+		return ""
+	var version := _playable[version_at]
+	var name_: String = version.engine
+	if version.get("note", ""):
+		name_ += ", " + version.note
+	if _playable.size() > 1:
+		name_ += "  ·  Version %d of %d" % [version_at + 1, _playable.size()]
+	return name_
+
+
+func read_details(section: String) -> void:
+	reading = not reading
+	if reading:
+		details.prepare(game, section, program(), advice, problem if problem else refusal, large_print)
 	queue_redraw()
 
 
@@ -113,6 +144,7 @@ func keep() -> void:
 
 ## The picture shrinks back to where the table is now.
 func close(to: Rect2) -> void:
+	reading = false
 	_coming = null
 	_from = to
 	_wanted = 0.0
@@ -129,19 +161,40 @@ func settle() -> void:
 
 
 func choices() -> Array[Dictionary]:
+	return _choices
+
+
+func rebuild(focus := -1) -> void:
 	var list: Array[Dictionary] = []
 	if _playable.is_empty():
 		# So that Start twice, which plays any other table, does no harm here.
 		list.append({"id": BACK, "row": 1, "lines": ["Back to the wall"]})
 	else:
-		list.append({"id": PLAY, "row": 0, "lines": ["PLAY"], "version": _playable[version_at]})
+		list.append({"id": PLAY, "row": 0, "lines": ["SHOOT AGAIN" if after else "PLAY"], "version": _playable[version_at]})
 	list.append({"id": FAVOURITE, "row": 1, "lines": ["Remove favourite" if game.favourite else "Add to favourites"]})
 	var related: Dictionary = peers.get(game.id, {})
 	if Views.MAKERS in related:
 		list.append({"id": MAKER, "row": 1, "lines": ["Next by " + game.maker]})
 	if Views.DECADES in related:
 		list.append({"id": DECADE, "row": 1, "lines": ["Next from the " + Views.decade_name(game)]})
-	return list
+	choice = 0
+	for i in list.size():
+		var item := list[i]
+		item.box = _box(i, list)
+		item.enabled = true
+		item.label = item.lines[0]
+		item.description = program() if item.id == PLAY else item.label
+		if Look.width(Look.SEMIBOLD, item.label, 32) > item.box.size.x - 24:
+			if item.id == MAKER:
+				item.label = "Same maker"
+			elif item.id == DECADE:
+				item.label = "Same decade"
+			else:
+				item.label = Look.clipped(Look.SEMIBOLD, item.label, item.box.size.x - 24, 32)
+		if item.id == focus:
+			choice = i
+	_choices = list
+	queue_redraw()
 
 
 ## Another program or author of the same table.
@@ -151,7 +204,8 @@ func turn(by: int) -> bool:
 	version_at = posmod(version_at + by, _playable.size())
 	choice = 0
 	_find_advice()
-	queue_redraw()
+	problem = ""
+	rebuild()
 	return true
 
 
@@ -167,12 +221,19 @@ func climb(by: int) -> bool:
 	var places := range(list.size()).filter(func(i): return list[i].row == row)
 	if places.is_empty():
 		return false
-	var here := _box(choice, list).get_center().x
+	var here: float = list[choice].box.get_center().x
 	var best: int = places[0]
 	for i in places:
-		if absf(_box(i, list).get_center().x - here) < absf(_box(best, list).get_center().x - here):
+		if absf(list[i].box.get_center().x - here) < absf(list[best].box.get_center().x - here):
 			best = i
 	return _to(best)
+
+
+func slide(by: int) -> bool:
+	var at := choice + by
+	if at < 0 or at >= _choices.size() or _choices[at].row != _choices[choice].row:
+		return false
+	return _to(at)
 
 
 func _to(new_choice: int) -> bool:
@@ -210,6 +271,10 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if reading:
+		modulate.a = 1.0
+		details.draw(self)
+		return
 	if game == null or amount <= 0.0:
 		return
 	modulate.a = amount if still else 1.0
@@ -310,38 +375,49 @@ func _draw_buttons(fade: float) -> void:
 	if idle:
 		_draw_idle(fade)
 		return
-	Look.key(self, "EXIT", Vector2(MARGIN, EXIT_Y), 30, 0, fade)
-	var beside := MARGIN + Look.key_width("EXIT", 30) + 14
-	Look.line(self, Look.SEMIBOLD, "ends the game and brings you back here" if busy else "back to the wall", Vector2(beside, EXIT_Y), 34, Color(Look.letters, fade))
 	if busy:
+		Look.key(self, "EXIT", Vector2(MARGIN, EXIT_Y), 32, 0, fade)
+		Look.line(self, Look.SEMIBOLD, "ends the game and brings you back here", Vector2(MARGIN + Look.key_width("EXIT") + 12, EXIT_Y), 34, Color(Look.letters, fade))
 		Look.line(self, Look.lamp(900), busy.to_upper(), Vector2(MARGIN, 1690), 104, Color(Look.letters, fade))
 		if patience:
 			Look.line(self, Look.MEDIUM, patience, Vector2(MARGIN, 1786), 42, Color(Look.faint, fade))
 		return
-	var list := choices()
-	for i in list.size():
-		var box := _box(i, list)
-		Look.choice(self, box, i == choice, fade)
-		if list[i].id == PLAY:
-			_draw_play(box, list[i].version, i == choice, fade)
+	_footer(fade)
+	for i in _choices.size():
+		var item := _choices[i]
+		var box: Rect2 = item.box
+		if item.id == PLAY or i == choice:
+			Look.choice(self, box, i == choice, fade)
+		if item.id == PLAY:
+			_draw_play(box, item.version, i == choice, fade)
 		else:
-			var text: String = list[i].lines[0]
-			var room := box.size.x - 24
-			if Look.width(Look.SEMIBOLD, text, 32) > room:
-				if list[i].id == MAKER:
-					text = "Same maker"
-				elif list[i].id == DECADE:
-					text = "Same decade"
-				else:
-					text = Look.clipped(Look.SEMIBOLD, text, room, 32)
-			Look.line(self, Look.SEMIBOLD, text, Vector2(box.position.x + 12, box.get_center().y), Look.fitted(Look.SEMIBOLD, text, room, 40, 32), Color(Look.on_choice(i == choice), fade), HORIZONTAL_ALIGNMENT_CENTER, room)
+			if i > 0 and _choices[i-1].row == item.row:
+				draw_rect(Rect2(box.position.x - 9, box.get_center().y - 18, 2, 36), Color(Look.faint, fade))
+			var points := Look.fitted(Look.SEMIBOLD, item.label, box.size.x - 24, 40, 32)
+			Look.line(self, Look.SEMIBOLD, item.label, Vector2(box.position.x, box.get_center().y), points, Color(Look.on_choice(i == choice), fade), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	if _playable.is_empty():
 		Look.alarm(self, refusal, PLAY_ROW.position, PLAY_ROW.size.x, fade)
 
 
+func _footer(fade: float) -> void:
+	var pairs := [["", "Flippers choose"], ["START", "Select"], ["LAUNCH", "Details"], ["EXIT", "Wall"]]
+	var room := ROW.size.x
+	for pair in pairs:
+		room -= Look.width(Look.SEMIBOLD, pair[1], 34)
+		if pair[0]:
+			room -= Look.key_width(pair[0]) + 12
+	var x := MARGIN
+	for pair in pairs:
+		if pair[0]:
+			Look.key(self, pair[0], Vector2(x, EXIT_Y), 32, 0, fade)
+			x += Look.key_width(pair[0]) + 12
+		Look.line(self, Look.SEMIBOLD, pair[1], Vector2(x, EXIT_Y), 34, Color(Look.letters, fade))
+		x += Look.width(Look.SEMIBOLD, pair[1], 34) + room / 3
+
+
 func _draw_play(box: Rect2, version: Dictionary, lit: bool, fade: float) -> void:
 	var ink := Color(Look.on_choice(lit), fade)
-	var verb := "SHOOT AGAIN" if after else "PLAY"
+	var verb: String = _choices[0].label
 	var middle := box.get_center().y
 	Look.line(self, Look.lamp(900), verb, Vector2(box.position.x + 36, middle), 104, ink)
 	var x := box.position.x + 68 + Look.width(Look.lamp(900), verb, 104)
@@ -354,8 +430,8 @@ func _draw_play(box: Rect2, version: Dictionary, lit: bool, fade: float) -> void
 	where = Look.clipped(Look.SEMIBOLD, where, room, 32)
 	Look.line(self, Look.SEMIBOLD, where, Vector2(x, middle - (26 if several else 0)), Look.fitted(Look.SEMIBOLD, where, room, 44, 32), ink)
 	if several:
-		Look.key(self, "TILT", Vector2(x, middle + 30), 28, -1, fade, lit)
-		x += Look.key_width("TILT", 28, true) + 8
-		Look.key(self, "TILT", Vector2(x, middle + 30), 28, 1, fade, lit)
-		x += Look.key_width("TILT", 28, true) + 14
+		Look.key(self, "TILT", Vector2(x, middle + 30), 32, -1, fade, lit)
+		x += Look.key_width("TILT", 32, true) + 8
+		Look.key(self, "TILT", Vector2(x, middle + 30), 32, 1, fade, lit)
+		x += Look.key_width("TILT", 32, true) + 14
 		Look.line(self, Look.MEDIUM, "version %d of %d" % [version_at + 1, _playable.size()], Vector2(x, middle + 30), 36, ink)

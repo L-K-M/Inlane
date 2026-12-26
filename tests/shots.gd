@@ -55,6 +55,21 @@ func _run() -> void:
 				push_warning("Pictures still loading for " + action)
 			field.get_texture().get_image().save_png(args[2].path_join(action.substr(5) + "-playfield.png"))
 			back.get_texture().get_image().save_png(args[2].path_join(action.substr(5) + "-backglass.png"))
+		elif action.begins_with("id:"):
+			var target := app._by_id(action.substr(3))
+			if not target:
+				printerr("FAIL unknown id ", action)
+				quit(1)
+				return
+			app.show_view(app.view, target)
+		elif action == "details":
+			app.act("launch")
+		elif action.begins_with("frame:"):
+			var fields := action.split(":")
+			for i in int(fields[1]):
+				await process_frame
+			field.get_texture().get_image().save_png(args[2].path_join(fields[2] + "-playfield.png"))
+			back.get_texture().get_image().save_png(args[2].path_join(fields[2] + "-backglass.png"))
 		elif action.begins_with("go:"):
 			for game in library.games:
 				if game.title.to_lower().begins_with(action.substr(3).replace("_", " ")):

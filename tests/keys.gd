@@ -61,8 +61,19 @@ func _run() -> void:
 	same(app.sheet.is_open(), false, "repeated key is ignored")
 	tap(KEY_1)
 	same(app.sheet.is_open(), true, "start")
+	key(KEY_SPACE, true)
+	main._launch_at -= 550
+	key(KEY_SPACE, false)
+	same(app.sheet.reading, false, "long Launch on a sheet does nothing")
+	tap(KEY_SPACE)
+	tap(KEY_1)
+	same([app.sheet.reading, app.sheet.busy], [true, ""], "Details blocks Start")
 	tap(KEY_Q)
-	same(app.sheet.is_open(), false, "exit closes the table")
+	same([app.sheet.reading, app.sheet.is_open()], [false, true], "Exit closes only Details")
+	key(KEY_SPACE, true)
+	tap(KEY_Q)
+	key(KEY_SPACE, false)
+	same([app.sheet.is_open(), app.view], [false, 0], "pending Launch is consumed at a transition")
 	await _controller(app)
 	for i in Views.NAMES.size():
 		tap(KEY_SPACE)
@@ -381,5 +392,11 @@ func _playing(app: Control) -> void:
 	tap(KEY_Q)
 	same(app.sheet.is_open(), true, "a late press of exit does nothing")
 	await create_timer(1.7).timeout
+	tap(KEY_1)
+	tap(KEY_1)
+	same(app.sheet.busy, "Starting", "a fresh Start plays again")
+	await create_timer(0.9).timeout
+	same([app.sheet.busy, game.starts], ["", starts + 2], "one return per launch")
+	await create_timer(1.6).timeout
 	tap(KEY_Q)
 	same(app.sheet.is_open(), false, "and then it closes the table")

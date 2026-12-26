@@ -21,6 +21,12 @@ func apply(games: Array[Game]) -> void:
 
 
 func set_favourite(game: Game, on: bool) -> Error:
-	game.favourite = on
+	var before: Variant = _file.get_value("favourites", game.id) if _file.has_section_key("favourites", game.id) else null
 	_file.set_value("favourites", game.id, on)
-	return History.write_safely(_path, _file.encode_to_text())
+	var result := History.write_safely(_path, _file.encode_to_text())
+	if result == OK:
+		game.favourite = on
+	else:
+		# null removes a previously absent override, preserving PinballX's default.
+		_file.set_value("favourites", game.id, before)
+	return result
