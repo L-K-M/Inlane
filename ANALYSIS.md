@@ -1,280 +1,135 @@
-# Inlane — Analysis and Future Work
+# Inlane · Future work
 
-Review of Inlane 0.6.1 (commit 42d9c9a). A Godot 4.7 virtual pinball cabinet frontend
-with a native Windows runner. All of `src/` (~30 GDScript files), `native/runner.cpp`
-(801 lines), `project.godot`, documentation, and the test suite were read in full.
+Inlane runs on a Windows pinball cabinet. A player should be able to walk up with a title in mind, light that machine in seconds, tell which version Start will play and find the way back without a keyboard. Start by timing [launch during picture preparation](#give-start-priority-over-artwork-preparation) and [the first plunger pull](#keep-the-first-plunger-pull-responsive). For a navigation project, compare [keyboard search](#jump-to-a-title-with-an-attached-keyboard) with [finding a game using the flippers](#find-a-title-with-a-few-flipper-taps).
 
-This document contains high-quality, shovel-ready ideas for future work. Items marked
-**Done** have been submitted as pull requests. Everything else is available for
-implementation.
+This list covers open work. The [earlier review record](https://github.com/L-K-M/Inlane/blob/6524f9a189415dd1e280c1d2a622a401db231bad/ANALYSIS.md) retains the original estimates, submitted changes and file references. Check current main before taking an item. Several improvements to the same surfaces were proposed independently.
 
----
+## What to preserve
 
-## Done (submitted as PRs)
+- Keep one machine across versions, one PLAY action and two Starts from the wall. Program names belong on the sheet. Keep PinballX files read-only and the playfield usable by itself.
+- Keep the cropped playfields, enamel apron, red location plate, amber focus and year reels. Borrow the quick navigation, legible hierarchy, predictable focus and recovery of a good desktop library. A standing player has flippers and a plunger.
+- Preserve typed GDScript, named thresholds such as `HOLD_LAUNCH`, `ROLL` and `STRAIGHT`, file headers and explanations of subtle algorithms. Document changed behaviour alongside its tests.
+- Follow [the cabinet design](docs/cabinet-index/README.md) and [test instructions](docs/how-it-works.md#development). At 0.6.1, `42d9c9a`, the main suite had 2,046 checks. Keep the dedicated plunger, idle, settings, sound, notes and native Windows tests. Use a disposable profile, generated art and a fake runner for launch and power tests.
+- Exercise keyboard, Windows UI Automation, reduced motion, night mode and 100% and 200% layouts. Compare both screens at desktop scale and rotated 1080p. Keep `Pace`, `calm.gdshader`, both flash tests and the rest test. Record measured changes separately from hardware hypotheses.
 
-| PR | Change | Files |
-|----|--------|-------|
-| #1 | Cache `Look.width()` results (bounded dictionary, cap 65536); binary search in `Look.fitted()` | `src/look.gd` |
-| #2 | Track `_first_visible` cell incrementally in `wall.gd` `_process()`; `_draw()` starts from it; add `index >= cells.size()` guard to `_wanted()` | `src/wall.gd` |
-| #3 | Add `_dimming` flag; only call `_dim()` from `_process()` when a dim animation is active | `src/app.gd` |
-| #6 | Add `has_note` flag to `Game`; `Notes.has()` method; paper card icon on wall tiles for tables with owner notes | `src/game.gd`, `src/notes.gd`, `src/main.gd`, `src/wall.gd` |
+## Launch and browsing latency
 
----
+### Give Start priority over artwork preparation
 
-## Remaining Performance Opportunities
+In `src/main.gd`, `_play` calls `Prepare.stop` on the UI thread before sending the runner a launch. The workers in `src/prepare.gd` can be inside synchronous ffmpeg extraction, and stop also serializes the entire index. Record input-to-runner time and frame gaps with cold MP4s, a warm cache and an artificially slow decoder. Prototype pausing new assignments immediately and draining outstanding jobs off the input path. Preserve a single writer, resume exactly once after a short game, and handle menu exit midway. Accept when launch no longer waits for the slowest decode and a restart recovers all completed pictures.
 
-### Glass backglass layout caching
-**Files:** `src/glass.gd`, `_draw()`, `_draw_panel()`, `_draw_strip()`
+### Keep the first plunger pull responsive
 
-The backglass redraws on every animation frame during bulb warm-up (~0.5s per table
-change) and reel spins. Each redraw recomputes text layout: `Look.fitted()`,
-`Look.clipped()`, `Look.width()` for title, maker, history, scores, and program list.
-The layout only depends on the game, not on the animation frame.
+`App.pools` and `_line_up` call `_can_be_suggested` across the catalogue. `Main._refusal` constructs launch commands and can probe disk for every VPX file. Seven headless calls to `App.pools` on an M4 Max with Godot 4.7.2 gave these medians for synthetic unplayed machines, each with one version. The timing excludes rendering, input handling and actual Windows storage.
 
-**Approach:** Cache the computed layout (font sizes, clipped strings, positions) keyed
-by game ID. Only re-measure when the game changes. The width cache (PR #1) makes
-individual measurements cheap, but the layout logic itself (calling `fitted()`,
-`clipped()`, `wrapped()`) still runs every frame. Separating layout computation from
-drawing would eliminate this.
+| Catalogue | 416 machines | 5,000 machines |
+|---|---:|---:|
+| FX3 with a configured executable | 1.66 ms | 20.10 ms |
+| Visual Pinball with missing files | 2.95 ms | 36.88 ms |
 
-**Effort:** Medium. **Impact:** Medium.
+Measure pull-to-highlight latency on a mixed cabinet and a slow volume. If it misses a frame, build availability incrementally from immutable inputs, refresh after failed starts and catalogue changes, and recheck on Play. Compare against a full scan for unavailable versions, favourites, repeat avoidance, an empty pool and recently restored files. Never put an invalid pick on the plate merely to meet a deadline.
 
-### Console `_index()` result caching
-**File:** `src/console.gd`, `_index()` (~line 70)
+### Refresh art already on display
 
-Called from `show_table()` on every wall movement. Does ~6 `Look.width()` calls plus
-`Look.clipped()` and two `Look.fitted()` calls. With the width cache (PR #1) these are
-cheap, but the result Dictionary is rebuilt every time. The inputs (`_names`, `_section`,
-`_place`) only change when the section or position changes.
+`Main._process` forgets missing files after preparation, but an existing texture in `Art._ready_ones` can outlive replacement or removal of its source. Return affected file IDs and kinds from planning and preparation. Invalidate derived crops, logo shadows and exposure with their parents. Discard obsolete in-flight results and redraw only dependent surfaces. Test replacing a warm tile, deleting a backglass with no jobs left, and finishing an old read after a new one. The stationary selection should update without a restart and go quiet again.
 
-**Approach:** Cache the result keyed by `(section, place.x, place.y, names_hash)`.
-Only recompute when the key changes.
+### Measure backglass layout work during warm-up
 
-**Effort:** Small. **Impact:** Low (diminished by PR #1).
+Medium impact, medium effort. In `src/glass.gd`, profile `_draw_panel` and `_draw_strip` during bulb warm-up and reel movement. Even with a string-width cache, fitting, clipping and wrapping the title, maker, history, scores and programs can repeat each frame. Cache the final sizes, lines and positions for the displayed game. Invalidate on changed history, a late picture that changes the available area, or a changed fact. Compare wide, portrait and absent art during a rapid reversal. The old picture must never acquire the new year.
 
-### Console title caching
-**File:** `src/console.gd`, `show_table()` (~line 52)
+### Reuse apron measurements where players actually revisit them
 
-`_title = Look.title(...)` is computed on every table change. It only depends on
-`game.title` and `game.favourite`. Could be cached per game ID.
+Low impact. Count calls and hits in `src/console.gd` with any width cache enabled before adding storage. Measure a sustained run, a reversal and a return from a sheet separately.
 
-**Effort:** Trivial. **Impact:** Low (diminished by PR #1).
+- **Section plate, small effort.** `_index()` rebuilds a dictionary with roughly six widths, clipping and two fits. Test reusing results for section, place, count and a section-list revision or names hash. As place changes on most steps, prefer caching stable neighbour geometry if full-result hits are rare. Try four-digit counts, one section and a renamed maker.
+- **Titles, trivial effort.** `show_table()` can reuse `Look.title` by ID, title, favourite state and available width. Keep the scanning face distinct. Compare before and after toggling the star on the longest title.
 
-### Art loader task polling
-**File:** `src/art.gd`, `_process()` (~line 80)
+### Reduce polling only where profiling warrants it
 
-Iterates all in-flight loading tasks (up to `AT_ONCE = 8`) every frame checking
-`WorkerThreadPool.is_task_completed()`. Could use a signal-based approach or check
-every Nth frame.
+Low impact. In `src/art.gd`, at most eight worker tasks need completion checks each frame. Compare a completion signal or less frequent polling with that baseline. Keep texture creation on the main thread, preserve the upload limit and avoid delaying the first visible tile. This is a small experiment.
 
-**Effort:** Small. **Impact:** Low (only 8 tasks).
+In `src/main.gd`, `_read_clock()` reads the system clock per frame before checking the minute. A one-second timer is a trivial alternative. Refresh immediately at startup and on resume. Check the night transition, idle clock and a system clock change, including across midnight. Require the same quiet rest samples and unchanged sound schedules.
 
----
+## Catalogue and launcher correctness
 
-## Remaining Bugs and Correctness
+### Identify title collisions before changing persistent IDs
 
-### `library.gd` `parse_date()` doesn't validate hour range
-**File:** `src/library.gd`, `parse_date()` (~line 200)
+`Titles.key` drops all characters outside ASCII letters and digits after limited transliteration. `Library._add` also uses a missing maker as a wildcard. Try unrelated Japanese titles with the same year, an all-punctuation name and two real makers preceded by an unnamed record. Inspect membership, scores, notes, favourites and picture IDs with the input order reversed. Define a conservative identity fallback and a migration for existing favourite keys before changing grouping. Preserve intentional Bally/Midway/Williams matches and avoid silently copying a favourite to two machines.
 
-Parses hour from the clock part but doesn't validate 0-23. An invalid hour like "25:00"
-would produce a wrong Unix timestamp. In practice PinballX writes valid times, but
-defensive validation would be cheap.
+### Verify process ownership before cleaning up a late launch
 
-**Effort:** Trivial. **Impact:** Low.
+In `native/runner.cpp`, by-name detection and `stop_late` can include a pre-existing process or one manually opened within the next two minutes. Build an isolated Windows test with two instances of `tests/fake_game.cpp` sharing a basename. Decide how to recognize Steam handing off to an existing instance. Track launch-time ownership and fail safely on ambiguity. Verify Q, failed launch, retry and a delayed child, with the unrelated instance left running. Keep real games and other people's processes out of the test.
 
-### `main.gd` `_read_clock()` could use a timer
-**File:** `src/main.gd`, `_process()` (~line 380)
+### Reject impossible play times from PinballX
 
-`_read_clock()` is called every frame but early-returns if the minute hasn't changed.
-Could be driven by a 1-second `Timer` node instead, reducing per-frame work.
+Low impact, trivial effort. In `src/library.gd` check `parse_date()` before constructing a timestamp. Reject 25:00, minute 60, malformed numbers and impossible dates. Retain the supported day-first 24-hour and month-first AM/PM inputs. Add tests for noon, midnight, leap day and invalid dates. An invalid record should leave the machine eligible for Never played and preserve its favourite flag.
 
-**Effort:** Trivial. **Impact:** Low.
+## Find, read and maintain the collection
 
----
+### Jump to a title with an attached keyboard
 
-## Missing Features
+High impact, medium effort for owners of large libraries. Add an explicit search key on the A to Z wall in `src/main.gd` and prefix selection in `src/app.gd`. A first letter seeks a populated section. Additional letters within a short interval narrow the title. Use the library's normalized sort keys. Reserve an explicit mode so Q and 1 can be typed without leaving or starting a machine. Keep immediate Shift flippers, Tilt, arrows, Tab and Backspace working in their usual contexts. Test repeated initials, a missing letter, no match, timeout, cancel, focus loss and both Shift settings.
 
-### Keyboard letter jump in A-to-Z view
-**Impact:** High. **Effort:** Medium.
+### Find a title with a few flipper taps
 
-Currently the only way to find a specific table among hundreds is to scroll with
-flippers/spinner or jump by section with Tilt. On an attached keyboard, typing a letter
-could jump directly to that letter's section in A-to-Z view. Typing multiple letters
-quickly could prefix-search.
+Prototype a prefix chooser in A to Z for collections with hundreds of machines under one letter. Use only populated next letters, offer a way to accept the current prefix, and preserve the ordinary short Tilt jump. Compare a held-button entry against a visible action using real players, since holds already repeat. Keep a one-press cancel back to the exact original position. Test a numeric title, accented spelling, a repeated title across years, and a single remaining result. Measure presses and mistakes against the existing spinner and Tilt route before choosing a binding.
 
-**Considerations:**
-- The cabinet is primarily button-controlled; this is a power-user/owner feature
-- Need to handle the existing keyboard input scheme (arrows, Tab, Backspace)
-- Should not interfere with Shift flippers or other keyboard shortcuts
-- Could be activated by holding a modifier or via a dedicated key
+### Back up favourites and history
 
-**Files to touch:** `src/main.gd` (`_input()`, `_key()`), possibly `src/app.gd`
+Medium impact, medium effort. Add a Cabinet action in `src/leave.gd` and a handler in `src/main.gd` backed by `store.gd` and `history.gd`. Write timestamped copies of the current profile into a known backups folder under `%APPDATA%\Inlane`. Consider a removable drive as an explicit destination for transfer. Never overwrite an earlier backup. Show the location on success or a recovery step on failure. Verify a round trip into a fresh profile, missing files, a full disk and interrupted writes.
 
-### Note indicator on wall tiles — Done (PR #6)
+### Set schedules with the cabinet buttons
 
-### Backup/export favourites and history
-**Impact:** Medium. **Effort:** Medium.
+Medium impact, large effort. Extend Display in `src/leave.gd`, `settings.gd` and `large.gd` with night and quiet hours, idle delay, interval and sleep. Show the active interval, cycle the focused value with left and right, confirm with Start and cancel with Exit. Make the meaning of equal endpoints, midnight crossing, zero timers and the minimum show interval visible. Test persistence, save failure, 200% text and returning to the original setting.
 
-Favourites and play history are stored in `%APPDATA%\Inlane\`. There's no way to
-export, backup, or transfer them to another cabinet.
+## Visual experiments
 
-**Approach:** Add a "Backup data" option in the Cabinet menu that writes a timestamped
-copy to a known location (e.g., a `backups/` subfolder or a USB drive if present).
+### Separate same-name machines at a glance
 
-**Files to touch:** `src/leave.gd` (menu), `src/main.gd` (handler), `src/store.gd`,
-`src/history.gd` (export logic)
+Low impact, small effort. In `src/wall.gd` try a corner year on A to Z tiles only when two distinct machines share a displayed title and the year helps distinguish them. Compare a remake beside its original against the current apron, Details and reel cues. Leave the favourite star clear, omit unknown years and remove the extra ink if players cannot choose faster.
 
-### Details page with artwork
-**Impact:** Low. **Effort:** Medium.
+### Compare a short sort transition
 
-The Details view (`details.gd`) shows only text. Could show the table's backglass or
-playfield image at the top, with text below. Or add a second page that shows artwork.
+Medium impact, small effort. Prototype a 150–200 ms fade of the wall in `App.show_view` when Launch changes order. Keep the apron, focus and input immediate. Skip it entirely for reduced motion or repeated input, and restore modulation if Cabinet opens halfway. Check the existing brightness cap and both rapid movement tests. Reject the effect if it hides the destination, adds visible delay or causes idle redraws.
 
-**Files to touch:** `src/details.gd`, `src/sheet.gd`
+### Let a single-screen player inspect the backglass
 
-### Settings schedules editable in UI
-**Impact:** Medium. **Effort:** Large.
+Low impact, medium effort. In `src/details.gd` and `src/sheet.gd`, compare a separate artwork page with a space above the text for a backglass or playfield. Prefer a separate page if a picture would displace the note or the selected program. Show only real art, never reflow a page on a late arrival, and keep text and screen-reader order stable. Test missing images, portrait and wide pictures, 200% and Exit to the prior choice.
 
-Night hours, idle timers, and quiet hours are only configurable by editing
-`settings.cfg` by hand. The Display menu only exposes text size, motion, and idle show
-on/off.
+### Replace the repeated large-print title with useful information
 
-**Approach:** Add schedule editing to the Display menu using hour-cycling controls
-(press left/right to change hour, Start to confirm). Complex on a button-only interface.
+With an unillustrated machine, `Large.wall` paints the same long name inside the amber frame and directly below. Try the year on the existing four reels or a measured rating with its source in the frame. Keep the full title below, avoid a made-up value for unrated and undated machines, and respect fast-scroll preview freezing. Compare Farside at 540 × 960 and rotated 1080p with a late image arrival. Re-run the rapid movement screen before adopting it.
 
-**Files to touch:** `src/leave.gd`, `src/settings.gd`, `src/large.gd`
+### Check the physical cabinet from the player's position
 
----
+Compare the bottom guide and score card in day and night modes on the rotated television, including overscan, reflections and 200% text. Try the real spinner, switch bounce and a plunger disconnect. With Narrator, check that a settled machine, a version change and a Details page each announce once. `Access.sync` currently appends the PLAY description to a prefix that already contains the program. Record actual speech before tuning that path. Keep cabinet photos and personal records private.
 
-## Visual and UX Polish
+## Cabinet personality
 
-### View transition crossfade
-**Impact:** Medium. **Effort:** Small.
+### Table of the day
 
-Switching wall views (My tables → A to Z → Decades → Makers → Ratings) via Launch is
-instant. A brief 150-200ms crossfade would feel more polished.
+Medium impact, small effort. Pick one playable machine using the local date and a stable signature of sorted machine IDs in `src/app.gd`. Try a small “Today” mark or a distinct frame on the wall, or introduce it on the idle backglass. Preserve the unique amber focus and avoid starting a game automatically. Test repeat launches, midnight, catalogue changes, an empty pool and an offline cabinet.
 
-**Considerations:**
-- Must respect `reduced_motion` setting
-- Should not trigger photosensitivity concerns (brief, one-time, low contrast)
-- Could fade `wall.modulate.a` down and up during `show_view()`
+### High score chase
 
-**Files to touch:** `src/app.gd` (`show_view()`)
+Medium impact, large effort. In `src/idle.gd`, `App._line_up`, `show_off` and `src/glass.gd`, occasionally feature a machine with real recorded scores. Reveal the top entries with its art and title, preserving the ordinary unplayed rotation, the clock and wake behaviour. Omit empty slots. Test long initials and scores, no data, reduced motion and Start during a changeover.
 
-### Year on tiles in A-to-Z view
-**Impact:** Low. **Effort:** Small.
+### A wildcard plunger zone
 
-In A-to-Z view, show the year on each tile (small, corner) to help distinguish remakes
-(e.g., "Star Wars" 1980 vs 1992 vs 2015).
+Medium impact, small initial experiment. The current axis is clamped at full travel. Reserve a narrow final band inside that range in `src/plunger.gd` for an opt-in wildcard that can include playable arcade games. Show its label and eligible count before release in both layouts. Update `App.pools`, `shoot`, `Console._draw_pull` and the accessible description together. Check zone boundaries, eased cancellation, simulated Launch, bounce, duplicate exclusions and sparse pools. Preserve easy access to Never played.
 
-**Caveat:** The design philosophy is "one clear thing per tile." Adding more per-tile
-info risks clutter. The year is already shown on the apron, backglass reels, and
-Details page. Consider carefully whether this adds value or noise.
+### Pinball passport
 
-**Files to touch:** `src/wall.gd` (`_draw_tile()`)
+Medium impact, medium effort. Count distinct machines played per maker or decade from the merged history. A spectator might see “47 of 132 Williams tables played” on the idle backglass, or the owner could open a progress view. Work in `src/history.gd`, `src/views.gd` and `src/glass.gd`. Count each machine once across versions and shortcuts, skip short visits and test a collection with no prior play.
 
----
+### Sound packages by era
 
-## Novel / Delightful Ideas
+Low impact, medium effort. Generate variations on the existing relay, chime and knocker in `tools/sounds.py`. Compare 1960s electromechanical, 1990s dot-matrix and modern machines. Make a set selectable in `src/settings.gd` and `src/sound.gd` with the current sounds as fallback. Match perceived level and keep the sound tests, quiet schedule, mute and in-game silence intact.
 
-### Table of the Day
-**Impact:** Medium. **Effort:** Small.
+### A hidden cabinet salute
 
-Deterministically pick one table per day (seeded by date) and highlight it on the wall
-with a special frame or badge. "Today's table: Medieval Madness." Encourages exploration
-and gives the cabinet personality.
+Low impact, small effort. Try the classic up, up, down, down, left, right, left, right sequence through the existing trackball or arrow events in `Main._input`. Consider a brief reel flourish, alternate sound or a hidden table if one is explicitly configured. Limit detection to the wall, expire incomplete sequences, and never swallow movement or trigger a launch. Honour reduced motion and quiet hours. Test accidental activation during ordinary browsing before keeping it.
 
-**Approach:**
-- Seed: `hash(date_string + library_signature)` → pick index
-- Show a small "TODAY" badge or distinct frame on the selected tile
-- Optionally show on backglass during idle
+### Let a group play a three-machine league night
 
-**Files to touch:** `src/app.gd`, `src/wall.gd`, possibly `src/glass.gd`
-
-### Attract mode high score chase
-**Impact:** Medium. **Effort:** Large.
-
-During idle, instead of just cycling through tables, show a "high score chase" —
-display the top scores from the cabinet's history on the backglass, rotating through
-tables that have recorded scores. Gives spectators something to watch and adds a
-competitive social element.
-
-**Files to touch:** `src/idle.gd`, `src/app.gd` (`show_off()`, `_line_up()`),
-`src/glass.gd`
-
-### Plunger force affects pick pool (wildcard zone)
-**Impact:** Medium. **Effort:** Small.
-
-Currently the plunger zones map to favourite/played/never-played pools. A harder pull
-(beyond the current max) could pick from a "wildcard" pool — completely random from all
-tables, including arcade games. Adds risk/reward to the plunger mechanic.
-
-**Files to touch:** `src/plunger.gd` (`ZONES`), `src/app.gd` (`pools()`, `shoot()`),
-`src/console.gd` (`_draw_pull()`)
-
-### Sound theme packages
-**Impact:** Low. **Effort:** Medium.
-
-The sounds are generated by `tools/sounds.py`. Allow theme packs — e.g., "1960s EM",
-"1990s DMD", "modern LED" — each with different chime/relay/knocker characters.
-Selectable in settings.
-
-**Files to touch:** `src/sound.gd`, `src/settings.gd`, `tools/sounds.py`
-
-### Pinball passport — collection completion tracking
-**Impact:** Medium. **Effort:** Medium.
-
-Track which tables have been played and show completion statistics: "You've played 47
-of 132 Williams tables." Display on the backglass during idle or in a dedicated
-statistics view. Appeals to completionist players.
-
-**Files to touch:** `src/history.gd`, `src/views.gd` (new view), `src/glass.gd`
-
-### Konami code easter egg
-**Impact:** Low. **Effort:** Small.
-
-Up-Up-Down-Down-Left-Right-Left-Right on the trackball/d-pad unlocks a hidden feature
-— maybe a secret table, a visual effect, or a sound package. Pure fun.
-
-**Files to touch:** `src/main.gd` (`_input()`), `src/app.gd`
-
----
-
-## Code Quality Strengths (preserve these)
-
-1. **Excellent documentation culture** — Every file has a header comment; complex
-   algorithms have detailed inline comments; `docs/` contains design rationale.
-2. **Strong test coverage** — `tests/run.gd` (1750 lines, 2046 checks) plus dedicated
-   tests for flash/photosensitivity, plunger physics, idle, settings, notes, Windows.
-3. **Photosensitivity is first-class** — `calm.gdshader`, `Pace` enum, `tests/flash.gd`.
-   This level of attention to photosensitive epilepsy prevention is rare.
-4. **Accessibility built in** — Windows UI Automation (`access.gd`), large print mode,
-   reduced motion, night mode, keyboard navigation.
-5. **Named constants** — Magic numbers are mostly extracted (e.g., `HOLD_LAUNCH`,
-   `ROLL`, `STRAIGHT`).
-6. **Consistent GDScript typing** — Most variables have explicit types.
-
----
-
-## Summary Table — Remaining Items by Impact/Effort
-
-| # | Item | Type | Effort | Impact |
-|---|------|------|--------|--------|
-| 1 | Keyboard letter jump in A-to-Z | Feature | Medium | High |
-| 2 | Glass backglass layout caching | Performance | Medium | Medium |
-| 3 | View transition crossfade | Polish | Small | Medium |
-| 4 | Backup/export favourites+history | Feature | Medium | Medium |
-| 5 | Table of the Day | Delight | Small | Medium |
-| 6 | Plunger wildcard zone | Delight | Small | Medium |
-| 7 | Pinball passport | Delight | Medium | Medium |
-| 8 | Settings schedules in UI | Feature | Large | Medium |
-| 9 | Attract mode high score chase | Delight | Large | Medium |
-| 10 | Console `_index()` caching | Performance | Small | Low |
-| 11 | Console title caching | Performance | Trivial | Low |
-| 12 | `parse_date()` hour validation | Bug | Trivial | Low |
-| 13 | `_read_clock()` via timer | Performance | Trivial | Low |
-| 14 | Year on tiles in A-to-Z | Visual | Small | Low |
-| 15 | Details page with artwork | Feature | Medium | Low |
-| 16 | Art loader task polling | Performance | Small | Low |
-| 17 | Sound theme packages | Delight | Medium | Low |
-| 18 | Konami code easter egg | Delight | Small | Low |
+Explore a temporary three-stop route through the current section, with no duplicates, no changes to favourites and no automatic starts. Try a familiar machine, an unplayed one and a wildcard when the pool allows it. Use the backglass reels or the apron to show which stop is next. Always keep the normal two Starts and an obvious way to abandon the route. Verify tiny libraries, a failed launch, idle interruption and one-display operation. Ask players whether they prefer this to three independent plunger shots before adding permanent controls.
