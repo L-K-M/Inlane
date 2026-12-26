@@ -53,6 +53,7 @@ func _run() -> void:
 	_ratings()
 	_views()
 	_moving()
+	_turning_pages()
 	_section_strip()
 	_turning()
 	_pictures()
@@ -293,6 +294,43 @@ func _moving() -> void:
 	wall.fill([])
 	same(wall.place(), Vector2i.ZERO, "no place on an empty wall")
 	check(wall.current() == null and not wall.step(1, true) and not wall.climb(1) and not wall.jump(1), "empty wall")
+	wall.free()
+
+
+## The spinner and the trackball move the light over pictures that stand still.
+func _turning_pages() -> void:
+	var wall := Wall.new()
+	wall.size = Vector2(1080, 1586)
+	var games: Array[Game] = []
+	for i in 121:
+		games.append(Game.new())
+	wall.fill([{"name": "a", "games": games.slice(0, 50)}, {"name": "b", "games": games.slice(50)}])
+	var screen := Rect2(0, 0, 1080, wall.size.y - Wall.COVERED)
+	wall.select(9)
+	wall.settle()
+	var middle := wall.scroll
+	wall.follow(true)
+	wall.step(1, false)
+	same(wall._wanted(), middle, "the first step leaves the wall where it is")
+	for way in [1, -1]:
+		var pages := 0
+		var hidden := 0
+		var slid := 0
+		while true:
+			var before := wall.scroll
+			if not wall.step(way, false):
+				break
+			pages += int(wall.scroll != before)
+			slid += int(wall.scroll != wall._wanted())
+			hidden += int(not screen.encloses(wall.lit_rect().grow(9)))
+		same([hidden, slid], [0, 0], "the frame never leaves the screen, and no picture slides")
+		check(pages >= 8 and pages <= 12, "%d pages for 121 tables" % pages)
+	same([wall.index, wall.scroll], [0, 0.0], "back at the start with its heading")
+	for i in 40:
+		wall.climb(1)
+		check(screen.encloses(wall.lit_rect().grow(9)), "row %d with the trackball" % i)
+	wall.follow(false)
+	check(absf(wall.cells[wall.index].rect.get_center().y - wall._wanted() - wall.size.y / 2) < 1.0 or wall._wanted() == wall._most(), "a flipper puts the light into the middle again")
 	wall.free()
 
 
@@ -675,17 +713,30 @@ func _app() -> void:
 	app._process(0.05)
 	same(app.wall.pace, Wall.Pace.REST, "opening a table ends that")
 	app.act("exit")
-	for pause in [[0.4, Wall.Pace.REST], [0.2, Wall.Pace.SCAN], [0.05, Wall.Pace.RUSH]]:
+	for run in [["spin_right", 0.4, Wall.Pace.REST], ["spin_right", 0.1, Wall.Pace.REST], ["spin_right", 0.05, Wall.Pace.SCAN], ["spin_right", 0.02, Wall.Pace.RUSH]]:
 		app._process(1.0)
 		app.wall.select(0)
 		for i in 8:
-			app.act("spin_right")
-			app._process(pause[0])
-		same(app.wall.pace, pause[1], "a spinner with %s seconds between steps" % pause[0])
+			app.act(run[0])
+			app._process(run[1])
+		same(app.wall.pace, run[2], "a spinner with %s seconds between steps" % run[1])
 	for i in 3:
-		app.act("spin_right")
-		app._process(0.4)
+		app.act("spin_left")
+		app._process(0.15)
 	same(app.wall.pace, Wall.Pace.REST, "slowing down is enough for the light to come back")
+	for i in 6:
+		app.act("down")
+	app.settle()
+	var page := app.wall.scroll
+	app.act("start")
+	app.act("exit")
+	app.settle()
+	same([app.wall.is_paging(), app.wall.scroll], [true, page], "a table opens and closes on the same page")
+	app.act("right")
+	check(not app.wall.is_paging(), "a flipper leaves the pages")
+	app.act("spin_right")
+	app.wall.aim(3)
+	check(not app.wall.is_paging(), "and so does a shot")
 	app._process(1.0)
 	app.act("launch")
 	same(app.wall.pace, Wall.Pace.REST, "another order leaves the light on")

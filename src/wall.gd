@@ -29,6 +29,10 @@ const HALO := 16.0
 const LAST_LIGHT := 0.45
 ## The apron covers this much of the wall at the sides.
 const COVERED := 34.0
+## How far the frame of the lit table reaches beyond its row.
+const FRAME := 40.0
+## So many tables before and after the lit one are on this page or the next.
+const AHEAD := 28
 
 var art: Art
 var sections: Array[Dictionary] = []
@@ -43,6 +47,11 @@ var still := false
 ## The ball is on its way to the table, and nothing is lit until it lands.
 var unlit := false
 var scroll := 0.0
+## Whoever turns the spinner or rolls the ball looks for a table. The pictures then stand still
+## under the moving light, and the wall turns a page when the light would leave it. Everything
+## else keeps the light in the middle.
+var _paging := false
+var _page := 0.0
 var _starts := PackedInt32Array()
 var _headings: Array[Dictionary] = []
 var _length := 0.0
@@ -59,6 +68,7 @@ func fill(new_sections: Array[Dictionary], show_ratings := false) -> void:
 	_starts.clear()
 	_headings.clear()
 	_glow.clear()
+	_paging = false
 	var y := TOP
 	var row := 0
 	for at in sections.size():
@@ -109,6 +119,8 @@ func select(at: int) -> bool:
 	if at < 0 or at >= cells.size() or at == index:
 		return false
 	index = at
+	if _paging:
+		_turn_page()
 	# Tilt and wrapping can skip hundreds of rows. Show the destination
 	# immediately instead of requesting art for every row on the way.
 	if absf(_wanted() - scroll) > size.y:
@@ -118,6 +130,47 @@ func select(at: int) -> bool:
 	_glow[at] = maxf(_glow.get(at, 0.0), 0.7)
 	queue_redraw()
 	return true
+
+
+## Says how the wall follows the next step.
+func follow(by_page: bool) -> void:
+	if by_page and not _paging:
+		_page = _wanted()
+	_paging = by_page
+
+
+func is_paging() -> bool:
+	return _paging
+
+
+## Three rows further, with the heading or a part of the row before above them. The page changes
+## at once: pictures that slide past flash, and pictures that are exchanged do not.
+func _turn_page() -> void:
+	var tile: Rect2 = cells[index].rect
+	var room := size.y - COVERED
+	var before := _page
+	if tile.position.y - FRAME < _page:
+		_page = tile.end.y + FRAME - room
+	elif tile.end.y + FRAME > _page + room:
+		_page = tile.position.y - HEADING
+	_page = clampf(_page, 0.0, _most())
+	if _page != before:
+		scroll = _page
+	if art:
+		_read_ahead()
+
+
+## A new page should be complete at once. The pictures on the screen are asked for later, when
+## the wall is drawn, and the latest request comes first.
+func _read_ahead() -> void:
+	for at in range(maxi(0, index - AHEAD), mini(cells.size(), index + AHEAD + 1)):
+		for kind in ["tile", "mark"]:
+			if art.may_have(cells[at].game, kind):
+				art.texture(cells[at].game, kind)
+
+
+func _most() -> float:
+	return maxf(0.0, _length + COVERED - size.y + GAP)
 
 
 ## One table on, from the end of a row to the start of the next. After the last table a single
@@ -163,6 +216,7 @@ func jump(by: int) -> bool:
 
 ## Jumps to a table without lighting it.
 func aim(at: int) -> void:
+	_paging = false
 	index = at
 	unlit = true
 	settle()
@@ -191,8 +245,10 @@ func settle() -> void:
 func _wanted() -> float:
 	if cells.is_empty():
 		return 0.0
+	if _paging:
+		return _page
 	var tile: Rect2 = cells[index].rect
-	return clampf(tile.get_center().y - size.y * 0.5, 0.0, maxf(0.0, _length + COVERED - size.y + GAP))
+	return clampf(tile.get_center().y - size.y * 0.5, 0.0, _most())
 
 
 func _process(delta: float) -> void:
@@ -234,6 +290,11 @@ func _lamps() -> float:
 	return minf(1.0, dusk / LAST_LIGHT)
 
 
+## Near the darkest the name of the section takes the place of the frame, which would flash.
+func _rush() -> float:
+	return smoothstep(0.65, 1.0, gloom)
+
+
 func _draw() -> void:
 	for number in _headings.size():
 		var heading: Dictionary = _headings[number]
@@ -259,7 +320,8 @@ func _draw() -> void:
 	lit.sort_custom(func(a, b): return _glow[a] < _glow[b])
 	for at in lit:
 		_draw_tile(at, _glow[at])
-	var sign_ := smoothstep(0.65, 1.0, gloom)
+	# A page that stands still needs no sign, because its headings can be read.
+	var sign_ := 0.0 if _paging else _rush()
 	if sign_ > 0.0:
 		var name_: String = sections[section()].name
 		var points := Look.fitted(Look.lamp(850), name_, size.x - 120, 560, 120)
@@ -311,7 +373,7 @@ func _draw_tile(at: int, glow: float) -> void:
 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
 		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65 * lamps))
 		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale, Color(Look.STAR, lamps))
-	glow *= (1.0 - smoothstep(0.65, 1.0, gloom)) * lamps
+	glow *= (1.0 - _rush()) * lamps
 	if glow > 0.0:
 		draw_rect(box.grow(4), Color(0, 0, 0, glow), false, 6.0)
 		draw_rect(box.grow(10), Color(Look.LIT, glow), false, 10.0)

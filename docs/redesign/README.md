@@ -65,6 +65,7 @@ The numbers of checks are higher than in work.md, because each package brought s
 
 - **Tests (packages 2 and 7).** `tests/flash.gd` and `tests/rest.gd` can run single parts, so several can run side by side. `tests/rest.gd` waits until all pictures have arrived instead of six seconds.
 - **`App.settle()` (package 2)** also ends a fast run and a fade of the light. Without that, test pictures taken right after a button were dark.
+- **Spinner and trackball (package 2).** In the plan they darkened the wall like a held flipper and showed the large sign. On the cabinet that hid the very pictures one was looking for. Now the wall stands still under the moving frame and turns a page when needed. At 8.6 tables a second 2 % of the field flash without any darkening, where the scrolling wall had 100 %. The pictures dim above 15 tables or 8 rows a second, and the sign does not appear. `tests/flash.gd` has eleven runs for it, also with an uneven hand.
 - **Settings (package 8).** `each` in `[idle]` is at least five seconds, so that a wrong number cannot make the cabinet flash. With `sleep=0` it never goes dark.
 - **Lamps out (package 8).** The plan only takes the light from the pictures. On the light apron the headings, scores and stars then stayed lit without a lamp behind them, so they go out as well. The backglass keeps the reels and the dark glass.
 - **Window colour (package 8).** The colour behind everything and the start picture are the new background and no longer the old blue-black.
@@ -80,6 +81,7 @@ The numbers of checks are higher than in work.md, because each package brought s
 | Question | Answer | Value |
 |---|---|---|
 | Is a held flipper calm? | Yes | unchanged |
+| Does the dark wall also suit the spinner? | No, it hides the table one is looking for | the wall stands still and stays bright, see above |
 | Is the light apron too bright? | Yes, all the time | `enamel` by day is `#b0ab9b` and not `#dcd8cb`, which is 59 % of the light. The other colours of the day are darker too, so that every contrast in `_contrast()` still passes |
 | Can the lowest line be read? | Yes | unchanged |
 | Can the maker's name be read across the room? | Yes | unchanged |

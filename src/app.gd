@@ -33,6 +33,15 @@ const CONSOLE := 368.0
 const HOLD := [[0.32, 7.0, 1], [1.3, 20.0, 1], [2.8, 14.0, 4]]
 ## Holding Tilt: seconds until it repeats, then sections per second.
 const HOLD_TILT := [0.4, 5.0]
+## Under the spinner and the trackball the pictures stand still, so they keep their light until
+## the steps come closer together than this: seconds until they dim, and until they are dark.
+const BY_PAGE := {
+	"spin_left": [0.068, 0.034], "spin_right": [0.068, 0.034],
+	"slide_left": [0.068, 0.034], "slide_right": [0.068, 0.034],
+	"up": [0.125, 0.07], "down": [0.125, 0.07],
+}
+## Then the light comes back sooner, too.
+const PAUSE_PAGE := 0.3
 ## A wall that changes more than three times a second flashes. Steps closer together than this
 ## make it darker, whichever control they come from.
 const PAUSE := 0.35
@@ -185,6 +194,10 @@ func act(action: String) -> bool:
 		_act_on_sheet(action)
 		return true
 	var moved := false
+	if action in BY_PAGE:
+		wall.follow(true)
+	elif action in ["left", "right", "previous", "next"]:
+		wall.follow(false)
 	match action:
 		"left":
 			moved = wall.step(-1, true)
@@ -214,7 +227,10 @@ func act(action: String) -> bool:
 			sheet.open(wall.current(), wall.lit_rect())
 	if moved:
 		_moved()
-		_pace(action in ["previous", "next"])
+		if action in BY_PAGE:
+			_pace_by_page(BY_PAGE[action])
+		else:
+			_pace(action in ["previous", "next"])
 	return true
 
 
@@ -538,6 +554,16 @@ func _pace(jump := false) -> void:
 		wall.pace = Wall.Pace.SCAN
 
 
+## Slowing down is enough for the light to come back, but not at the very speed that took it.
+func _pace_by_page(limits: Array) -> void:
+	_gap = PAUSE if _since_step > PAUSE else lerpf(_gap, _since_step, 0.4)
+	_since_step = 0.0
+	_row += 1
+	var dim_at: float = limits[0] * (1.0 if wall.pace == Wall.Pace.REST else 1.4)
+	var dark_at: float = limits[1] * (1.4 if wall.pace == Wall.Pace.RUSH else 1.0)
+	wall.pace = Wall.Pace.RUSH if _gap < dark_at else Wall.Pace.SCAN if _gap < dim_at else Wall.Pace.REST
+
+
 ## Flippers and Tilt repeat while they are held. Flippers start slowly.
 func hold(direction: int, by_section := false) -> void:
 	_down.erase(Vector2i(direction, int(by_section)))
@@ -570,7 +596,7 @@ func _process(delta: float) -> void:
 	if _next:
 		_dress_up()
 	_since_step += delta
-	if _held == 0 and _since_step > PAUSE_JUMP:
+	if _held == 0 and _since_step > (PAUSE_PAGE if wall.is_paging() else PAUSE_JUMP):
 		wall.pace = Wall.Pace.REST
 	if _held == 0 or problem or sheet.is_open() or leaving.visible:
 		return

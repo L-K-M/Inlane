@@ -15,9 +15,16 @@ const GRID := Vector2i(1080 / CELL, 1552 / CELL)
 const FIELD := 18
 ## Seconds after the press, and what the flipper does then.
 const PARTS := [[0.37, 1.3, "slow"], [1.35, 2.8, "fast"], [2.85, 4.8, "fastest"]]
-## Frames between two steps: tapping a flipper, turning the spinner, spinning it hard, Launch.
-const RUNS := [["tapping", "right", 12], ["spinner", "spin_right", 7], ["fast spinner", "spin_right", 3], ["launch", "launch", 15]]
-const ALL := ["held", "tilt", "tapping", "spinner", "fast spinner", "launch", "plunger", "shots"]
+## Frames between two steps, again and again: tapping a flipper, Launch, the spinner from a slow
+## turn to a hard spin and by an uneven hand, short spins with pauses, and the trackball.
+const RUNS := [
+	["tapping", "right", [12]], ["launch", "launch", [15]],
+	["slow spinner", "spin_right", [12]], ["spinner", "spin_right", [7]], ["quick spinner", "spin_right", [5]],
+	["fast spinner", "spin_right", [3]], ["hard spinner", "spin_right", [2]], ["wild spinner", "spin_right", [1]],
+	["uneven spinner", "spin_right", [2, 7, 3, 9, 4, 5]], ["short spins", "spin_right", [2, 2, 2, 2, 2, 2, 2, 20]],
+	["trackball", "down", [9]], ["fast trackball", "down", [6]], ["wild trackball", "down", [3]],
+]
+const ALL := ["held", "tilt", "plunger", "shots"]
 
 
 func _initialize() -> void:
@@ -26,9 +33,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var only: Array = Array(args[2].split(",")) if args.size() > 2 else ALL
-	if only.any(func(part): return part not in ALL):
-		printerr("FAIL unknown part, there are ", ALL)
+	var all := ALL + RUNS.map(func(run): return run[0])
+	var only: Array = Array(args[2].split(",")) if args.size() > 2 else all
+	if only.any(func(part): return part not in all):
+		printerr("FAIL unknown part, there are ", all)
 		quit(1)
 		return
 	var library := Library.new()
@@ -102,9 +110,13 @@ func _run() -> void:
 		for i in 60:
 			await process_frame
 		frames.clear()
+		var steps := 0
+		var next := 0
 		for i in 180:
-			if i % run[2] == 0:
+			if i == next:
 				app.act(run[1])
+				next += run[2][steps % run[2].size()]
+				steps += 1
 			await process_frame
 			frames.append(_luminance(screen.get_texture().get_image()))
 		failed = _judge(run[0], frames) or failed
