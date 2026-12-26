@@ -99,7 +99,7 @@ func _process(delta: float) -> void:
 		_lit_for = 0.0
 		_warm.fill(0.0)
 		queue_redraw()
-	if _warm[5] < 1.0 and _is_loaded():
+	if _game and _warm[5] < 1.0 and _is_loaded():
 		_lit_for += INF if still else delta
 		for i in 6:
 			_warm[i] = 1.0 - exp(-maxf(0.0, _lit_for - DELAY[i]) / WARM)

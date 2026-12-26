@@ -128,6 +128,8 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(_say_controller)
 	Input.joy_connection_changed.connect(func(_device, _connected): _find_plunger())
 	_find_plunger()
+	# Deferred, because the app has to finish the shot first.
+	app.ball.landed.connect(_pull_on, CONNECT_DEFERRED)
 	for device in Input.get_connected_joypads():
 		_say_controller(device, true)
 	if runner.is_open():
@@ -355,11 +357,19 @@ func _act(action: String) -> bool:
 	return app.act(action)
 
 
-## A plunger that is still pulled has to go back first before it counts again.
+## A plunger that is still pulled has to go back first before it counts again. If Launch pulled,
+## the plunger is at rest and says nothing until the next pull, so that one has to count.
 func _stop_pull() -> void:
 	app.pull(0.0)
-	_plunger.ignore()
+	if _plunger.is_pulled():
+		_plunger.ignore()
 	_forget_launch()
+
+
+## The next pull may begin while the ball still flies. It counts from the landing on.
+func _pull_on() -> void:
+	if _plunger.is_pulled():
+		app.pull(_plunger.pull)
 
 
 func _plunge(what: int) -> void:

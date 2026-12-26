@@ -1067,12 +1067,16 @@ func _shooting() -> void:
 		app.ball._process(0.05)
 	same([app.ball.flying, app.wall.unlit, lit[-1], app.sheet.is_open()], [false, false, target, false], "it lands, and the table is lit but not opened")
 	app.shoot(0.6)
+	same([app.ball.flying, app.wall.current()], [false, target], "a shot whose pull showed no plates does nothing")
+	app.pull(0.6)
+	app.shoot(0.6)
 	check(app.wall.current() in [games[4], games[5]], "a longer pull: played before")
 	target = app.wall.current()
 	check(not app.act("start"), "a press during the flight")
 	same([app.ball.flying, app.sheet.is_open(), app.wall.current(), lit[-1], app.console._game], [false, false, target, target, target], "only ends it, with the same table everywhere")
 	app.settle()
 	same(app.wall.dusk, 1.0, "the light is back")
+	app.pull(1.0)
 	app.shoot(1.0)
 	app.settle()
 	check(app.wall.current().last_played == 0 and not app.wall.current().favourite, "a full pull: never played")
@@ -1101,6 +1105,7 @@ func _shooting() -> void:
 	app._shots.clear()
 	var hit := []
 	for i in 10:
+		app.pull(1.0)
 		app.shoot(1.0)
 		app.settle()
 		hit.append(app.wall.current())
@@ -1113,6 +1118,7 @@ func _shooting() -> void:
 	app.pull(0.0)
 	many[1].favourite = true
 	for i in 3:
+		app.pull(0.2)
 		app.shoot(0.2)
 		app.settle()
 		same(app.wall.current(), many[1], "a pool of one has to repeat it")
@@ -1123,6 +1129,7 @@ func _shooting() -> void:
 	same([app.is_pulled(), app.ball.flying, app.wall.current()], [false, false, target], "without a table that can be started nothing happens")
 	app.sheet.ask = func(_version): return ""
 	app.wall.still = true
+	app.pull(1.0)
 	app.shoot(1.0)
 	same([app.ball.flying, lit[-1]], [false, app.wall.current()], "reduced motion: there at once, without a ball")
 	same([Ball.path(0.0, Vector2(300, 700)), Ball.path(1.0, Vector2(300, 700))], [Ball.LANE, Vector2(300, 700)], "the way of the ball")
@@ -1191,6 +1198,14 @@ func _lamps() -> void:
 		glass._process(0.05)
 		await process_frame
 	same([app.wall.dusk, glass._warm[0], glass._warm[5]], [1.0, 1.0, 1.0], "and come on again if it is refused")
+	var bare := Glass.new()
+	bare.art = art
+	for on in [false, true]:
+		bare.light(on)
+		for i in 40:
+			bare._process(0.05)
+	same([bare._on, bare._game], [true, null], "also without a single table")
+	bare.free()
 	app.act("exit")
 	for part in [app.wall, app.sheet, glass]:
 		part.still = true

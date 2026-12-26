@@ -244,12 +244,9 @@ func is_pulled() -> bool:
 
 
 ## Lets the ball go. It lands on a table of the plate that was lit, and does not open it.
+## Without a lit plate nobody was shown a choice, and nothing happens.
 func shoot(at: float) -> void:
-	if problem or sheet.is_open() or leaving.visible or ball.flying:
-		return
-	if not is_pulled():
-		_line_up_shots()
-	if _pools.is_empty():
+	if problem or sheet.is_open() or leaving.visible or ball.flying or not is_pulled():
 		return
 	console.pull = 0.0
 	console.queue_redraw()

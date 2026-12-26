@@ -105,6 +105,8 @@ func _run() -> void:
 ## Launch as a button and as a plunger, and the plunger itself. No device is needed for that.
 func _plunger(app: Control) -> void:
 	app.sheet.ask = func(_version: Dictionary) -> String: return ""
+	# Launch is pressed further back below than a program that has just started can remember.
+	await create_timer(1.0).timeout
 	var view: int = app.view
 	key(KEY_SPACE, true)
 	same([app.view, app.console.pressed], [view, true], "launch waits until it is let go")
@@ -128,18 +130,47 @@ func _plunger(app: Control) -> void:
 	same([app.is_pulled(), app.leaving.visible], [false, false], "exit cancels the pull")
 	key(KEY_SPACE, false)
 	same([app.ball.flying, app.view], [false, view], "and letting go does nothing then")
-	main._plunger.forget()
+	main._plunger = main.Plunger.new()
+	key(KEY_SPACE, true)
+	main._launch_at -= 600
+	main._hold_launch()
+	tap(KEY_Q)
+	key(KEY_SPACE, false)
 	var now := Time.get_ticks_msec()
-	for report in [[0.15, 0], [0.5, 100], [0.9, 200]]:
-		main._plunge(main._plunger.move(report[0], now + report[1]))
-	same(app.is_pulled(), true, "the plunger pulls")
-	for report in [[0.5, 900], [0.0, 916]]:
-		main._plunge(main._plunger.move(report[0], now + report[1]))
+	plunge(now, [[0.15, 0], [0.5, 100], [0.9, 200]])
+	same(app.is_pulled(), true, "the plunger pulls, also after Launch was cancelled")
+	plunge(now, [[0.5, 900], [0.0, 916]])
 	same(app.ball.flying, true, "and shoots")
 	tap(KEY_SPACE)
 	same([app.ball.flying, app.view], [false, view], "launch ends the flight and nothing else")
+	# Pulled while a table was open: the pull was not shown, so letting go must not shoot.
+	tap(KEY_1)
+	now += 3000
+	plunge(now, [[0.15, 0], [0.9, 200]])
+	tap(KEY_Q)
+	same([app.sheet.is_open(), app.is_pulled()], [false, false], "a pull behind an open table does not count")
+	plunge(now, [[0.4, 900], [0.0, 916]])
+	same(app.ball.flying, false, "and neither does its shot")
+	# The next pull may begin while the ball still flies.
+	now += 3000
+	plunge(now, [[0.15, 0], [0.9, 200], [0.4, 900], [0.0, 916]])
+	plunge(now + 2000, [[0.15, 0], [0.9, 200]])
+	same([app.ball.flying, app.is_pulled()], [true, false], "pulled during the flight")
+	app.ball._process(app.Ball.DOWN)
+	await process_frame
+	await process_frame
+	same([app.ball.flying, app.is_pulled()], [false, true], "it counts when the ball has landed")
+	plunge(now + 2000, [[0.4, 900], [0.0, 916]])
+	same(app.ball.flying, true, "and shoots the next ball")
+	tap(KEY_SPACE)
 	app.sheet.ask = main._refusal
 	app.settle()
+
+
+## What the plunger reports, as [position, milliseconds after the start].
+func plunge(start: int, reports: Array) -> void:
+	for report in reports:
+		main._plunge(main._plunger.move(report[0], start + report[1]))
 
 
 ## The hours of the night print are in the settings.

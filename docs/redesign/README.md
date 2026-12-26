@@ -71,12 +71,14 @@ The numbers of checks are higher than in work.md, because each package brought s
 - **Light after a pull (package 9).** It waits 0.35 seconds before it comes back. In the plan it came back at once, and moving the plunger to and fro then flashed 39 % of the field, more than the limit. With the pause it is 0 %. `tests/flash.gd` measures the plunger and shots too.
 - **A plunger that nobody has seen yet (package 9).** `Plunger.forget()` is new. A controller only reports changes, so after a start or a game the first pull would not have counted.
 - **Change of mind (package 9).** Any button ends a pull, and Exit does only that.
+- **No shot without a lit plate (package 9).** A pull that began behind an open table shows no plates, so letting go does nothing even if the table was closed meanwhile. A pull that begins while the ball flies counts from the landing on.
+- **Frame rate (all releases).** `--print-fps` counts the steps of the program, not the pictures. It says 145 on the cabinet at all times, also when nothing is drawn, because Godot pauses 6.9 ms after each step. It still shows stutter: the lowest value was 143, when a pull begins and every table is checked. For the rest the load of the processor and the graphics card says more.
 - **Words and lines (package 9).** The hint on the apron starts with "A little" and not with "Pull a little", because whoever reads it is pulling already, or holds Launch. With fewer than three plates it says something else or nothing. The table has no frame while the ball flies. The five orders are spread wider, because "Surprise me" is gone.
 
 ## What nobody has checked yet
 
-- **Nothing has run on the cabinet.** Brightness, the lowest line behind the lockbar, reading distance and frame rate have to be checked there.
-- The real plunger has never been used with this code.
+- 0.4.0 runs on the cabinet. At rest it needs 0.3 % of one processor core and nothing of the graphics card, with a held flipper 33 % and 15 %. Brightness, the lowest line behind the lockbar and the reading distance have to be judged by somebody who stands there.
+- The real plunger has never been used with this code. On the cabinet only a held Launch was tried.
 - Nobody has listened to the sounds.
 - Type sizes assume eyes 72 cm above the glass.
 - The bulbs' times and the original typefaces of the 1960s have no source. They are chosen by eye.
