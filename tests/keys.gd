@@ -35,6 +35,8 @@ func tap(code: Key, location := KEY_LOCATION_UNSPECIFIED) -> void:
 
 
 func _run() -> void:
+	# Nobody at this computer has to listen to the test.
+	AudioServer.set_bus_mute(0, true)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -91,6 +93,7 @@ func _run() -> void:
 	await _night(app)
 	await _resting(app)
 	await _playing(app)
+	_sound(app)
 	await _shutdown(app)
 	print("keys: %d failures" % failures)
 	tap(KEY_Q)
@@ -218,8 +221,31 @@ func _resting(app: Control) -> void:
 	same([app.is_resting(), app.is_pulled(), app.ball.flying], [false, false, false], "a pull only wakes")
 
 
+## The switch in the exit menu, with settings that belong to nobody.
+func _sound(app: Control) -> void:
+	var usual: RefCounted = main.settings
+	var path := OS.get_cache_dir().path_join("inlane-sound-%d.cfg" % OS.get_process_id())
+	main.settings = main.Settings.new(path)
+	main._apply_settings()
+	same([main.sound.on, app.leaving.sound, app.leaving.quiet], [true, true, "22:00 to 8:00"], "sound is on")
+	for code in [KEY_Q, KEY_RIGHT, KEY_RIGHT, KEY_1]:
+		tap(code)
+	same([app.leaving.visible, app.leaving.label(app.Leave.SOUND), main.sound.on], [true, "Turn sound on", false], "turned off at once")
+	same(main.Settings.new(path).read("sound", "on"), false, "and saved")
+	tap(KEY_1)
+	same([app.leaving.label(app.Leave.SOUND), main.sound.on, main.sound._players.chime_mid.playing], ["Turn sound off", true, true], "on again, with a chime at any hour")
+	main.settings._path = "/nowhere/settings.cfg"
+	tap(KEY_1)
+	same([main.sound.on, app.leaving.problem.is_empty()], [false, false], "says so if it cannot be saved")
+	tap(KEY_Q)
+	DirAccess.remove_absolute(path)
+	main.settings = usual
+	main._apply_settings()
+
+
 func _shutdown(app: Control) -> void:
 	tap(KEY_ESCAPE)
+	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
 	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
 	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
 	tap(KEY_1)
@@ -231,7 +257,7 @@ func _shutdown(app: Control) -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--runner" not in args or args[args.find("--runner") + 1] != ProjectSettings.globalize_path("res://tests/fake_runner.py"):
 		return
-	for code in [KEY_Q, KEY_RIGHT, KEY_RIGHT, KEY_ENTER, KEY_RIGHT, KEY_ENTER]:
+	for code in [KEY_Q, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_ENTER, KEY_RIGHT, KEY_ENTER]:
 		tap(code)
 	same(app.leaving.waiting, true, "waiting for Windows")
 	for i in 120:

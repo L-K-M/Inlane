@@ -1,6 +1,6 @@
 # Inlane redesign
 
-A plan to make Inlane look and behave like the machine it is built into. Packages 1 to 9 are in the program. Where it differs from the plan is [listed below](#what-differs-from-the-plan).
+A plan to make Inlane look and behave like the machine it is built into. Packages 1 to 10 are in the program. Where it differs from the plan is [listed below](#what-differs-from-the-plan).
 
 <p align="center">
   <img src="wall.jpg" height="420" alt="The wall before and after: the dark console becomes a light painted apron with red plates and arrows to the flipper buttons">
@@ -73,6 +73,7 @@ The numbers of checks are higher than in work.md, because each package brought s
 - **A plunger that nobody has seen yet (package 9).** `Plunger.forget()` is new. A controller only reports changes, so after a start or a game the first pull would not have counted.
 - **Change of mind (package 9).** Any button ends a pull, and Exit does only that.
 - **No shot without a lit plate (package 9).** A pull that began behind an open table shows no plates, so letting go does nothing even if the table was closed meanwhile. A pull that begins while the ball flies counts from the landing on.
+- **Sounds (package 10).** The app reports what happened and does not know the files. The text row of the exit menu says that the switch is not for the tables, and when it is quiet anyway. The Start that takes a table from the resting cabinet clicks like the one that opens a table. An Exit that only ends a pull is silent.
 - **Frame rate (all releases).** `--print-fps` counts the steps of the program, not the pictures. It says 145 on the cabinet at all times, also when nothing is drawn, because Godot pauses 6.9 ms after each step. It still shows stutter: the lowest value was 143, when a pull begins and every table is checked. For the rest the load of the processor and the graphics card says more.
 - **Words and lines (package 9).** The hint on the apron starts with "A little" and not with "Pull a little", because whoever reads it is pulling already, or holds Launch. With fewer than three plates it says something else or nothing. The table has no frame while the ball flies. The five orders are spread wider, because "Surprise me" is gone.
 

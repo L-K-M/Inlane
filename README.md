@@ -49,6 +49,8 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 
 To shut down the cabinet PC, press **Exit** on the wall. Use the flippers to select **Shut down PC** and press **Start**. The confirmation starts on **Cancel**. Press the right flipper and **Start** to shut down, or **Exit** to return to the wall.
 
+Inlane clicks and chimes like an old machine, except from 22:00 to 8:00. **Turn sound off** is in the same menu. It does not change the sound of the tables.
+
 ## More
 
 [How Inlane works](docs/how-it-works.md) explains how tables are put together, how games are started and closed, and how to run the tests.

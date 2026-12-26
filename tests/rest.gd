@@ -29,6 +29,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var only: Array = Array(args[args.find("--only") + 1].split(",")) if "--only" in args else ALL
 	_expect(only.all(func(part): return part in ALL), "parts: %s" % ", ".join(only))
+	AudioServer.set_bus_mute(0, true)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	# Pictures are compared and loaded first.

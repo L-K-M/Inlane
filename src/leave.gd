@@ -5,12 +5,15 @@ const Look := preload("res://src/look.gd")
 const MARGIN := 28.0
 const DIP := 34.0
 const BUTTONS := Rect2(28, 204, 1024, 132)
-enum { STAY, GO, POWER, CANCEL, SHUT_DOWN }
-const LABELS := ["Stay here", "Go to PinballX", "Shut down PC", "Cancel", "Shut down PC"]
+enum { STAY, GO, SOUND, POWER, CANCEL, SHUT_DOWN }
+const LABELS := ["Stay here", "Go to PinballX", "Turn sound off", "Shut down PC", "Cancel", "Shut down PC"]
 
 var choice := STAY
 var waiting := false
 var problem := ""
+## Whether the menu makes sounds, and the hours in which it keeps quiet anyway, or "".
+var sound := true
+var quiet := ""
 
 
 func _init() -> void:
@@ -45,6 +48,10 @@ func _draw() -> void:
 		text = "Windows will close all apps and turn off the PC."
 	elif choice == GO:
 		text = "To come back, choose Inlane in PinballX."
+	elif choice == SOUND:
+		text = "The clicks and chimes of this menu, not the tables."
+		if sound and quiet:
+			text = "Clicks and chimes of this menu. Quiet from %s." % quiet
 	elif choice == POWER:
 		text = "Inlane will ask you to confirm before the PC turns off."
 	Look.line(self, Look.BOLD, title, Vector2(MARGIN, 92), 82, Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
@@ -55,9 +62,13 @@ func _draw() -> void:
 	if waiting:
 		return
 	var first := CANCEL if confirming else STAY
-	var count := 2 if confirming else 3
+	var count := 2 if confirming else 4
 	var width := (BUTTONS.size.x - 16.0 * (count - 1)) / count
 	for i in count:
 		var box := Rect2(BUTTONS.position + Vector2(i * (width + 16.0), 0), Vector2(width, BUTTONS.size.y))
 		Look.choice(self, box, first + i == choice)
-		Look.line(self, Look.SEMIBOLD, LABELS[first + i], Vector2(box.position.x, box.get_center().y), 48, Look.on_choice(first + i == choice), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+		Look.line(self, Look.SEMIBOLD, label(first + i), Vector2(box.position.x, box.get_center().y), 48 if confirming else 40, Look.on_choice(first + i == choice), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+
+
+func label(of: int) -> String:
+	return "Turn sound on" if of == SOUND and not sound else LABELS[of]

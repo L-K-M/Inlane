@@ -15,6 +15,7 @@ const Plunger := preload("res://src/plunger.gd")
 const Prepare := preload("res://src/prepare.gd")
 const Runner := preload("res://src/runner.gd")
 const Settings := preload("res://src/settings.gd")
+const Sound := preload("res://src/sound.gd")
 const Store := preload("res://src/store.gd")
 const PINBALLX := "C:/PinballX"
 const PICTURES := "user://pictures"
@@ -48,6 +49,7 @@ var library := Library.new()
 var prepare: Prepare
 var runner := Runner.new()
 var settings := Settings.new()
+var sound := Sound.new()
 var _cabinet := true
 var _companion: Window
 var _version := {}
@@ -109,6 +111,9 @@ func _ready() -> void:
 	app.changed.connect(glass.refresh)
 	app.says.connect(_say_lit)
 	app.lamps.connect(glass.light)
+	add_child(sound)
+	app.heard.connect(_on_heard)
+	app.sound_wanted.connect(_turn_sound)
 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
 	_cabinet = "--desktop" not in args
 	runner.said.connect(_on_runner)
@@ -180,7 +185,30 @@ func _apply_settings() -> void:
 	app.wall.still = still
 	app.sheet.still = still
 	glass.still = still
+	sound.quiet = [settings.read("sound", "quiet_from"), settings.read("sound", "quiet_to")]
+	app.leaving.quiet = "%d:00 to %d:00" % sound.quiet if sound.quiet[0] != sound.quiet[1] else ""
+	_say_sound()
 	_read_clock()
+
+
+func _say_sound() -> void:
+	sound.on = settings.read("sound", "on")
+	app.leaving.sound = sound.on
+	app.leaving.queue_redraw()
+
+
+func _on_heard(event: String) -> void:
+	if not _game_open:
+		sound.tell(event)
+
+
+## The answer to turning it on has to be heard, also at night.
+func _turn_sound(on: bool) -> void:
+	var saved := settings.write("sound", "on", on) == OK
+	_say_sound()
+	app.leaving.problem = "" if saved else "This could not be saved. It counts until Inlane closes."
+	if on:
+		sound.ring("chime_mid")
 
 
 ## In a dark room the light apron would glare, so the night has its own print.

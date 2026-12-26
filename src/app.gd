@@ -12,6 +12,10 @@ signal shutdown
 signal says(rows: PackedStringArray)
 ## The bulbs behind the backglass go out, or come on again.
 signal lamps(on: bool)
+## Something happened that an old machine would let you hear, see EVENTS in sound.gd.
+signal heard(event: String)
+## Somebody wants the sounds on or off.
+signal sound_wanted(on: bool)
 
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
@@ -217,12 +221,16 @@ func act(action: String) -> bool:
 			moved = wall.climb(1)
 		"previous", "next":
 			moved = wall.jump(1 if action == "next" else -1)
+			if moved:
+				heard.emit(action)
 		"launch":
+			heard.emit("press")
 			let_go()
 			var next := (view + 1) % Views.NAMES.size()
 			show_view(next, null if next == Views.RATINGS else wall.current())
 			_pace(true)
 		"start":
+			heard.emit("press")
 			let_go()
 			sheet.open(wall.current(), wall.lit_rect())
 	if moved:
@@ -280,6 +288,8 @@ func shoot(at: float) -> void:
 
 ## However a shot ends, both screens are on the new table afterwards.
 func _land() -> void:
+	var game := wall.current()
+	heard.emit("favourite" if game.favourite else "known" if game.last_played > 0 else "new")
 	wall.light_up()
 	dim(1.0, 0.24)
 	_moved()
@@ -322,6 +332,7 @@ func _exit() -> void:
 	let_go()
 	if sheet.busy or leaving.waiting:
 		return
+	heard.emit("press")
 	if leaving.visible:
 		leaving.visible = false
 	elif sheet.is_open():
@@ -345,6 +356,8 @@ func _act_on_leaving(action: String) -> void:
 			match leaving.choice:
 				Leave.STAY, Leave.CANCEL:
 					leaving.visible = false
+				Leave.SOUND:
+					sound_wanted.emit(not leaving.sound)
 				Leave.POWER:
 					leaving.open(true)
 				Leave.GO, Leave.SHUT_DOWN:
@@ -408,6 +421,7 @@ func _act_on_sheet(action: String) -> void:
 				sheet.busy = "Starting"
 				sheet.patience = "Pinball Arcade needs about a minute." if chosen.version.section == Launch.MENU_WALK else ""
 				sheet.queue_redraw()
+				heard.emit("play")
 				play.emit(sheet.game, chosen.version)
 			else:
 				_choose(chosen.id)
@@ -440,6 +454,8 @@ func played(version: Dictionary, seconds: int, reason := "") -> void:
 	sheet.busy = ""
 	sheet.problem = reason
 	sheet.choice = 0
+	if reason.is_empty():
+		heard.emit("over")
 	if reason.is_empty() and seconds >= History.SHORTEST:
 		sheet.after = maxi(1, roundi(seconds / 60.0))
 		says.emit(PackedStringArray(["GAME", "OVER"]))
@@ -513,6 +529,7 @@ func sleep() -> void:
 
 ## Start keeps the table that is shown. Another Start plays it.
 func take() -> void:
+	heard.emit("press")
 	_next = null
 	sheet.keep()
 	show_view(view, sheet.game)
@@ -606,6 +623,7 @@ func _process(delta: float) -> void:
 	if _by_section:
 		_due = _held_for + 1.0 / HOLD_TILT[1]
 		if wall.sections.size() > 1 and wall.jump(_held):
+			heard.emit("hurry")
 			_moved()
 			_pace(true)
 		return

@@ -55,7 +55,7 @@ After three minutes without a touch the cabinet dresses up: both screens become 
 
 ## Settings
 
-There is no screen for them. The owner can write `%APPDATA%\Inlane\settings.cfg` by hand, and Inlane reads it when it starts. This is the whole file with the values that count without it:
+Only the sound has a switch, in the exit menu. The owner can write everything else into `%APPDATA%\Inlane\settings.cfg` by hand, and Inlane reads it when it starts. This is the whole file with the values that count without it:
 
 ```ini
 [night]
@@ -79,9 +79,15 @@ quiet_to=8
 - **night:** the hours in which the apron is printed light on dark, because light enamel would glare in a dark room. 0 to 24 is always, and the same hour twice is never.
 - **idle:** seconds until the cabinet shows another table, between two tables (at least 5), and until everything goes dark. `after=0` switches all of it off, and with `sleep=0` it never goes dark.
 - **motion:** `reduced=true` leaves out what moves. The wall, the bulbs and the reels jump to where they are going, and tables fade in. The wall still gets dark when tables rush past, because that protects.
-- **sound:** not used yet.
+- **sound:** the switch in the exit menu changes `on` and writes the file again. Your values stay, but comments get lost. Between `quiet_from` and `quiet_to` Inlane is silent. The same hour twice means never.
 
 A value that is missing, has the wrong type, is negative or is no hour of the day counts as the one above.
+
+## Sounds
+
+Inlane sounds like the parts of an old machine: three chimes for the sections, a relay for Launch, Exit and a table that opens, a score reel while Tilt is held, and the knocker when the plunger finds a table that nobody has played. Choosing a table with the flippers, the spinner or the trackball is silent, and so is everything while a game runs or while the cabinet shows other tables.
+
+`src/app.gd` only reports what happened. `src/sound.gd` knows which sound that is and whether it may be heard. The files in `sounds` are computed by `python3 tools/sounds.py sounds`, not recorded. To change a sound or its level, change the script and run it again.
 
 ## Pictures
 
@@ -98,6 +104,7 @@ godot --headless --path . -s tests/run.gd                          # tests
 godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
 godot --headless --path . -s tests/idle.gd                         # when other tables are shown
 godot --headless --path . -s tests/settings.gd                     # the owner's settings
+godot --headless --path . -s tests/sound.gd                        # what sounds when, and how loud
 godot --path . -- --desktop --pinballx FOLDER --pictures FOLDER    # two windows
 INLANE_TEST_LOG=/tmp/log godot --path . -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner $PWD/tests/fake_runner.py
 godot --path . --fixed-fps 60 -s tests/flash.gd -- FOLDER PICTURES # how much of the wall flashes

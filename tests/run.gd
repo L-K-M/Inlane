@@ -68,6 +68,7 @@ func _run() -> void:
 	await _dressing_up()
 	await _lamps()
 	await _shooting()
+	await _sounding()
 	_broken()
 	_remove(folder)
 	print("%d checks, %d failures" % [checks, failures])
@@ -1237,7 +1238,7 @@ func _lamps() -> void:
 	app.settle()
 	same(app.wall.dusk, 1.0, "settle ends it")
 	app.shutdown.connect(func(): pass)
-	for action in ["exit", "right", "right", "start", "right", "start"]:
+	for action in ["exit", "right", "right", "right", "start", "right", "start"]:
 		app.act(action)
 	for i in 20:
 		app._process(0.05)
@@ -1300,14 +1301,14 @@ func _shutdown(app: App) -> void:
 	app.shutdown.connect(func(): requests.append("shutdown"))
 	var question := app.leaving
 	var before := app.wall.current()
-	for action in ["exit", "left", "right", "right", "right"]:
+	for action in ["exit", "left", "right", "right", "right", "right"]:
 		app.act(action)
 	same(question.choice, Leave.POWER, "shutdown is last and does not wrap")
 	app.act("start")
 	same([question.choice, question.waiting, requests.size()], [Leave.CANCEL, false, 0], "confirmation defaults to Cancel")
 	app.act("start")
 	same([question.visible, requests.size()], [false, 0], "a double press cancels safely")
-	for action in ["exit", "spin_right", "slide_right", "start", "left", "up", "down", "launch"]:
+	for action in ["exit", "spin_right", "slide_right", "right", "start", "left", "up", "down", "launch"]:
 		app.act(action)
 	same(question.choice, Leave.CANCEL, "no other direction can select shutdown")
 	app.act("right")
@@ -1317,13 +1318,89 @@ func _shutdown(app: App) -> void:
 	app.act("right")
 	app.act("exit")
 	same([question.visible, requests.size(), app.wall.current()], [false, 0, before], "Exit cancels and restores the same table")
-	for action in ["exit", "right", "right", "start", "right", "start", "start", "exit", "left"]:
+	for action in ["exit", "right", "right", "right", "start", "right", "start", "start", "exit", "left"]:
 		app.act(action)
 	same([requests.size(), question.waiting, question.visible], [1, true, true], "exactly one shutdown request while waiting")
 	app.stay("The PC is still on.")
 	same([question.choice, question.problem, question.waiting], [Leave.STAY, "The PC is still on.", false], "a failure returns to Stay here")
 	app.act("start")
 	same([requests.size(), question.visible], [1, false], "back to the wall without retrying")
+
+
+## What the app reports, in the order in which it happens.
+func _sounding() -> void:
+	var art := Art.new()
+	art.folder = folder.path_join("parade")
+	root.add_child(art)
+	var app := App.new()
+	app.library = _open()
+	app.art = art
+	app.store = Store.new(folder.path_join("f6.cfg"))
+	app.can_play = true
+	app.sheet.ask = func(_version): return ""
+	var heard := []
+	app.heard.connect(func(event): heard.append(event))
+	var after := func(actions: Array) -> Array:
+		heard.clear()
+		for action in actions:
+			app.act(action)
+		return heard.duplicate()
+	root.add_child(app)
+	await process_frame
+	for part: Node in [app, app.wall, app.ball]:
+		part.set_process(false)
+	same(heard, [], "nothing when Inlane opens")
+	app.show_view(Views.LETTERS)
+	same(after.call(["left", "right", "spin_left", "spin_right", "slide_left", "slide_right", "up", "down"]), [], "choosing a table makes no sound")
+	same(after.call(["next", "previous"]), ["next", "previous"], "another section")
+	same(after.call(["launch"]), ["press"], "another order")
+	app.show_view(Views.LETTERS)
+	heard.clear()
+	app.act("next")
+	app.hold(1, true)
+	for i in 14:
+		app._process(0.05)
+	app.let_go()
+	same(heard, ["next", "hurry", "hurry"], "a held Tilt runs from the second section on")
+	same(after.call(["start", "left", "right", "next", "exit"]), ["press", "press"], "a table opens and closes")
+	same(after.call(["exit", "right", "exit"]), ["press", "press"], "so does the exit menu")
+	same(after.call(["start", "start", "start", "exit"]), ["press", "play"], "a table starts, and then it has the sound")
+	app.played(app.sheet.game.versions[0], 200)
+	same(heard[-1], "over", "it is over")
+	heard.clear()
+	app.played(app.sheet.game.versions[0], 0, "It did not start.")
+	same(heard, [], "it did not start")
+	app.act("exit")
+	app.show_off()
+	app.sleep()
+	app.wake()
+	same(heard, ["press"], "nothing while nobody plays")
+	for game in app.library.games:
+		game.kind = ""
+	for hit in [["favourite", true, 100], ["known", false, 100], ["new", false, 0]]:
+		for game in app.library.games:
+			game.favourite = hit[1]
+			game.last_played = hit[2]
+		app.pull(1.0)
+		app.shoot(1.0)
+		heard.clear()
+		app.ball._process(Ball.DOWN)
+		same(heard, [hit[0]], "the ball lands")
+	# The switch is in the exit menu, stays there and says what it will do.
+	var wanted := []
+	app.sound_wanted.connect(func(on): wanted.append(on))
+	same(after.call(["exit", "right", "right", "start", "start"]), ["press"], "the switch makes no sound of its own")
+	same([app.leaving.choice, app.leaving.visible, wanted], [Leave.SOUND, true, [false, false]], "asks to turn the sound off")
+	app.leaving.sound = false
+	app.act("start")
+	same([app.leaving.label(Leave.SOUND), wanted[-1]], ["Turn sound on", true], "and on again")
+	for of in [Leave.STAY, Leave.GO, Leave.SOUND, Leave.POWER]:
+		for on in [true, false]:
+			app.leaving.sound = on
+			check(Look.width(Look.SEMIBOLD, app.leaving.label(of), 40) <= 220.0, "fits: " + app.leaving.label(of))
+	app.free()
+	root.remove_child(art)
+	art.free()
 
 
 func _broken() -> void:
@@ -1343,7 +1420,7 @@ func _broken() -> void:
 		app.act(action)
 	check(app.problem != "", "stays on the message")
 	app.can_play = true
-	for action in ["exit", "right", "right", "start"]:
+	for action in ["exit", "right", "right", "right", "start"]:
 		app.act(action)
 	same(app.leaving.choice, Leave.CANCEL, "can still reach shutdown with an empty library")
 	app.act("exit")
