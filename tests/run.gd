@@ -551,11 +551,13 @@ func _pausing(library: Library) -> void:
 		OS.delay_msec(1)
 	var began := Time.get_ticks_msec()
 	prepare.pause()
+	var claimed := prepare._next
 	prepare.poll()
 	check(Time.get_ticks_msec() - began < 100, "pausing does not wait for a film")
 	while not prepare.poll():
 		OS.delay_msec(5)
 	check(prepare._done > 0 and prepare._done < work, "every worker finishes the picture it is at, and no more")
+	same([prepare._next, prepare._done], [claimed, claimed], "none begins after the pause")
 	var left := Prepare.new(folder.path_join("paused"), Media.new(folder, library.titles)).plan(library.games)
 	same(left, work - prepare._done, "the rest is still to do")
 	same(prepare.plan(library.games), left, "and the same object can go on")

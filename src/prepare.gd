@@ -109,7 +109,10 @@ func is_running() -> bool:
 ## Lets every worker finish the picture it is at, without waiting for that. A film can take
 ## seconds. Keep calling poll() until it returns true, and plan again to go on.
 func pause() -> void:
+	# A worker takes its next picture under the same lock, so none begins after this.
+	_lock.lock()
 	_stop = true
+	_lock.unlock()
 
 
 ## Waits for the workers. Only for the end of the program.
@@ -152,12 +155,14 @@ func save() -> void:
 
 
 func _work(worker: int) -> void:
-	while not _stop:
+	while true:
 		_lock.lock()
 		var at := _next
-		_next += 1
+		var over := _stop or at >= _jobs.size()
+		if not over:
+			_next += 1
 		_lock.unlock()
-		if at >= _jobs.size():
+		if over:
 			return
 		var job := _jobs[at]
 		var result := _make(job, worker)
