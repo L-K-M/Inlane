@@ -3,6 +3,7 @@ extends SceneTree
 ## because headless Godot drops input:
 ## INLANE_TEST_LOG=FILE godot -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner tests/fake_runner.py
 
+const Prepare := preload("res://src/prepare.gd")
 const Views := preload("res://src/views.gd")
 var failures := 0
 var main: Node
@@ -82,6 +83,7 @@ func _run() -> void:
 		if app.view == Views.RATINGS:
 			same(wall.index, 0, "ratings start at the top")
 	await _plunger(app)
+	await _halting(app)
 	key(KEY_SHIFT, true, KEY_LOCATION_RIGHT)
 	same(app._held, 1, "holding")
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -208,6 +210,36 @@ func _plunger(app: Control) -> void:
 func plunge(start: int, reports: Array) -> void:
 	for report in reports:
 		main._plunge(main._plunger.move(report[0], start + report[1]))
+
+
+## A game that starts while pictures are still being prepared. The menu answers at once, the rest
+## follows after the game, and nothing is prepared while it runs.
+func _halting(app: Control) -> void:
+	var game: RefCounted
+	for candidate in app.library.games:
+		if main.prepare.has(candidate, "table") and app.sheet.ask.call(candidate.versions[0]) == "":
+			game = candidate
+			break
+	if not game:
+		print("no halt test without a playable table and its picture")
+		return
+	app.show_view(app.view, game)
+	var source: String = main.prepare._media.find(game, "table")
+	var jobs: Array[Dictionary] = [{"key": Prepare.file_id(game) + "/table", "kind": "table", "source": source, "stamp": "again"}]
+	main.prepare._jobs = jobs
+	main.prepare.start()
+	tap(KEY_1)
+	tap(KEY_1)
+	same([main._prepare_again, app.sheet.busy], [true, "Starting"], "a game starts while pictures are prepared")
+	for i in 300:
+		if not app.sheet.busy:
+			break
+		await process_frame
+	await create_timer(0.5).timeout
+	same([main._prepare_again, main.prepare.is_running()], [false, false], "the rest was prepared after the game")
+	await create_timer(1.2).timeout
+	tap(KEY_Q)
+	same(app.sheet.is_open(), false, "back on the wall")
 
 
 ## The hours of the night print are in the settings.

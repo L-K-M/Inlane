@@ -533,6 +533,28 @@ func _preparing() -> void:
 	cut.poll()
 	same(Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles)).plan(library.games), 0, "progress survives a sudden end")
 	cut.stop()
+	same(Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles)).halted(), true, "nothing to wait for before any work")
+	for game in library.games:
+		var name_: String = game.versions[0].description
+		if name_ == "Inlane" or name_ == "Old":
+			continue
+		_write_bytes("Media/Future Pinball/Table Images/%s.png" % name_, picture.save_png_to_buffer())
+		_write_bytes("Media/Future Pinball/Backglass Images/%s.png" % name_, picture.save_png_to_buffer())
+	var busy := Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles))
+	var work := busy.plan(library.games)
+	check(work > 12, "%d pictures to prepare for the halt" % work)
+	busy.start()
+	while busy._done < 1:
+		OS.delay_msec(5)
+	busy.halt()
+	same(busy.is_running(), true, "a halt keeps the workers until each has finished its picture")
+	for i in 400:
+		if busy.halted():
+			break
+		OS.delay_msec(5)
+	same([busy.halted(), busy.is_running(), busy.halted()], [true, false, true], "then they are gone, and it is said once")
+	var left := busy._jobs.size() - busy._done
+	same(Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles)).plan(library.games), left, "the index keeps what was finished: %d of %d left" % [left, work])
 	same(_fingerprint(), before, "PinballX's files are untouched")
 
 

@@ -33,6 +33,7 @@ var _next := 0
 var _done := 0
 var _tasks: Array[int] = []
 var _stop := false
+var _halting := false
 var _saved_at := 0
 var _saved_done := 0
 
@@ -112,6 +113,26 @@ func stop() -> void:
 		WorkerThreadPool.wait_for_task_completion(task)
 	_tasks.clear()
 	save()
+
+
+## Asks the workers to stop without waiting for the picture they are on.
+func halt() -> void:
+	_halting = true
+	_stop = true
+
+
+## Call from the main thread. True once nobody works here, before or after a halt.
+func halted() -> bool:
+	if not _halting:
+		return true
+	for task in _tasks.duplicate():
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+			_tasks.erase(task)
+	if _tasks.is_empty():
+		_halting = false
+		save()
+	return not _halting
 
 
 ## Call from the main thread until it returns true.
