@@ -145,7 +145,6 @@ godot --headless --path . -- --prepare --pinballx "$LIB" --pictures "$ART"
 godot --headless --path . -s tests/run.gd                          # tests
 godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
 godot --headless --path . -s tests/idle.gd                         # when other tables are shown
-godot --headless --path . -s tests/tiles.gd                        # tiles without artwork
 godot --headless --path . -s tests/settings.gd                     # the owner's settings
 godot --headless --path . -s tests/sound.gd                        # what sounds when, and how loud
 godot --headless --path . -s tests/notes.gd                        # the owner's notes
