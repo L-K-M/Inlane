@@ -6,6 +6,7 @@ const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
 const Glass := preload("res://src/glass.gd")
 const Library := preload("res://src/library.gd")
+const Main := preload("res://src/main.gd")
 const Look := preload("res://src/look.gd")
 const Store := preload("res://src/store.gd")
 
@@ -28,14 +29,34 @@ func _run() -> void:
 	var glass := Glass.new()
 	glass.art = art
 	app.can_play = true
+	app.setting_wanted.connect(func(section, _key, value):
+		match section:
+			"display": app.set_large(value)
+			"motion":
+				app.wall.still = value
+				app.sheet.still = value
+				app.leaving.still = value
+				glass.still = value
+			"idle": app.leaving.parade = value
+		app.leaving.queue_redraw())
 	# Tables with "broken" in the list show the reason, all others show Play.
 	app.sheet.ask = func(version): return version.broken
 	app.lit.connect(glass.show_table)
 	app.lamps.connect(glass.light)
 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
-	var field := _screen(app, Vector2i(1080, 1920))
-	var back := _screen(glass, Vector2i(1920, 1920))
-	glass.size = Vector2(1920, 1920)
+	var area := Vector2i(1080, 1920)
+	var square := Vector2i(1920, 1920)
+	if args.size() > 4:
+		match args[4]:
+			"rotated": area = Vector2i(1920, 1080)
+			"4k": area = Vector2i(3840, 2160)
+			"desktop":
+				area = Vector2i(540, 960)
+				square = Vector2i(720, 720)
+	var field := _screen(app, area)
+	Main.place(app, area)
+	var back := _screen(glass, square)
+	glass.size = square
 	for action in args[3].split(" ", false):
 		if action.begins_with("shot:"):
 			app.settle()
@@ -62,6 +83,10 @@ func _run() -> void:
 				quit(1)
 				return
 			app.show_view(app.view, target)
+		elif action == "large":
+			app.set_large(true)
+		elif action == "display":
+			app.leaving.open(app.Leave.OPTIONS)
 		elif action == "details":
 			app.act("launch")
 		elif action.begins_with("frame:"):
@@ -82,6 +107,7 @@ func _run() -> void:
 			app.sheet.busy = action.substr(5)
 		elif action.begins_with("after:"):
 			app.sheet.after = int(action.substr(6))
+			app.sheet.rebuild()
 			app.sheet.queue_redraw()
 			glass.word = ["GAME", "OVER"]
 		elif action.begins_with("advice:"):
@@ -106,6 +132,10 @@ func _run() -> void:
 			app.wall.queue_redraw()
 		elif action == "night":
 			Look.set_night(true)
+			for part: Control in [app.console, app.leaving, app.sheet, glass]:
+				part.queue_redraw()
+		elif action == "day":
+			Look.set_night(false)
 			for part: Control in [app.console, app.leaving, app.sheet, glass]:
 				part.queue_redraw()
 		elif action == "stuck":

@@ -1,75 +1,123 @@
 extends Control
-## The exit button also ends games. Both questions start on the safe choice.
+## Only one page owns focus. A confirmation always starts on Cancel.
 
 const Look := preload("res://src/look.gd")
+const Large := preload("res://src/large.gd")
 const MARGIN := 28.0
 const DIP := 34.0
 const BUTTONS := Rect2(28, 204, 1024, 132)
-enum { STAY, GO, SOUND, POWER, CANCEL, SHUT_DOWN }
-const LABELS := ["Stay here", "Go to PinballX", "Turn sound off", "Shut down PC", "Cancel", "Shut down PC"]
+enum { STAY, GO, SOUND, DISPLAY, POWER, CANCEL, SHUT_DOWN, TEXT, MOTION, SHOW, DONE }
+const CABINET := [STAY, GO, SOUND, DISPLAY, POWER]
+const CONFIRM := [CANCEL, SHUT_DOWN]
+const OPTIONS := [TEXT, MOTION, SHOW, DONE]
+const LABELS := ["Stay here", "Go to PinballX", "Turn sound off", "Display", "Shut down PC",
+	"Cancel", "Shut down PC", "Text 100%", "Motion full", "Idle show on", "Done"]
 
+var page := CABINET
 var choice := STAY
 var waiting := false
 var problem := ""
-## Whether the menu makes sounds, and the hours in which it keeps quiet anyway, or "".
 var sound := true
 var quiet := ""
+var large_print := false
+var still := false
+var parade := true
+var timer_off := false
 
 
 func _init() -> void:
 	visible = false
 
 
-func open(confirm_shutdown := false) -> void:
-	choice = CANCEL if confirm_shutdown else STAY
+func open(items := CABINET, focus := -1) -> void:
+	page = items
+	choice = focus if focus in items else items[0]
 	waiting = false
 	problem = ""
 	visible = true
 	queue_redraw()
 
 
-func step(by: int) -> void:
-	choice = clampi(choice + by, CANCEL, SHUT_DOWN) if choice >= CANCEL else clampi(choice + by, STAY, POWER)
+func step(by: int, cycle := false) -> void:
+	var at := page.find(choice) + by
+	if cycle and page == OPTIONS:
+		at = posmod(at, page.size())
+	if at < 0 or at >= page.size():
+		return
+	choice = page[at]
 	problem = ""
 	queue_redraw()
 
 
+func label(of: int) -> String:
+	match of:
+		SOUND: return "Turn sound off" if sound else "Turn sound on"
+		TEXT: return "Text 200%" if large_print else "Text 100%"
+		MOTION: return "Motion reduced" if still else "Motion full"
+		SHOW: return "Idle show on" if parade and not timer_off else "Idle show off"
+	return LABELS[of]
+
+
+func title() -> String:
+	if waiting:
+		return "Shutting down PC" if page == CONFIRM else "Opening PinballX"
+	if page == CONFIRM:
+		return "Shut down the cabinet PC?"
+	return "Display" if page == OPTIONS else "Cabinet"
+
+
+func context() -> String:
+	if waiting:
+		return "Wait for the PC to turn off." if page == CONFIRM else "This takes a moment."
+	if page == CONFIRM:
+		return "Windows will close all apps and turn off the PC."
+	if problem:
+		return problem
+	match choice:
+		GO: return "To come back, choose Inlane in PinballX."
+		SOUND:
+			if sound and quiet:
+				return "Menu sounds are quiet from %s." % quiet
+			return "Changes the clicks and chimes in Inlane."
+		DISPLAY: return "Change text size, motion or the idle show."
+		POWER: return "Inlane will ask you to confirm."
+		TEXT: return "Press Start to change the text size."
+		MOTION: return "Press Start to change how tables move."
+		SHOW:
+			if timer_off:
+				return "Idle timer disabled (after=0)."
+			return "Changes the idle show. Sleep time stays the same."
+		DONE: return "Go back to Cabinet."
+	return "Use the flippers to choose, then press Start."
+
+
+func choices() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	if waiting:
+		return list
+	var width := (BUTTONS.size.x - 16.0 * (page.size() - 1)) / page.size()
+	for i in page.size():
+		var id: int = page[i]
+		var box := Rect2(BUTTONS.position + Vector2(i * (width + 16.0), 0), Vector2(width, BUTTONS.size.y))
+		list.append({"id": id, "label": label(id), "box": box, "enabled": id != SHOW or not timer_off})
+	return list
+
+
 func _draw() -> void:
+	if large_print:
+		Large.menu(self)
+		return
 	var up := Look.alarm_height(problem, BUTTONS.size.x) - 58 if problem and not waiting else 0.0
 	Look.apron(self, Rect2(0, -up, size.x, size.y + up), DIP)
-	var room := size.x - MARGIN * 2
-	var confirming := choice >= CANCEL
-	var title := "Leave Inlane?"
-	var text := "Use the flippers to choose, then press Start."
-	if waiting:
-		title = "Shutting down PC" if confirming else "Opening PinballX"
-		text = "Wait for the PC to turn off." if confirming else "This takes a moment."
-	elif confirming:
-		title = "Shut down the cabinet PC?"
-		text = "Windows will close all apps and turn off the PC."
-	elif choice == GO:
-		text = "To come back, choose Inlane in PinballX."
-	elif choice == SOUND:
-		text = "The clicks and chimes of this menu, not the tables."
-		if sound and quiet:
-			text = "Clicks and chimes of this menu. Quiet from %s." % quiet
-	elif choice == POWER:
-		text = "Inlane will ask you to confirm before the PC turns off."
-	Look.line(self, Look.BOLD, title, Vector2(MARGIN, 92 - up), Look.fitted(Look.BOLD, title, room, 82, 48), Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
+	var room := BUTTONS.size.x
+	Look.line(self, Look.BOLD, title(), Vector2(MARGIN, 92 - up), Look.fitted(Look.BOLD, title(), room, 82, 48), Look.letters)
 	if problem and not waiting:
 		Look.alarm(self, problem, Vector2(MARGIN, 130 - up), room)
 	else:
-		Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 156), Look.fitted(Look.MEDIUM, text, room, 40, 32), Look.faint, HORIZONTAL_ALIGNMENT_LEFT, room)
-	if waiting:
-		return
-	var first := CANCEL if confirming else STAY
-	var count := 2 if confirming else 4
-	var width := (BUTTONS.size.x - 16.0 * (count - 1)) / count
-	for i in count:
-		var box := Rect2(BUTTONS.position + Vector2(i * (width + 16.0), 0), Vector2(width, BUTTONS.size.y))
-		Look.choice(self, box, first + i == choice)
-		Look.line(self, Look.SEMIBOLD, label(first + i), Vector2(box.position.x, box.get_center().y), 48 if confirming else 40, Look.on_choice(first + i == choice), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
-
-
-func label(of: int) -> String:
-	return "Turn sound on" if of == SOUND and not sound else LABELS[of]
+		Look.line(self, Look.MEDIUM, context(), Vector2(MARGIN, 156), Look.fitted(Look.MEDIUM, context(), room, 40, 32), Look.faint)
+	for item in choices():
+		var box: Rect2 = item.box
+		var lit: bool = item.id == choice
+		Look.choice(self, box, lit)
+		var points := Look.fitted(Look.SEMIBOLD, item.label, box.size.x - 24, 32 if page == CABINET else 40, 32)
+		Look.line(self, Look.SEMIBOLD, item.label, Vector2(box.position.x, box.get_center().y), points, Look.on_choice(lit), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)

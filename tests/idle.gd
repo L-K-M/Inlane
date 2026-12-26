@@ -54,3 +54,12 @@ func _idle() -> void:
 	idle.touch(9000)
 	idle.after = 0.0
 	same(_run(idle, 9000, 14000), [], "0 switches it off")
+
+	idle.after = 10
+	idle.sleep = 20
+	idle.show = false
+	idle.touch(0)
+	same(_run(idle, 0, 25), [[20, Idle.SLEEP]], "no parade, same sleep")
+	idle.after = 0
+	idle.touch(0)
+	same(_run(idle, 0, 25), [], "master disable also prevents sleep")

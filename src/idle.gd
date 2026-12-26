@@ -11,6 +11,7 @@ const LEAST := 5.0
 
 ## Seconds without a touch until the first table, between two tables, and until everything is
 ## dark. 0 for the first switches all of it off, 0 for the last leaves the light on.
+var show := true
 var after := 180.0
 var each := 45.0
 var sleep := 2700.0
@@ -32,6 +33,11 @@ func tick(now: float, may: bool) -> int:
 	if sleep > 0.0 and now - _touched >= sleep:
 		state = ASLEEP
 		return SLEEP
+	if not show:
+		if state == SHOWING:
+			state = AWAKE
+			return WAKE
+		return NOTHING
 	if state == AWAKE and now - _touched >= after or state == SHOWING and now - _shown >= maxf(each, LEAST):
 		state = SHOWING
 		_shown = now

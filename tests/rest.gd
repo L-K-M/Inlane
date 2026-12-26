@@ -4,7 +4,7 @@ extends SceneTree
 ## godot --path . -s tests/rest.gd -- --desktop --pinballx FOLDER --pictures FOLDER
 ## "--only wall,run" runs only these parts, so that several can run side by side.
 
-const ALL := ["wall", "run", "table", "idle", "dark"]
+const ALL := ["wall", "run", "table", "details", "display", "large", "idle", "dark"]
 var main: Node
 var failures := 0
 
@@ -57,6 +57,23 @@ func _run() -> void:
 		var still: int = await _drawn(2.0)
 		_expect(still <= 2, "%d frames in two seconds on an opened table" % still)
 		main.app.act("exit")
+	for page in ["details", "display", "large"]:
+		if page not in only:
+			continue
+		match page:
+			"details":
+				main.app.act("start")
+				main.app.act("launch")
+			"display": main.app.leaving.open(main.app.Leave.OPTIONS)
+			"large": main.app.set_large(true)
+		await create_timer(1.0).timeout
+		var still: int = await _drawn(2.0)
+		_expect(still <= 2, "%d frames in two seconds on %s" % [still, page])
+		match page:
+			"large": main.app.set_large(false)
+			_:
+				main.app.act("exit")
+				main.app.act("exit")
 	if "idle" in only or "dark" in only:
 		# Any table will do here, with or without a program for it.
 		main.app.sheet.ask = func(_version: Dictionary) -> String: return ""

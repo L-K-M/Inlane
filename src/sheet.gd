@@ -3,6 +3,7 @@ extends Control
 ## choices on the apron where a real table has its cards.
 
 const Details := preload("res://src/details.gd")
+const Large := preload("res://src/large.gd")
 const Game := preload("res://src/game.gd")
 const Art := preload("res://src/art.gd")
 const Look := preload("res://src/look.gd")
@@ -278,6 +279,9 @@ func _draw() -> void:
 	if game == null or amount <= 0.0:
 		return
 	modulate.a = amount if still else 1.0
+	if large_print and not idle:
+		Large.sheet(self)
+		return
 	var grown := 1.0 if still else amount
 	var ease_ := 1.0 - pow(1.0 - grown, 3.0)
 	var box := Rect2(

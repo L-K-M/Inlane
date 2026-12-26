@@ -18,13 +18,14 @@ func same(got: Variant, wanted: Variant, what: String) -> void:
 		printerr("FAIL %s: got %s, wanted %s" % [what, got, wanted])
 
 
-func key(code: Key, pressed: bool, location := KEY_LOCATION_UNSPECIFIED, echo := false) -> void:
+func key(code: Key, pressed: bool, location := KEY_LOCATION_UNSPECIFIED, echo := false, shift := false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
 	event.physical_keycode = code
 	event.location = location
 	event.pressed = pressed
 	event.echo = echo
+	event.shift_pressed = shift
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
@@ -101,16 +102,30 @@ func _run() -> void:
 	else:
 		print("no trackball test without a screen")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await _access(app)
 	await _night(app)
 	await _resting(app)
 	await _playing(app)
 	_sound(app)
 	await _shutdown(app)
+	# Exercise refusal and loss without ever sending a shutdown to a real runner.
+	tap(KEY_ENTER)
+	var refused: String = main._no_play
+	main._on_runner(PackedStringArray(["lost"]))
+	same([app.sheet.choices()[0].id, app.can_play], [app.Sheet.BACK, false], "loss revalidates an open sheet")
+	tap(KEY_ENTER)
+	same([app.sheet.is_open(), main._game_open], [false, false], "Start after loss is safe")
+	main._no_play = refused
+	app.can_play = true
 	main.sound.on = false
 	for player in main.sound._players.values():
 		player.stop()
-	await create_timer(0.15).timeout
-	print("keys: %d failures" % failures)
+	await create_timer(0.4).timeout
+	if failures:
+		printerr("FAIL keys: %d failures" % failures)
+		quit(1)
+		return
+	print("keys: 0 failures")
 	tap(KEY_Q)
 	same(app.leaving.visible, true, "exit asks")
 	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
@@ -277,7 +292,16 @@ func _shutdown(app: Control) -> void:
 	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
 	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
 	tap(KEY_1)
+	same(app.leaving.choice, app.Leave.TEXT, "three taps reach Display")
+	tap(KEY_Q)
+	tap(KEY_Q)
+	for code in [KEY_Q, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_ENTER]:
+		tap(code)
 	same(app.leaving.choice, app.Leave.CANCEL, "shutdown asks first")
+	tap(KEY_1)
+	same(app.leaving.visible, false, "second Start cancels to wall")
+	for code in [KEY_Q, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_ENTER]:
+		tap(code)
 	tap(KEY_RIGHT)
 	tap(KEY_Q)
 	same(app.leaving.visible, false, "Exit cancels shutdown")
@@ -285,7 +309,7 @@ func _shutdown(app: Control) -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--runner" not in args or args[args.find("--runner") + 1] != ProjectSettings.globalize_path("res://tests/fake_runner.py"):
 		return
-	for code in [KEY_Q, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_ENTER, KEY_RIGHT, KEY_ENTER]:
+	for code in [KEY_Q, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_ENTER, KEY_RIGHT, KEY_ENTER]:
 		tap(code)
 	same(app.leaving.waiting, true, "waiting for Windows")
 	for i in 120:
@@ -404,3 +428,96 @@ func _playing(app: Control) -> void:
 	await create_timer(1.6).timeout
 	tap(KEY_Q)
 	same(app.sheet.is_open(), false, "and then it closes the table")
+
+func _access(app: Control) -> void:
+	var access: Node = main.access
+	var wall: Control = app.wall
+	var menu: Control = app.leaving
+	var original: RefCounted = main.settings
+	var path := OS.get_cache_dir().path_join("inlane-display-%d.cfg" % OS.get_process_id())
+	main.settings = main.Settings.new(path)
+	main._apply_settings()
+	if "--single" in OS.get_cmdline_user_args():
+		same(main._companion, null, "no spectator screen")
+	app.show_view(Views.LETTERS)
+	tap(KEY_BACKSPACE)
+	same(wall.index, 0, "Backspace clamps at first machine")
+	key(KEY_SHIFT, true, KEY_LOCATION_RIGHT)
+	key(KEY_TAB, true, KEY_LOCATION_UNSPECIFIED, false, true)
+	key(KEY_TAB, false)
+	key(KEY_SHIFT, false, KEY_LOCATION_RIGHT)
+	same(wall.index, 1, "binding does not double-step on Shift+Tab")
+	main.settings.write("input", "shift_flippers", false)
+	main._apply_settings()
+	tap(KEY_SHIFT, KEY_LOCATION_LEFT)
+	same(wall.index, 1, "an attached keyboard can reserve Shift")
+	key(KEY_TAB, true, KEY_LOCATION_UNSPECIFIED, false, true)
+	key(KEY_TAB, false)
+	same(wall.index, 0, "Shift+Tab reverses with Shift reserved")
+	for i in 3:
+		tap(KEY_TAB)
+	tap(KEY_RIGHT)
+	same(wall.index, 3, "arrow stops at row end")
+	tap(KEY_TAB)
+	same(wall.index, 4, "Tab crosses rows")
+	await create_timer(0.3).timeout
+	same(access.buttons[0].accessibility_name, wall.current().title, "only the settled title")
+	if "--accessibility" in OS.get_cmdline_args():
+		same(access.buttons[0].get_accessibility_element().is_valid(), true, "live accessibility element")
+	for area in [Vector2(1920, 1080), Vector2(3840, 2160), Vector2(540, 960)]:
+		main.place(app, area)
+		access.sync()
+		same(access.buttons[0].get_rect().is_equal_approx(app.get_transform() * wall.lit_rect()), true, "rotated semantic bounds")
+	main._fit()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	Input.parse_input_event(click)
+	Input.flush_buffered_events()
+	same([app.sheet.is_open(), app.sheet.busy], [true, ""], "one click opens exactly once")
+	tap(KEY_BACKSPACE)
+	same(app.sheet.choice, app.sheet.choices().size() - 1, "sheet wraps backwards")
+	tap(KEY_TAB)
+	same(app.sheet.choice, 0, "sheet wraps forwards")
+	tap(KEY_TAB)
+	access.sync()
+	same(access.buttons[1].has_focus(), true, "native focus follows the flipper order")
+	tap(KEY_SPACE)
+	access.sync()
+	same(access.buttons.filter(func(b): return b.visible).size(), 1, "one reading stop, no underlying controls")
+	tap(KEY_TAB)
+	tap(KEY_SPACE)
+	same(app.sheet.choice, 1, "Launch returns to the previous action")
+	tap(KEY_Q)
+	for code in [KEY_Q, KEY_TAB, KEY_TAB, KEY_TAB, KEY_ENTER]:
+		tap(code)
+	same(menu.choice, app.Leave.TEXT, "keyboard reaches Display")
+	tap(KEY_BACKSPACE)
+	same(menu.choice, app.Leave.DONE, "Display wraps in reading order")
+	tap(KEY_TAB)
+	access.sync()
+	access.buttons[0].pressed.emit()
+	same([app.large_print, menu.choice], [true, app.Leave.TEXT], "assistive activation changes text once")
+	for code in [KEY_RIGHT, KEY_ENTER, KEY_RIGHT, KEY_ENTER]:
+		tap(code)
+	same([app.wall.still, main.glass.still, main._idle.show], [true, true, false], "motion and parade apply now")
+	main.settings = main.Settings.new(path)
+	main._apply_settings()
+	same([app.large_print, app.wall.still, main._idle.show], [true, true, false], "display preferences survive restart")
+	main.settings._path = "/nowhere/settings.cfg"
+	tap(KEY_1)
+	same(menu.problem, "Changed until Inlane closes.", "session-only setting")
+	tap(KEY_ESCAPE)
+	tap(KEY_ESCAPE)
+	var at: int = wall.index
+	tap(KEY_DOWN)
+	same(wall.index, at, "no vertical neighbours in large print")
+	tap(KEY_ENTER)
+	tap(KEY_RIGHT)
+	tap(KEY_UP)
+	same(app.sheet.choice, 1, "large print arrows use list order")
+	tap(KEY_ESCAPE)
+	main.settings = original
+	main._apply_settings()
+	DirAccess.remove_absolute(path)
+	app.show_view(Views.MINE)

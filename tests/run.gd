@@ -65,6 +65,7 @@ func _run() -> void:
 	_sparse()
 	_related()
 	_reading_and_saves()
+	_neighbours()
 	await _app()
 	await _playing()
 	await _dressing_up()
@@ -1256,7 +1257,7 @@ func _lamps() -> void:
 	app.settle()
 	same(app.wall.dusk, 1.0, "settle ends it")
 	app.shutdown.connect(func(): pass)
-	for action in ["exit", "right", "right", "right", "start", "right", "start"]:
+	for action in ["exit", "right", "right", "right", "right", "start", "right", "start"]:
 		app.act(action)
 	for i in 20:
 		app._process(0.05)
@@ -1320,14 +1321,20 @@ func _shutdown(app: App) -> void:
 	app.shutdown.connect(func(): requests.append("shutdown"))
 	var question := app.leaving
 	var before := app.wall.current()
-	for action in ["exit", "left", "right", "right", "right", "right"]:
+	for action in ["exit", "right", "right", "right", "start"]:
+		app.act(action)
+	same([question.choice, requests.size(), app.may_rest()], [Leave.TEXT, 0, false], "three right opens Display, no shutdown")
+	app.act("exit")
+	same(question.choice, Leave.DISPLAY, "back on Display")
+	app.act("exit")
+	for action in ["exit", "left", "right", "right", "right", "right", "right"]:
 		app.act(action)
 	same(question.choice, Leave.POWER, "shutdown is last and does not wrap")
 	app.act("start")
 	same([question.choice, question.waiting, requests.size()], [Leave.CANCEL, false, 0], "confirmation defaults to Cancel")
 	app.act("start")
 	same([question.visible, requests.size()], [false, 0], "a double press cancels safely")
-	for action in ["exit", "spin_right", "slide_right", "right", "start", "left", "up", "down", "launch"]:
+	for action in ["exit", "spin_right", "slide_right", "right", "right", "start", "left", "up", "down", "launch"]:
 		app.act(action)
 	same(question.choice, Leave.CANCEL, "no other direction can select shutdown")
 	app.act("right")
@@ -1337,7 +1344,7 @@ func _shutdown(app: App) -> void:
 	app.act("right")
 	app.act("exit")
 	same([question.visible, requests.size(), app.wall.current()], [false, 0, before], "Exit cancels and restores the same table")
-	for action in ["exit", "right", "right", "right", "start", "right", "start", "start", "exit", "left"]:
+	for action in ["exit", "right", "right", "right", "right", "start", "right", "start", "start", "exit", "left"]:
 		app.act(action)
 	same([requests.size(), question.waiting, question.visible], [1, true, true], "exactly one shutdown request while waiting")
 	app.stay("The PC is still on.")
@@ -1413,10 +1420,10 @@ func _sounding() -> void:
 	app.leaving.sound = false
 	app.act("start")
 	same([app.leaving.label(Leave.SOUND), wanted[-1]], ["Turn sound on", true], "and on again")
-	for of in [Leave.STAY, Leave.GO, Leave.SOUND, Leave.POWER]:
+	for of in [Leave.STAY, Leave.GO, Leave.SOUND, Leave.DISPLAY, Leave.POWER]:
 		for on in [true, false]:
 			app.leaving.sound = on
-			check(Look.width(Look.SEMIBOLD, app.leaving.label(of), 40) <= 220.0, "fits: " + app.leaving.label(of))
+			check(Look.width(Look.SEMIBOLD, app.leaving.label(of), 32) <= 168.0, "fits: " + app.leaving.label(of))
 	app.free()
 	root.remove_child(art)
 	art.free()
@@ -1439,7 +1446,7 @@ func _broken() -> void:
 		app.act(action)
 	check(app.problem != "", "stays on the message")
 	app.can_play = true
-	for action in ["exit", "right", "right", "right", "start"]:
+	for action in ["exit", "right", "right", "right", "right", "start"]:
 		app.act(action)
 	same(app.leaving.choice, Leave.CANCEL, "can still reach shutdown with an empty library")
 	app.act("exit")
@@ -1658,3 +1665,68 @@ func _late_glass() -> void:
 	same(Array(glass._digits()), [2, 3, 1, 9], "minute rolls at idle")
 	glass.free()
 	art.free()
+
+func _neighbours() -> void:
+	var app := App.new()
+	app.library = _open()
+	app.art = Art.new()
+	app.store = Store.new(folder.path_join("geometry.cfg"))
+	app.can_play = true
+	root.add_child(app)
+	app.show_view(Views.LETTERS)
+	for i in app.wall.cells.size():
+		for action in ["slide_left", "slide_right", "up", "down"]:
+			app.wall.select(i)
+			var cells := app.wall.cells
+			var box: Rect2 = cells[i].rect
+			var best := i
+			var distance := INF
+			for j in cells.size():
+				var delta: Vector2 = cells[j].rect.get_center() - box.get_center()
+				if action in ["up", "down"]:
+					if delta.y * (1 if action == "down" else -1) <= 0:
+						continue
+				elif delta.y != 0 or delta.x * (1 if action == "slide_right" else -1) <= 0:
+					continue
+				var cost := absf(delta.y) * 10000 + absf(delta.x)
+				if cost < distance:
+					best = j
+					distance = cost
+			app.act(action)
+			same(app.wall.index, best, "wall geometry %s %d" % [action, i])
+	for game in app.library.games:
+		for allowed in [true, false]:
+			app.sheet.ask = func(_v): return "" if allowed else "Unavailable"
+			app.sheet.open(game, Rect2())
+			var list := app.sheet.choices()
+			for i in list.size():
+				for action in ["slide_left", "slide_right", "up", "down"]:
+					app.sheet.choice = i
+					var best := i
+					var distance := INF
+					for j in list.size():
+						var delta: Vector2 = list[j].box.get_center() - list[i].box.get_center()
+						if action in ["up", "down"]:
+							if delta.y * (1 if action == "down" else -1) <= 0:
+								continue
+						elif delta.y != 0 or delta.x * (1 if action == "slide_right" else -1) <= 0:
+							continue
+						if delta.length() < distance:
+							best = j
+							distance = delta.length()
+					app.act(action)
+					same(app.sheet.choice, best, "sheet geometry %s %d" % [action, i])
+					check(not list[i].box.intersects(list[best].box) or best == i, "no overlapping targets")
+			app.act("exit")
+	for page in [Leave.CABINET, Leave.OPTIONS, Leave.CONFIRM]:
+		for i in page.size():
+			for action in ["slide_left", "slide_right", "up", "down"]:
+				app.leaving.open(page, page[i])
+				var by := -1 if action == "slide_left" else 1 if action == "slide_right" else 0
+				var at := clampi(i + by, 0, page.size() - 1)
+				var actions := app.leaving.choices()
+				app.act(action)
+				same(app.leaving.choice, actions[at].id, "menu geometry %s %d" % [action, i])
+				check(at == i or (actions[at].box.position.x - actions[i].box.position.x) * by > 0, "menu order agrees with rectangles")
+	app.art.free()
+	app.free()

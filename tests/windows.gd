@@ -35,6 +35,8 @@ func _sample(screen: SubViewport, file: FileAccess, apron: bool) -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if "night" in args:
+		App.Look.set_night(true)
 	var art := Art.new()
 	art.folder = args[1]
 	root.add_child(art)
@@ -45,6 +47,10 @@ func _run() -> void:
 	app.store = Store.new("user://screen-test.cfg")
 	var glass := Glass.new()
 	glass.art = art
+	if "reduced" in args:
+		glass.still = true
+		app.wall.still = true
+		app.sheet.still = true
 	glass.size = Vector2(1920, 1920)
 	app.lit.connect(glass.show_table)
 	var field := _screen(app, 1080)
@@ -65,4 +71,14 @@ func _run() -> void:
 		_sample(back, upright, false)
 	strip.close()
 	upright.close()
+	app.set_large(true)
+	for i in 60:
+		await process_frame
+	var big := FileAccess.open(args[2].path_join("large-135x240.rgb"), FileAccess.WRITE)
+	for i in 180:
+		if i % 2 == 0:
+			app.act("spin_right")
+		await process_frame
+		_sample(field, big, false)
+	big.close()
 	quit()

@@ -16,6 +16,7 @@ signal lamps(on: bool)
 signal heard(event: String)
 ## Somebody wants the sounds on or off.
 signal sound_wanted(on: bool)
+signal setting_wanted(section: String, key: String, value: bool)
 
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
@@ -62,6 +63,7 @@ var store: Store
 var history: History
 ## Without the runner, Inlane only browses, and the exit button closes it.
 var can_play := false
+var large_print := false
 var view := 0
 var _return := {}
 var _revision := -1
@@ -101,6 +103,7 @@ func _ready() -> void:
 	clip_contents = true
 	wall.clip_contents = true
 	wall.art = art
+	console.art = art
 	sheet.art = art
 	wall.size = Vector2(SIZE.x, SIZE.y - CONSOLE + Console.DIP)
 	console.position = Vector2(0, SIZE.y - CONSOLE)
@@ -115,9 +118,12 @@ func _ready() -> void:
 	leaving.position = console.position
 	leaving.size = console.size
 	add_child(leaving)
+	set_large(large_print)
 	# The question has the light now, not the wall.
 	leaving.visibility_changed.connect(func():
 		wall.covered = leaving.visible
+		console.covered = leaving.visible
+		console.queue_redraw()
 		wall.modulate = Color(0.4, 0.4, 0.4) if leaving.visible else Color.WHITE
 		wall.queue_redraw())
 	art.arrived.connect(_on_arrived)
@@ -134,9 +140,27 @@ func _ready() -> void:
 	wall.settle()
 
 
+func set_large(on: bool) -> void:
+	large_print = on
+	console.large_print = on
+	sheet.large_print = on
+	leaving.large_print = on
+	console.position = Vector2.ZERO if on else Vector2(0, SIZE.y - CONSOLE)
+	console.size = SIZE if on else Vector2(SIZE.x, CONSOLE)
+	leaving.position = console.position
+	leaving.size = console.size
+	wall.visible = not on and not problem
+	console.preview = wall.current()
+	for item: Control in [self, console, sheet, leaving]:
+		item.queue_redraw()
+
+
 func _on_arrived(_id: String, size_: String) -> void:
 	if size_ in ["tile", "mark", "detail"]:
-		wall.queue_redraw()
+		if large_print:
+			console.queue_redraw()
+		else:
+			wall.queue_redraw()
 	if sheet.visible:
 		sheet.queue_redraw()
 
@@ -147,6 +171,11 @@ func _draw() -> void:
 		var missing := library.settings.is_empty()
 		var title := "PinballX could not be found" if missing else "No tables enabled"
 		var remedy := "Check the PinballX folder, then restart Inlane." if missing else "Enable tables in PinballX, then restart Inlane."
+		if large_print:
+			Look.block(self, Look.BOLD, title, Rect2(60, 160, 960, 560), 168, 88, 3, Look.TEXT)
+			Look.block(self, Look.MEDIUM, remedy, Rect2(60, 760, 960, 640), 112, 72, 5, Look.QUIET)
+			Look.block(self, Look.SEMIBOLD, "Press Exit for Cabinet." if can_play else "Press Exit to leave.", Rect2(60, 1440, 960, 360), 96, 72, 2, Look.TEXT)
+			return
 		Look.block(self, Look.BOLD, title, Rect2(60, 560, 960, 260), 84, 44, 2, Look.TEXT)
 		Look.block(self, Look.MEDIUM, remedy, Rect2(60, 820, 960, 260), 56, 36, 3, Look.QUIET)
 		Look.block(self, Look.SEMIBOLD, "Press Exit for Cabinet." if can_play else "Press Exit to leave.", Rect2(60, 1120, 960, 180), 48, 36, 2, Look.TEXT)
@@ -173,9 +202,9 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 		if at >= 0:
 			wall.index = at
 	console.show_sections(names)
-	wall.visible = not sections.is_empty()
-	console.visible = wall.visible
-	if not wall.visible:
+	wall.visible = not large_print and not sections.is_empty()
+	console.visible = not sections.is_empty()
+	if sections.is_empty():
 		problem = library.problem if library.problem else "No tables enabled"
 		queue_redraw()
 		return
@@ -186,6 +215,8 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 
 func _moved() -> void:
 	console.show_table(wall.current(), wall.section(), wall.place())
+	if large_print and (_since_step > PAUSE_JUMP or not console.preview):
+		console.preview = wall.current()
 	lit.emit(wall.current())
 	changed.emit()
 
@@ -216,6 +247,11 @@ func act(action: String) -> bool:
 		return true
 	if problem or sheet.busy:
 		return true
+	if large_print:
+		if action in ["up", "down"]:
+			return false
+		if action in ["slide_left", "slide_right"]:
+			action = action.replace("slide", "spin")
 	if sheet.is_open():
 		_act_on_sheet(action)
 		return true
@@ -225,9 +261,9 @@ func act(action: String) -> bool:
 			moved = wall.step(-1, true)
 		"right":
 			moved = wall.step(1, true)
-		"spin_left":
+		"spin_left", "reverse":
 			moved = wall.step(-1, false)
-		"spin_right":
+		"spin_right", "tab":
 			moved = wall.step(1, false)
 		"slide_left":
 			moved = wall.slide(-1)
@@ -297,7 +333,7 @@ func shoot(at: float) -> void:
 		_shots.pop_front()
 	dim(AIMING, 0.12)
 	wall.aim(wall.find(game))
-	if wall.still:
+	if wall.still or large_print:
 		_land()
 	else:
 		ball.shoot(wall.lit_rect().get_center())
@@ -356,7 +392,10 @@ func _exit() -> void:
 		return
 	heard.emit("press")
 	if leaving.visible:
-		leaving.visible = false
+		if leaving.page == Leave.OPTIONS:
+			leaving.open(Leave.CABINET, Leave.DISPLAY)
+		else:
+			leaving.visible = false
 	elif sheet.is_open():
 		_forget_game()
 		sheet.close(wall.lit_rect())
@@ -374,18 +413,34 @@ func _act_on_leaving(action: String) -> void:
 	if leaving.waiting:
 		return
 	match action:
+		"tab", "reverse":
+			leaving.step(1 if action == "tab" else -1, true)
 		"left", "spin_left", "slide_left":
 			leaving.step(-1)
 		"right", "spin_right", "slide_right":
 			leaving.step(1)
 		"start":
+			let_go()
+			var item := leaving.choices()[leaving.page.find(leaving.choice)]
+			if not item.enabled:
+				return
 			match leaving.choice:
 				Leave.STAY, Leave.CANCEL:
 					leaving.visible = false
 				Leave.SOUND:
 					sound_wanted.emit(not leaving.sound)
+				Leave.DISPLAY:
+					leaving.open(Leave.OPTIONS)
+				Leave.DONE:
+					leaving.open(Leave.CABINET, Leave.DISPLAY)
+				Leave.TEXT:
+					setting_wanted.emit("display", "large_print", not large_print)
+				Leave.MOTION:
+					setting_wanted.emit("motion", "reduced", not wall.still)
+				Leave.SHOW:
+					setting_wanted.emit("idle", "show", not leaving.parade)
 				Leave.POWER:
-					leaving.open(true)
+					leaving.open(Leave.CONFIRM)
 				Leave.GO, Leave.SHUT_DOWN:
 					leaving.waiting = true
 					leaving.queue_redraw()
@@ -427,6 +482,8 @@ func _dim(delta: float) -> void:
 
 func _act_on_sheet(action: String) -> void:
 	match action:
+		"tab", "reverse":
+			sheet._to(posmod(sheet.choice + (1 if action == "tab" else -1), sheet.choices().size()))
 		"launch":
 			let_go()
 			sheet.read_details(Views.NAMES[view] + "  ·  " + wall.sections[wall.section()].name)
@@ -526,7 +583,7 @@ func is_resting() -> bool:
 
 
 func may_rest() -> bool:
-	return not sheet.reading and problem.is_empty() and sheet.busy.is_empty() and not leaving.waiting and _held == 0 and not is_pulled() and not ball.flying
+	return not sheet.reading and problem.is_empty() and sheet.busy.is_empty() and not leaving.visible and _held == 0 and not is_pulled() and not ball.flying
 
 
 ## Nobody is there, and the cabinet becomes another table as soon as both pictures are read.
@@ -655,6 +712,12 @@ func _process(delta: float) -> void:
 	_since_step += delta
 	if _held == 0 and _since_step > PAUSE_JUMP:
 		wall.pace = Wall.Pace.REST
+		if large_print and console.preview != wall.current():
+			console.preview = wall.current()
+			console.queue_redraw()
+	if console.scanning != (wall.pace != Wall.Pace.REST):
+		console.scanning = wall.pace != Wall.Pace.REST
+		console.queue_redraw()
 	if _held == 0 or problem or sheet.is_open() or leaving.visible:
 		return
 	_held_for += delta
@@ -684,6 +747,9 @@ func settle() -> void:
 		_land()
 	if _held == 0:
 		wall.pace = Wall.Pace.REST
+	if large_print:
+		console.preview = wall.current()
+		console.queue_redraw()
 	wall.gloom = Wall.GLOOM[wall.pace]
 	wall.rush = float(wall.pace == Wall.Pace.RUSH)
 	wall.dusk = _dusk_to

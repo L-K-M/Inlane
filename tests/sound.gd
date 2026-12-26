@@ -31,7 +31,7 @@ func _run() -> void:
 	for player: AudioStreamPlayer in sound._players.values():
 		player.stop()
 	# Give the audio mixer time to release the active streams.
-	await create_timer(0.15).timeout
+	await create_timer(1.8).timeout
 	sound.free()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

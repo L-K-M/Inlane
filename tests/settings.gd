@@ -34,4 +34,11 @@ func _settings() -> void:
 	var odd := Settings.new(path)
 	same([odd.read("night", "from"), odd.read("night", "to"), odd.read("idle", "after")], [20, 8, 60], "nonsense is ignored")
 	same([odd.read("sound", "quiet_from"), odd.read("sound", "quiet_to")], [22, 24], "25 is no hour")
+	same([odd.read("input", "shift_flippers"), odd.read("idle", "show"), odd.read("display", "large_print")], [true, true, false], "cabinet defaults")
+	odd._file.set_value("future", "option", 33)
+	for option in [["display", "large_print", true], ["motion", "reduced", true], ["idle", "show", false], ["input", "shift_flippers", false]]:
+		same(odd.write(option[0], option[1], option[2]), OK, "write preference")
+		same(Settings.new(path).read(option[0], option[1]), option[2], "restart")
+	var saved := Settings.new(path)
+	same([saved.read("idle", "after"), saved._file.get_value("future", "option")], [60, 33], "schedule and unknown option survive")
 	DirAccess.remove_absolute(path)

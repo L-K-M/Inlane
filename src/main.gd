@@ -1,6 +1,7 @@
 extends Node
 ## Opens the two screens and turns buttons into actions.
 
+const Access := preload("res://src/access.gd")
 const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
 const Game := preload("res://src/game.gd")
@@ -43,6 +44,7 @@ const FLICKER := 40
 ## While a table runs, Inlane only waits. This is its pause between looks.
 const SLEEP_IN_GAME := 50000
 
+var access: Access
 var app: App
 var art: Art
 var glass: Glass
@@ -79,6 +81,7 @@ var _start_moved := 0
 var _plunger := Plunger.new()
 ## When Launch was pressed, or -1.
 var _launch_at := -1
+var _shift_flippers := true
 var _shown := ""
 var _planning := -1
 
@@ -124,6 +127,7 @@ func _ready() -> void:
 	add_child(sound)
 	app.heard.connect(_on_heard)
 	app.sound_wanted.connect(_turn_sound)
+	app.setting_wanted.connect(_turn_display)
 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
 	_cabinet = "--desktop" not in args
 	runner.said.connect(_on_runner)
@@ -135,8 +139,17 @@ func _ready() -> void:
 	app.can_play = runner.is_open()
 	if not app.can_play:
 		_no_play = "Game starter missing. Reinstall Inlane."
+	settings.system_defaults()
 	_apply_settings()
 	_open_screens(_cabinet)
+	if not _companion:
+		glass.hide()
+		glass.process_mode = Node.PROCESS_MODE_DISABLED
+		add_child(glass)
+	access = Access.new()
+	add_child(access)
+	access.watch(app, _act)
+	access.sync()
 	# The lamps come on, as on a machine that has just been switched on.
 	app.wall.dusk = 0.0
 	app.dim(1.0, 0.6)
@@ -188,10 +201,16 @@ func _prepare_only() -> void:
 
 
 func _apply_settings() -> void:
+	_shift_flippers = settings.read("input", "shift_flippers")
+	app.set_large(settings.read("display", "large_print"))
+	_idle.show = settings.read("idle", "show")
+	app.leaving.parade = _idle.show
 	_idle.after = settings.read("idle", "after")
 	_idle.each = settings.read("idle", "each")
 	_idle.sleep = settings.read("idle", "sleep")
 	var still: bool = settings.read("motion", "reduced")
+	app.leaving.still = still
+	app.leaving.timer_off = _idle.after == 0
 	app.wall.still = still
 	app.sheet.still = still
 	glass.still = still
@@ -199,6 +218,13 @@ func _apply_settings() -> void:
 	app.leaving.quiet = "%d:00 to %d:00" % sound.quiet if sound.quiet[0] != sound.quiet[1] else ""
 	_say_sound()
 	_read_clock()
+
+
+func _turn_display(section: String, key: String, value: bool) -> void:
+	var result := settings.write(section, key, value)
+	_apply_settings()
+	app.leaving.problem = "" if result == OK else "Changed until Inlane closes."
+	app.leaving.queue_redraw()
 
 
 func _say_sound() -> void:
@@ -216,7 +242,7 @@ func _on_heard(event: String) -> void:
 func _turn_sound(on: bool) -> void:
 	var saved := settings.write("sound", "on", on) == OK
 	_say_sound()
-	app.leaving.problem = "" if saved else "This could not be saved. It counts until Inlane closes."
+	app.leaving.problem = "" if saved else "Changed until Inlane closes."
 	if on:
 		sound.ring("chime_mid")
 
@@ -255,7 +281,8 @@ func _open_screens(cabinet: bool) -> void:
 		window.size = Vector2i(540, 960)
 		_fit()
 		window.size_changed.connect(_fit)
-		_open_glass(Rect2i(window.position + Vector2i(560, 0), Vector2i(720, 720)), false)
+		if "--single" not in OS.get_cmdline_user_args():
+			_open_glass(Rect2i(window.position + Vector2i(560, 0), Vector2i(720, 720)), false)
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	var primary := DisplayServer.get_primary_screen()
@@ -276,7 +303,7 @@ func _open_glass(area: Rect2i, cabinet: bool) -> void:
 	companion.visible = false
 	companion.initial_position = Window.WINDOW_INITIAL_POSITION_ABSOLUTE
 	companion.title = "Inlane Backglass"
-	companion.unfocusable = cabinet
+	companion.unfocusable = true
 	companion.borderless = cabinet
 	companion.position = area.position
 	companion.size = area.size
@@ -309,6 +336,8 @@ func _place_screens() -> void:
 ## edge of the Windows screen, the player stands at the right edge.
 func _fit() -> void:
 	place(app, Vector2(get_window().size))
+	if access:
+		access.invalidate()
 
 
 static func place(app: Control, area: Vector2) -> void:
@@ -348,7 +377,7 @@ func _process(_delta: float) -> void:
 
 ## Dresses up as other tables when nobody is there, and goes dark in the end.
 func _rest() -> void:
-	var may: bool = not _game_open and app.may_rest() and _in_front.call()
+	var may: bool = not _game_open and _launch_at < 0 and app.may_rest() and _in_front.call()
 	match _idle.tick(Time.get_ticks_msec() / 1000.0, may):
 		Idle.SHOW:
 			app.show_off()
@@ -383,6 +412,10 @@ func _end_rest(keep: bool) -> void:
 ## Everything a player does comes through here, after worn contacts and small movements have
 ## been filtered out. The first touch after a rest only ends it.
 func _act(action: String) -> bool:
+	if _game_open:
+		return false
+	if access:
+		access.invalidate()
 	if _launch_at >= 0 and action != "launch":
 		_forget_launch()
 	_idle.touch(Time.get_ticks_msec() / 1000.0)
@@ -606,8 +639,11 @@ func _over(seconds: int, reason: String) -> void:
 func _input(event: InputEvent) -> void:
 	if _game_open:
 		return
-	if event is InputEventKey and not event.echo:
-		_key(event)
+	if event is InputEventKey:
+		if event.keycode not in [KEY_SHIFT, KEY_TAB, KEY_BACKSPACE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_CTRL, KEY_ALT, KEY_1, KEY_ENTER, KEY_SPACE, KEY_Q, KEY_ESCAPE]:
+			return
+		if not event.echo:
+			_key(event)
 	elif event is InputEventMouseMotion:
 		_turn(event.relative)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -618,6 +654,9 @@ func _input(event: InputEvent) -> void:
 		_controller_start(event.pressed)
 	elif event is InputEventJoypadMotion and event.axis == PLUNGER_AXIS and is_controller(Input.get_joy_guid(event.device)):
 		_plunge(_plunger.move(event.axis_value, Time.get_ticks_msec()))
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 ## Only for the log, in case a cabinet's Start button does nothing.
@@ -643,11 +682,17 @@ func _key(event: InputEventKey) -> void:
 	var right := event.location == KEY_LOCATION_RIGHT
 	match event.keycode:
 		KEY_SHIFT:
-			_flipper(1 if right else -1, event.pressed)
+			if _shift_flippers:
+				_flipper(1 if right else -1, event.pressed)
+		KEY_TAB:
+			if not (_shift_flippers and (event.shift_pressed or Input.is_key_pressed(KEY_SHIFT))):
+				_press("reverse" if event.shift_pressed else "tab", event.pressed)
+		KEY_BACKSPACE:
+			_press("reverse", event.pressed)
 		KEY_LEFT:
-			_flipper(-1, event.pressed)
+			_press("slide_left", event.pressed)
 		KEY_RIGHT:
-			_flipper(1, event.pressed)
+			_press("slide_right", event.pressed)
 		KEY_UP:
 			_press("up", event.pressed)
 		KEY_DOWN:

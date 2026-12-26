@@ -2,6 +2,8 @@ extends Control
 ## The apron: the painted steel nearest to the player. Black plates are real
 ## buttons, and red plates say where you are.
 
+const Large := preload("res://src/large.gd")
+const Art := preload("res://src/art.gd")
 const Game := preload("res://src/game.gd")
 const Look := preload("res://src/look.gd")
 const Plunger := preload("res://src/plunger.gd")
@@ -18,6 +20,11 @@ const HAND_Y := 334.0
 const VIEW_SIZE := 36
 const NEVER := "NEVER PLAYED"
 
+var large_print := false
+var covered := false
+var scanning := false
+var art: Art
+var preview: Game
 var view := 0
 ## Work that goes on in the background. Displayed beside the origin.
 var note := ""
@@ -81,6 +88,9 @@ func _index() -> Dictionary:
 
 
 func _draw() -> void:
+	if large_print:
+		Large.wall(self)
+		return
 	Look.apron(self, Rect2(Vector2.ZERO, size), DIP)
 	if pull > 0.0:
 		_draw_pull()
@@ -113,10 +123,10 @@ func _draw_table() -> void:
 		left += 60
 	Look.key(self, "START", Vector2(836, TITLE_Y), 34)
 	Look.line(self, Look.SEMIBOLD, "Open", Vector2(848 + Look.key_width("START", 34), TITLE_Y), 38, Look.letters)
-	var title := _title
+	var title := Look.title(Look.SEMIBOLD, _game.title, 812 - left, 60, 40) if scanning else _title
 	for i in title.rows.size():
 		var y: float = TITLE_Y if title.rows.size() == 1 else 74.0 + 48 * i
-		Look.line(self, Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
+		Look.line(self, Look.SEMIBOLD if scanning else Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
 	if title.rows.size() > 1:
 		return
 	if note:
