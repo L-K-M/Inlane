@@ -851,6 +851,13 @@ Name=Empty
 	check("no program" in plan.call("System_4", "x").problem, "no program")
 	check("no program" in plan.call("System_9", "x").problem, "no section")
 	same(plan.call("System_1", "x", "Gone.").problem, "Gone.", "known to be broken")
+	same(Main.refusal_text({"broken": "Gone."}, "Gone."), "Gone.", "a broken add-on keeps its reason")
+	same(Main.refusal_text({}, "The table file is missing: C:\\x"), "Table file missing. Choose another table.", "missing file")
+	same(Main.refusal_text({}, "PinballX has no program set for E."), "No program set in PinballX. Choose another table.", "no program")
+	same(Main.refusal_text({}, "Something else."), "Table unavailable. Choose another table.", "unknown failure")
+	var broken := "This add-on for Pinball Arcade no longer works, because its author's server is gone."
+	var broken_rows := Look.problem_rows(broken, 1000.0, 40, 2)
+	check(" ".join(broken_rows.rows) == broken and broken_rows.rows.size() <= 2, "a broken add-on reason fits")
 	same(Launch.line({"exe": "a\tb", "args": "x\ny"}), "play\texe=a b\targs=x y", "one line for the runner")
 
 
