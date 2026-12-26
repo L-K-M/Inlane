@@ -57,7 +57,7 @@ There is no screen for them. The owner can write `%APPDATA%\Inlane\settings.cfg`
 
 ```ini
 [night]
-from=22
+from=20
 to=8
 
 [idle]

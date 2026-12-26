@@ -32,6 +32,6 @@ func _settings() -> void:
 	file.store_string("[night]\nfrom=\"late\"\nto=-3\n[idle]\nafter=60\n[sound]\nquiet_from=25\nquiet_to=24\n")
 	file.close()
 	var odd := Settings.new(path)
-	same([odd.read("night", "from"), odd.read("night", "to"), odd.read("idle", "after")], [22, 8, 60], "nonsense is ignored")
+	same([odd.read("night", "from"), odd.read("night", "to"), odd.read("idle", "after")], [20, 8, 60], "nonsense is ignored")
 	same([odd.read("sound", "quiet_from"), odd.read("sound", "quiet_to")], [22, 24], "25 is no hour")
 	DirAccess.remove_absolute(path)

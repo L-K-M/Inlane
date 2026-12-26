@@ -6,7 +6,7 @@ const History := preload("res://src/history.gd")
 const HOURS := ["from", "to", "quiet_from", "quiet_to"]
 const DEFAULTS := {
 	"sound": {"on": true, "quiet_from": 22, "quiet_to": 8},
-	"night": {"from": 22, "to": 8},
+	"night": {"from": 20, "to": 8},
 	"idle": {"after": 180, "each": 45, "sleep": 2700},
 	"motion": {"reduced": false},
 }

@@ -47,13 +47,13 @@ static func _static_init() -> void:
 
 
 static func set_night(on: bool) -> void:
-	enamel = Color("24211c" if on else "dcd8cb")
-	card = Color("302c26" if on else "eae7dc")
+	enamel = Color("24211c" if on else "b0ab9b")
+	card = Color("302c26" if on else "bfbaab")
 	letters = Color("ebe5d6" if on else "1a1815")
-	faint = Color("b5ae9d" if on else "5a564c")
-	red = Color("f2705f" if on else "b3201b")
-	here = Color("c93a30" if on else "b3201b")
-	band = Color("4f86e0" if on else "1f4fa3")
+	faint = Color("b5ae9d" if on else "3f3b32")
+	red = Color("f2705f" if on else "80110d")
+	here = Color("c93a30" if on else "a01b17")
+	band = Color("4f86e0" if on else "1c4690")
 	key_fill = Color("dcd8cb" if on else "1a1815")
 	key_letters = Color("1a1815" if on else "eae7dc")
 

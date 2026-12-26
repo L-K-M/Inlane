@@ -52,7 +52,7 @@ The order in work.md differs in places, because some packages need others first.
 
 ## What was tested
 
-- The seven patches apply one after the other to `59590c5`. After each one the full test suite passes (400, 417, 417, 420, 420, 423 and 434 checks). After the last one the test with real key presses passes too, and the Windows build is complete.
+- The seven patches apply one after the other to `e212db9`. After each one the full test suite passes (400, 417, 417, 420, 420, 423 and 434 checks). After the last one the test with real key presses passes too, and the Windows build is complete.
 - Nothing is drawn while nothing happens: on the wall, on an opened table, while the cabinet shows another table, and in the dark.
 - Plunger detection: 111 checks with simulated curves. Idle timer: 14. Settings: 77.
 - Flashing: today up to 100 % of the worst field, with the patches at most 4 %. This is our own check after WCAG 2.3.1 and not a certified analysis.
@@ -75,10 +75,21 @@ The numbers of checks are higher than in work.md, because each package brought s
 - **Frame rate (all releases).** `--print-fps` counts the steps of the program, not the pictures. It says 145 on the cabinet at all times, also when nothing is drawn, because Godot pauses 6.9 ms after each step. It still shows stutter: the lowest value was 143, when a pull begins and every table is checked. For the rest the load of the processor and the graphics card says more.
 - **Words and lines (package 9).** The hint on the apron starts with "A little" and not with "Pull a little", because whoever reads it is pulling already, or holds Launch. With fewer than three plates it says something else or nothing. The table has no frame while the ball flies. The five orders are spread wider, because "Surprise me" is gone.
 
+## What the owner decided at the cabinet
+
+| Question | Answer | Value |
+|---|---|---|
+| Is a held flipper calm? | Yes | unchanged |
+| Is the light apron too bright? | Yes, all the time | `enamel` by day is `#b0ab9b` and not `#dcd8cb`, which is 59 % of the light. The other colours of the day are darker too, so that every contrast in `_contrast()` still passes |
+| Can the lowest line be read? | Yes | unchanged |
+| Can the maker's name be read across the room? | Yes | unchanged |
+| When does the night print begin? | Earlier | `from=20` and not 22 |
+| Is three minutes right before the cabinet dresses up? | Yes | unchanged |
+| Does the plunger do what the plates say? | Yes, always | unchanged |
+
 ## What nobody has checked yet
 
-- 0.4.0 runs on the cabinet. At rest it needs 0.3 % of one processor core and nothing of the graphics card, with a held flipper 33 % and 15 %. Brightness, the lowest line behind the lockbar and the reading distance have to be judged by somebody who stands there.
-- The real plunger has never been used with this code. On the cabinet only a held Launch was tried.
+- 0.4.0 runs on the cabinet. At rest it needs 0.3 % of one processor core and nothing of the graphics card, with a held flipper 33 % and 15 %. The darker apron and the night print have not been judged yet.
 - Nobody has listened to the sounds.
 - Type sizes assume eyes 72 cm above the glass.
 - The bulbs' times and the original typefaces of the 1960s have no source. They are chosen by eye.
