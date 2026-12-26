@@ -587,13 +587,14 @@ func is_resting() -> bool:
 	return sheet.is_open() and sheet.idle
 
 
+## A menu or a page of Details that somebody left open does not keep the cabinet awake.
 func may_rest() -> bool:
-	return not sheet.reading and problem.is_empty() and sheet.busy.is_empty() and not leaving.visible and _held == 0 and not is_pulled() and not ball.flying
+	return problem.is_empty() and sheet.busy.is_empty() and not leaving.waiting and _held == 0 and not is_pulled() and not ball.flying
 
 
 ## Nobody is there, and the cabinet becomes another table as soon as both pictures are read.
 func show_off() -> void:
-	leaving.visible = false
+	_put_away()
 	let_go()
 	_next = null
 	if _parade.is_empty():
@@ -633,7 +634,16 @@ func _dress_up() -> void:
 		show_off()
 
 
+## Closes what lies over the wall or the table without choosing anything in it.
+func _put_away() -> void:
+	leaving.visible = false
+	if sheet.reading:
+		sheet.reading = false
+		sheet.queue_redraw()
+
+
 func sleep() -> void:
+	_put_away()
 	_next = null
 	modulate = Color.BLACK
 
