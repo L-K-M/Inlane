@@ -428,6 +428,7 @@ static void shut_down() {
 struct Play {
     Command before, game, after;
     wstring process;       // the program to wait for, if it is not the one that is started
+    int startup = 120000;  // how long a direct launch may stay alive without becoming the game
     int own_exit = 400;    // how long the game may take to react to the exit button by itself
     int polite = 6000;     // and after its windows were asked to close
     bool helpers = false;  // this is Visual Pinball
@@ -450,6 +451,7 @@ static Play read_play(const vector<string> &fields) {
         else if (key == "hide") c->hide = text == "1";
         else if (key == "wait") c->wait = text == "1";
         else if (key == "process") play.process = wide(text);
+        else if (key == "startup") play.startup = std::max(1, atoi(text.c_str()));
         else if (key == "own_exit") play.own_exit = atoi(text.c_str());
         else if (key == "keys") play.keys = wide(text);
         else if (key == "helpers") play.helpers = text == "1";
@@ -624,6 +626,7 @@ static void run(const Play &play) {
     ULONGLONG begun = GetTickCount64(), starter_gone = 0, seen = 0, asked = 0, looked = 0, focused = 0, gone = 0,
               menu_looked = begun, fitted = begun;
     bool found = !by_name, playing = false, told_windows = false, escaped = false, stopped = false;
+    bool startup_failed = false;
     Pids pids;
     ExitButton button;
     StartButton start_button(play.start);
@@ -668,6 +671,15 @@ static void run(const Play &play) {
                     pid = running.count(*pid) && !kept(running[*pid]) ? std::next(pid) : pids.erase(pid);
             }
         }
+        if (!by_name && !playing && !asked && now - begun > (ULONGLONG)play.startup) {
+            asked = now;
+            startup_failed = true;
+            say("closing");
+        }
+        if (startup_failed && pids.empty()) {
+            how = "never";
+            break;
+        }
         bool large = false;
         HWND window = game_window(pids, &large);
         // A starter may end while the game that it opened goes on, or before its window is there.
@@ -710,7 +722,8 @@ static void run(const Play &play) {
                 if (!kept(running[pid])) stop(pid);
             if (!by_name && game.alive()) stop(GetProcessId(game.process));
         }
-        if (stopped && now - asked > (ULONGLONG)(play.own_exit + play.polite + 5000)) how = "stuck";
+        if (stopped && now - asked > (ULONGLONG)(play.own_exit + play.polite + 5000))
+            how = startup_failed ? "never" : "stuck";
     }
     ULONGLONG seconds = playing ? (GetTickCount64() - begun) / 1000 : 0;
     if (!playing && how == "ended") how = "early";
