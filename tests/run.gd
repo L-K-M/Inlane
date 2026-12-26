@@ -50,6 +50,7 @@ func _run() -> void:
 	_dates()
 	_reading()
 	_library()
+	_arcade()
 	_ratings()
 	_views()
 	_moving()
@@ -178,6 +179,17 @@ func _library() -> void:
 	for game in library.games:
 		ids[Prepare.file_id(game)] = true
 	same(ids.size(), library.games.size(), "every table has its own pictures")
+
+
+func _arcade() -> void:
+	_write("arcade/Config/PinballX.ini", "[System_3]\nName=AdvanceMAME\nEnabled=True\n[System_18]\nName=Arcade\nEnabled=True\n")
+	for system in ["AdvanceMAME", "Arcade"]:
+		_write("arcade/Databases/%s/%s.xml" % [system, system], _entry("arkanoid", "Arkanoid (Taito 1986)", "Taito", "1986"))
+	var library := Library.new()
+	library.open(folder.path_join("arcade"), "")
+	same(library.games.size(), 1, "one game in two MAMEs")
+	same(library.games[0].versions.map(func(version): return version.system), ["Arcade", "AdvanceMAME"], "the newer list leads")
+	same([library.games[0].kind, library.games[0].versions[0].engine], ["arcade game", "MAME"], "an arcade game")
 
 
 func _open() -> Library:
