@@ -52,9 +52,9 @@ func step(by: int, cycle := false) -> void:
 func label(of: int) -> String:
 	match of:
 		SOUND: return "Turn sound off" if sound else "Turn sound on"
-		TEXT: return "Text 200%" if large_print else "Text 100%"
-		MOTION: return "Motion reduced" if still else "Motion full"
-		SHOW: return "Idle show on" if parade and not timer_off else "Idle show off"
+		TEXT: return "Text 100%" if large_print else "Text 200%"
+		MOTION: return "Motion full" if still else "Motion reduced"
+		SHOW: return "Idle show off" if parade and not timer_off else "Idle show on"
 	return LABELS[of]
 
 

@@ -1339,6 +1339,16 @@ func _shutdown(app: App) -> void:
 	for action in ["exit", "right", "right", "right", "start"]:
 		app.act(action)
 	same([question.choice, requests.size(), app.may_rest()], [Leave.TEXT, 0, false], "three right opens Display, no shutdown")
+	for large in [false, true]:
+		question.large_print = large
+		question.still = large
+		question.parade = not large
+		same(question.label(Leave.TEXT), "Text 100%" if large else "Text 200%", "text choice names the next size")
+		same(question.label(Leave.MOTION), "Motion full" if large else "Motion reduced", "motion choice names the next state")
+		same(question.label(Leave.SHOW), "Idle show on" if large else "Idle show off", "idle choice names the next state")
+	question.large_print = false
+	question.still = false
+	question.parade = true
 	app.act("exit")
 	same(question.choice, Leave.DISPLAY, "back on Display")
 	app.act("exit")
