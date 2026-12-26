@@ -1629,10 +1629,13 @@ func _reading_and_saves() -> void:
 		sheet.read_details("Unabridged section")
 		var text := ""
 		for page in sheet.details.pages:
-			for row in page:
-				text += row + " "
-				check(Look.width(Look.MEDIUM, row, sheet.details.scale * 42) <= 960, "measured Details row")
+			for row: Dictionary in page:
+				text += row.text + " "
+				var face: Font = Look.BOLD if row.heading else Look.MEDIUM
+				var points := sheet.details.scale * (48 if row.heading else 42)
+				check(Look.width(face, row.text, points) <= 960, "measured Details row")
 		check("Edition" in text and "Unabridged section" in text and "End of note." in text and "Program 2" in text and "987,654,321,012,345" in text, "all overflow text and scores")
+		check(Array(sheet.details.pages).any(func(page): return Array(page).any(func(row): return row.heading and row.text == "Owner's note")), "Details names the owner's note")
 		sheet.details.step(1000)
 		check(sheet.details.page > 0 and sheet.details.page == sheet.details.pages.size() - 1, "last page clamps")
 		sheet.details.step(-1000)
