@@ -28,9 +28,9 @@ const GLOOM := [0.0, 0.85, 1.0, 1.0]
 const BRIGHTEST := [2.5, 0.1]
 ## What a RUSH leaves of the frame's light, and how much of the sign covers the pictures.
 const FRAME := 0.4
-const SIGN := 0.3
+const SIGN := 0.6
 ## A brighter sign would add its light to the pictures, and those would flash behind it.
-const SIGN_LIGHT := 0.7
+const SIGN_LIGHT := 0.75
 const HALO := 16.0
 ## Headings, scores, stars and the frame stay lit down to this much light.
 const LAST_LIGHT := 0.45

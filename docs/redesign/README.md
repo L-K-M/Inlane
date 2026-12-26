@@ -66,9 +66,9 @@ The numbers of checks are higher than in work.md, because each package brought s
 
 - **Tests (packages 2 and 7).** `tests/flash.gd` and `tests/rest.gd` can run single parts, so several can run side by side. `tests/rest.gd` waits until all pictures have arrived instead of six seconds.
 - **`App.settle()` (package 2)** also ends a fast run and a fade of the light. Without that, test pictures taken right after a button were dark.
-- **Fast steps (package 2).** In the plan the whole wall dropped to 60 % and then 33 % of its brightness, under a solid sign. On the cabinet that hid the very pictures one was looking for. A wall that stood still and turned pages (0.4.3) was worse. Now the wall slides as planned, but only the bright parts of the pictures are toned down: to 16 % of full luminance at up to five tables a second, and to 10 % above that. The frame stays lit up to eight tables a second, and after a faster spin it comes back at five. Only above eight does the sign appear, and it covers 30 % instead of everything. It is darker than the frame, because its light would add to the pictures behind it and make them flash again. The wall reacts from the third quick step on and not from the fourth.
+- **Fast steps (package 2).** In the plan the whole wall dropped to 60 % and then 33 % of its brightness, under a solid sign. On the cabinet that hid the very pictures one was looking for. A wall that stood still and turned pages (0.4.3) was worse. Now the wall slides as planned, but only the bright parts of the pictures are toned down: to 16 % of full luminance at up to five tables a second, and to 10 % above that. The frame stays lit up to eight tables a second, and after a faster spin it comes back at five. Only above eight does the sign appear, and the pictures shine through it. It is darker than the frame, because its light would add to the pictures behind it and make them flash again. For the same reason 60 % opacity is calmer than 30 %. The wall reacts from the third quick step on and not from the fourth.
 - **Rows without sliding (package 2).** The plan did not measure the trackball. Rolled quickly, it made most of the field flash, because every step moves a whole row. From the second quick row on the wall now goes to the next one at once, and so it does above 25 tables a second with the spinner.
-- **A stricter flash test (package 2).** It always began at the first table, where many pictures are dark. In the middle of the wall the same light flashed several times as much. Now every run with quick steps is made at three places and the worst one counts, and the held flipper starts in the middle. There are also runs for the trackball, for an uneven hand, and on both sides of each limit. The highest value is 17 %, for a flipper held longer than three seconds.
+- **A stricter flash test (package 2).** It always began at the first table, where many pictures are dark. In the middle of the wall the same light flashed several times as much. Now every run with quick steps is made at three places and the worst one counts, and the held flipper starts in the middle. There are also runs for the trackball, for an uneven hand, and on both sides of each limit. The highest value is 13 %, for the trackball at 6.7 rows a second.
 - **Settings (package 8).** `each` in `[idle]` is at least five seconds, so that a wrong number cannot make the cabinet flash. With `sleep=0` it never goes dark.
 - **Lamps out (package 8).** The plan only takes the light from the pictures. On the light apron the headings, scores and stars then stayed lit without a lamp behind them, so they go out as well. The backglass keeps the reels and the dark glass.
 - **Window colour (package 8).** The colour behind everything and the start picture are the new background and no longer the old blue-black.
@@ -79,6 +79,7 @@ The numbers of checks are higher than in work.md, because each package brought s
 - **Sounds (package 10).** The app reports what happened and does not know the files. The text row of the exit menu says that the switch is not for the tables, and when it is quiet anyway. The Start that takes a table from the resting cabinet clicks like the one that opens a table. An Exit that only ends a pull is silent.
 - **Notes (package 11).** The program is compared without capitals. A mistake in the file only costs the note it is in, and a table can have a note for each program. The card moves up with the apron when a message needs a second row. Its paper is darker than planned, like the apron.
 - **Invented play data (package 12).** `invent_plays.py` moved to `tools/` instead of being deleted, because every new picture needs it.
+- **Load (all releases).** On the cabinet the menu needs 0.3 % of one processor core and nothing of the graphics card at rest. With a held flipper or a turning spinner it is up to 33 % and 15 %, with the new shader as well as before.
 - **Frame rate (all releases).** `--print-fps` counts the steps of the program, not the pictures. It says 145 on the cabinet at all times, also when nothing is drawn, because Godot pauses 6.9 ms after each step. It still shows stutter: the lowest value was 143, when a pull begins and every table is checked. For the rest the load of the processor and the graphics card says more.
 - **Words and lines (package 9).** The hint on the apron starts with "A little" and not with "Pull a little", because whoever reads it is pulling already, or holds Launch. With fewer than three plates it says something else or nothing. The table has no frame while the ball flies. The five orders are spread wider, because "Surprise me" is gone.
 
@@ -88,23 +89,23 @@ The numbers of checks are higher than in work.md, because each package brought s
 |---|---|---|
 | Is a held flipper calm? | Yes | unchanged |
 | Does the dark wall also suit the spinner? | No, it hides the table one is looking for | see the next row |
-| Is a still wall that turns pages better? | No, worse. Back to the sliding wall, with less darkening and a more transparent sign | `BRIGHTEST`, `FRAME`, `SIGN` and `SIGN_LIGHT` in `src/wall.gd` instead of `DARKEST`, see above |
-| Is the light apron too bright? | Yes, all the time | `enamel` by day is `#b0ab9b` and not `#dcd8cb`, which is 59 % of the light. The other colours of the day are darker too, so that every contrast in `_contrast()` still passes |
+| Is a still wall that turns pages better? | No, worse. Back to the sliding wall, with less darkening and a more transparent sign | `GLOOM`, `BRIGHTEST` and `FRAME` in `src/wall.gd` instead of `DARKEST`, see above |
+| Is the sign of 0.5.0 right, at 30 % opacity? | No, too faint | `SIGN` is 0.6, and `SIGN_LIGHT` 0.75 |
+| Is the light apron too bright? | Yes, all the time | `enamel` by day is `#b0ab9b` and not `#dcd8cb`, which is 59 % of the light. The other colours of the day are darker too, so that every contrast in `_contrast()` still passes. "Right now" |
 | Can the lowest line be read? | Yes | unchanged |
 | Can the maker's name be read across the room? | Yes | unchanged |
 | When does the night print begin? | Earlier | `from=20` and not 22 |
 | Is three minutes right before the cabinet dresses up? | Yes | unchanged |
 | Does the plunger do what the plates say? | Yes, always | unchanged |
-| Are the sounds good? | Yes, after hearing each of them once | unchanged |
+| Is the night print good in the evening? | Yes | unchanged |
+| Are the sounds pleasant after ten minutes? | Yes | unchanged |
 
 ## What nobody has checked yet
 
-- The darker apron, the night print and the toned-down wall of 0.5.0 have not been judged on the cabinet yet.
-- 0.4.0 needed 0.3 % of one processor core and nothing of the graphics card at rest, with a held flipper 33 % and 15 %. The new shader has not been measured there.
-- Whether the sounds are still pleasant after an evening.
+- The stronger sign of 0.5.1 has not been judged on the cabinet yet.
+- Notes for tables are tested with invented ones. No table on the cabinet has one so far.
 - Type sizes assume eyes 72 cm above the glass.
 - The bulbs' times and the original typefaces of the 1960s have no source. They are chosen by eye.
-
 
 ## Assumptions
 
