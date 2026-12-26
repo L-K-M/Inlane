@@ -114,6 +114,8 @@ func _take(item: Dictionary) -> void:
 		if item.revision == _revision:
 			_missing[name] = true
 			_absent[name] = true
+			# The colour of a logo goes with the logo.
+			_traits.erase(name)
 	else:
 		_absent.erase(name)
 		_ready_ones[name] = ImageTexture.create_from_image(item.image)
