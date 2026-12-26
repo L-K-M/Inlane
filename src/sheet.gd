@@ -55,6 +55,8 @@ var _from := Rect2()
 var _wanted := 0.0
 ## While nobody is there: the table that comes next, and the dark in between.
 var _coming: Game
+## An opened table is drawn as it was until the dark covers it, although it is idle already.
+var _undisturbed := false
 var _veil := 0.0
 ## Reduced motion: the table fades in at its full size instead of growing.
 var still := false
@@ -70,6 +72,7 @@ func open(new_game: Game, from: Rect2) -> void:
 	patience = ""
 	refusal = ""
 	after = 0
+	_undisturbed = false
 	idle = false
 	_coming = null
 	revalidate(false)
@@ -130,6 +133,8 @@ func _latest() -> int:
 func swap(new_game: Game, from: Rect2) -> void:
 	if is_open():
 		_coming = new_game
+		if not idle:
+			_undisturbed = true
 		# From here on the buttons belong to the resting cabinet. Start must not play a table
 		# that is about to be exchanged.
 		idle = true
@@ -142,6 +147,7 @@ func swap(new_game: Game, from: Rect2) -> void:
 func keep() -> void:
 	_coming = null
 	idle = false
+	_undisturbed = false
 	rebuild()
 
 
@@ -281,8 +287,9 @@ func _draw() -> void:
 	if game == null or amount <= 0.0:
 		return
 	modulate.a = amount if still else 1.0
-	if large_print and not idle:
+	if large_print and not looks_idle():
 		Large.sheet(self)
+		_draw_veil()
 		return
 	var grown := 1.0 if still else amount
 	var ease_ := 1.0 - pow(1.0 - grown, 3.0)
@@ -307,8 +314,16 @@ func _draw() -> void:
 	var fade := clampf(grown * 3.0 - 2.0, 0.0, 1.0)
 	if fade > 0.0:
 		_draw_apron(fade, small != null or large != null)
+	_draw_veil()
+
+
+func _draw_veil() -> void:
 	if _veil > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(Look.BACK, _veil))
+
+
+func looks_idle() -> bool:
+	return idle and not _undisturbed
 
 
 func _draw_apron(fade: float, has_picture: bool) -> void:
@@ -321,7 +336,7 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 	var title := Look.title(Look.BOLD, game.title, size.x - MARGIN - left, 92, 46)
 	var up := lift + (68 if title.rows.size() > 1 else 0)
 	Look.apron(self, Rect2(0, APRON - up, size.x, size.y - APRON + up + 60), DIP, fade)
-	if advice and not idle:
+	if advice and not looks_idle():
 		_draw_advice(fade, up)
 	if not has_picture:
 		var size_ := "logo" if art.may_have(game, "logo") else "glass"
@@ -378,7 +393,7 @@ func _draw_idle(fade: float) -> void:
 
 
 func _draw_buttons(fade: float) -> void:
-	if idle:
+	if looks_idle():
 		_draw_idle(fade)
 		return
 	if busy:

@@ -1113,6 +1113,7 @@ func _handover(app: App) -> void:
 	app.sheet.swap(other, Rect2())
 	app.sheet._process(0.1)
 	same([app.is_resting(), app.sheet.game], [true, opened], "the cabinet rests as soon as the fade begins")
+	check(not app.sheet.looks_idle(), "and the table does not change its layout before it is dark")
 	app.take()
 	for i in 20:
 		app.sheet._process(0.1)
@@ -1121,7 +1122,15 @@ func _handover(app: App) -> void:
 	app.sheet.swap(other, Rect2())
 	for i in 20:
 		app.sheet._process(0.1)
-	same([app.sheet.game, app.sheet.idle], [other, true], "without a button the other table comes")
+	same([app.sheet.game, app.sheet.idle, app.sheet.looks_idle()], [other, true, true], "without a button the other table comes")
+	app.sheet.swap(opened, Rect2())
+	app.sheet._process(0.1)
+	check(app.sheet.looks_idle(), "from one idle table to the next it stays one")
+	for i in 20:
+		app.sheet._process(0.1)
+	app.sheet.swap(other, Rect2())
+	for i in 20:
+		app.sheet._process(0.1)
 	app.wake()
 	# Programs can disappear while the line of tables waits.
 	var ask := app.sheet.ask
