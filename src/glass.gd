@@ -31,6 +31,8 @@ var art: Art
 var clock := ""
 ## A lit word of two rows in place of the rating, for example GAME and OVER.
 var word := PackedStringArray()
+## Only the reels, at a quarter of the light.
+var asleep := false
 var _game: Game
 var _next: Game
 var _wait := 0.0
@@ -134,6 +136,11 @@ func _draw() -> void:
 	var scale_ := minf(size.x, size.y) / SIDE
 	var origin := (size - Vector2.ONE * SIDE * scale_) / 2
 	draw_set_transform(origin, 0.0, Vector2.ONE * scale_)
+	modulate = Color(0.25, 0.25, 0.25) if asleep else Color.WHITE
+	if asleep:
+		_draw_reels()
+		draw_set_transform(Vector2.ZERO)
+		return
 	var kind := _kind()
 	var picture := art.texture(_game, kind) if kind else null
 	var wide := kind.is_empty()
@@ -187,7 +194,7 @@ func _draw_scores(scores: Array, at: Vector2, room: float) -> void:
 		at.y += 80
 
 
-func _draw_strip(wide: bool) -> void:
+func _draw_reels() -> void:
 	var y := STRIP + 128
 	Look.plate(self, Rect2(60, STRIP + 14, 628, 228), Look.enamel, 14)
 	Look.plate(self, Rect2(70, STRIP + 24, 608, 208), Color.TRANSPARENT, 8, 4, Look.red)
@@ -200,6 +207,11 @@ func _draw_strip(wide: bool) -> void:
 	if clock:
 		for dot in [-26, 26]:
 			draw_circle(Vector2(MARGIN + 280, y + dot), 8, Look.red, true, -1.0, true)
+
+
+func _draw_strip(wide: bool) -> void:
+	_draw_reels()
+	var y := STRIP + 128
 	var x := MARGIN + 660
 	var name_ := _game.maker if _game.maker else _game.title
 	Look.line(self, Look.lamp(), name_, Vector2(x, y - 48), Look.fitted(Look.lamp(), name_, 620, 116, 50), Look.LIT)

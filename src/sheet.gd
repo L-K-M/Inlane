@@ -41,6 +41,9 @@ var ask := func(_version: Dictionary) -> String: return ""
 var _playable: Array[Dictionary] = []
 var _from := Rect2()
 var _wanted := 0.0
+## While nobody is there: the table that comes next, and the dark in between.
+var _coming: Game
+var _veil := 0.0
 
 
 func open(new_game: Game, from: Rect2) -> void:
@@ -52,6 +55,8 @@ func open(new_game: Game, from: Rect2) -> void:
 	patience = ""
 	refusal = ""
 	after = 0
+	idle = false
+	_coming = null
 	_playable.clear()
 	for version in game.versions:
 		var reason: String = ask.call(version)
@@ -75,8 +80,26 @@ func _latest() -> int:
 	return best
 
 
+## Shows a table without anybody asking for it.
+func swap(new_game: Game, from: Rect2) -> void:
+	if is_open():
+		_coming = new_game
+	else:
+		open(new_game, from)
+		idle = true
+
+
+## Somebody wants the table that is shown.
+func keep() -> void:
+	_coming = null
+	idle = false
+	choice = 0
+	queue_redraw()
+
+
 ## The picture shrinks back to where the table is now.
 func close(to: Rect2) -> void:
+	_coming = null
 	_from = to
 	_wanted = 0.0
 
@@ -87,6 +110,7 @@ func is_open() -> bool:
 
 func settle() -> void:
 	amount = _wanted
+	_veil = 0.0
 	queue_redraw()
 
 
@@ -157,6 +181,16 @@ func _process(delta: float) -> void:
 	if amount != _wanted:
 		amount = move_toward(amount, _wanted, delta * 4.5)
 		queue_redraw()
+	if _coming:
+		_veil = move_toward(_veil, 1.0, delta / 0.25)
+		if _veil == 1.0:
+			open(_coming, _from)
+			idle = true
+			amount = 1.0
+		queue_redraw()
+	elif _veil > 0.0:
+		_veil = move_toward(_veil, 0.0, delta / 0.35)
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -184,6 +218,8 @@ func _draw() -> void:
 	var fade := clampf(amount * 3.0 - 2.0, 0.0, 1.0)
 	if fade > 0.0:
 		_draw_apron(fade, small != null or large != null)
+	if _veil > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(Look.BACK, _veil))
 
 
 func _draw_apron(fade: float, has_picture: bool) -> void:

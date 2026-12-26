@@ -4,7 +4,7 @@ extends SceneTree
 ## godot --path . -s tests/rest.gd -- --desktop --pinballx FOLDER --pictures FOLDER
 ## "--only wall,run" runs only these parts, so that several can run side by side.
 
-const ALL := ["wall", "run", "table"]
+const ALL := ["wall", "run", "table", "idle", "dark"]
 var main: Node
 var failures := 0
 
@@ -32,7 +32,12 @@ func _run() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	# Pictures are compared and loaded first.
-	await create_timer(6.0).timeout
+	await create_timer(1.0).timeout
+	var quiet := 0
+	while quiet < 30:
+		await create_timer(0.02).timeout
+		var busy: bool = main._planning >= 0 or main.prepare.is_running() or not (main.art._waiting.is_empty() and main.art._loading.is_empty() and main.art._loaded.is_empty())
+		quiet = 0 if busy else quiet + 1
 	if "wall" in only:
 		var still: int = await _drawn(2.0)
 		_expect(still <= 2, "%d frames in two seconds on the wall at rest" % still)
@@ -50,4 +55,24 @@ func _run() -> void:
 		await create_timer(3.0).timeout
 		var still: int = await _drawn(2.0)
 		_expect(still <= 2, "%d frames in two seconds on an opened table" % still)
+		main.app.act("exit")
+	if "idle" in only or "dark" in only:
+		# Any table will do here, with or without a program for it.
+		main.app.sheet.ask = func(_version: Dictionary) -> String: return ""
+		main._in_front = func() -> bool: return true
+		# The usual times, whatever this computer has in its settings.
+		main._idle.after = 180.0
+		main._idle.each = 45.0
+		main._idle.sleep = 2700.0
+		main._idle._touched = Time.get_ticks_msec() / 1000.0 - main._idle.after
+		await create_timer(3.0).timeout
+	if "idle" in only:
+		# The clock may turn over in between, on both screens.
+		var still: int = await _drawn(2.0)
+		_expect(main.app.sheet.idle and still <= 4, "%d frames in two seconds as another table" % still)
+	if "dark" in only:
+		main._idle._touched = Time.get_ticks_msec() / 1000.0 - main._idle.sleep
+		await create_timer(1.0).timeout
+		var still: int = await _drawn(2.0)
+		_expect(main.glass.asleep and still <= 4, "%d frames in two seconds in the dark" % still)
 	quit(failures)

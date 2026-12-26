@@ -6,6 +6,7 @@ const Art := preload("res://src/art.gd")
 const Game := preload("res://src/game.gd")
 const Glass := preload("res://src/glass.gd")
 const History := preload("res://src/history.gd")
+const Idle := preload("res://src/idle.gd")
 const Launch := preload("res://src/launch.gd")
 const Library := preload("res://src/library.gd")
 const Media := preload("res://src/media.gd")
@@ -42,6 +43,9 @@ var _companion: Window
 var _version := {}
 var _game_open := false
 var _exit_after := 0
+var _idle := Idle.new()
+## Another program in front is no rest. Tests have no focus and replace this.
+var _in_front := func() -> bool: return get_window().has_focus()
 ## Pictures that were still missing when a table was started.
 var _pictures_wait := false
 ## Why no table can be started at all, or "".
@@ -232,6 +236,7 @@ static func place(app: Control, area: Vector2) -> void:
 
 func _process(_delta: float) -> void:
 	runner.poll()
+	_rest()
 	if _planning >= 0 and not _game_open and WorkerThreadPool.is_task_completed(_planning):
 		_finish_planning()
 		prepare.start()
@@ -247,6 +252,51 @@ func _process(_delta: float) -> void:
 		app.wall.queue_redraw()
 		app.sheet.queue_redraw()
 		glass.refresh()
+
+
+## Dresses up as other tables when nobody is there, and goes dark in the end.
+func _rest() -> void:
+	var may: bool = not _game_open and app.may_rest() and _in_front.call()
+	match _idle.tick(Time.get_ticks_msec() / 1000.0, may):
+		Idle.SHOW:
+			app.show_off()
+		Idle.SLEEP:
+			app.sleep()
+			glass.asleep = true
+			glass.refresh()
+			OS.low_processor_usage_mode_sleep_usec = SLEEP_IN_GAME
+		Idle.WAKE:
+			_end_rest(false)
+	# Without pictures there is nothing to dress up as, and the wall stays.
+	if not app.is_resting() and not glass.asleep:
+		return
+	var time := Time.get_time_dict_from_system()
+	var clock := "%02d%02d" % [time.hour, time.minute]
+	if clock != glass.clock:
+		glass.clock = clock
+		_say_lit(PackedStringArray(["GAME", "OVER"]))
+
+
+func _end_rest(keep: bool) -> void:
+	glass.clock = ""
+	glass.asleep = false
+	_say_lit(PackedStringArray())
+	OS.low_processor_usage_mode_sleep_usec = ProjectSettings.get_setting("application/run/low_processor_mode_sleep_usec")
+	if keep:
+		app.take()
+	else:
+		app.wake()
+
+
+## Everything a player does comes through here, after worn contacts and small movements have
+## been filtered out. The first touch after a rest only ends it.
+func _act(action: String) -> bool:
+	_idle.touch(Time.get_ticks_msec() / 1000.0)
+	if app.is_resting() or glass.asleep:
+		_end_rest(action == "start" and not glass.asleep)
+		return false
+	app.act(action)
+	return true
 
 
 func _finish_planning() -> void:
@@ -349,7 +399,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		_turn(event.relative)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		app.act("start")
+		_act("start")
 	elif event is InputEventJoypadButton and event.button_index == CONTROLLER_START \
 			and event.device in Input.get_connected_joypads() \
 			and is_controller(Input.get_joy_guid(event.device)):
@@ -398,26 +448,26 @@ func _key(event: InputEventKey) -> void:
 			_press("launch", event.pressed)
 		KEY_Q, KEY_ESCAPE:
 			if event.pressed and Time.get_ticks_msec() >= _exit_after:
-				app.act("exit")
+				_act("exit")
 
 
 func _press(action: String, pressed: bool) -> void:
 	if pressed:
-		app.act(action)
+		_act(action)
 
 
 func _flipper(direction: int, pressed: bool) -> void:
 	if pressed:
-		app.act("right" if direction > 0 else "left")
-		app.hold(direction)
+		if _act("right" if direction > 0 else "left"):
+			app.hold(direction)
 	else:
 		app.release(direction)
 
 
 func _tilt(direction: int, pressed: bool) -> void:
 	if pressed:
-		app.act("next" if direction > 0 else "previous")
-		app.hold(direction, true)
+		if _act("next" if direction > 0 else "previous"):
+			app.hold(direction, true)
 	else:
 		app.release(direction, true)
 
@@ -435,10 +485,10 @@ func _turn(by: Vector2) -> void:
 	_way += by.abs()
 	if absf(_roll.x) >= ROLL and absf(_roll.x) > absf(_roll.y):
 		var how := "spin" if _way.y <= _way.x * STRAIGHT else "slide"
-		app.act(how + ("_right" if _roll.x > 0 else "_left"))
+		_act(how + ("_right" if _roll.x > 0 else "_left"))
 		_roll = Vector2.ZERO
 	elif absf(_roll.y) >= ROLL * 1.4:
-		app.act("down" if _roll.y > 0 else "up")
+		_act("down" if _roll.y > 0 else "up")
 		_roll = Vector2.ZERO
 
 

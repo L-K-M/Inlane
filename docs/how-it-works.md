@@ -46,6 +46,10 @@ A table can ask for another program of the same folder with `<alternateexe>` in 
 
 After a visit of 45 seconds or more the backglass says GAME OVER, the table says how long the game took, and PLAY becomes SHOOT AGAIN. Loading does not count. Playing again, Exit and "More by" or "More from" end this. These visits are kept in `%APPDATA%\Inlane\history.json` and added to PinballX's history.
 
+## When nobody plays
+
+After three minutes without a touch the cabinet dresses up: both screens become another table, life-size, with the time on the score reels, and every 45 seconds the next one. Two tables that nobody has played yet come for each one that somebody has. Arcade games and tables that cannot be started are left out. Start opens the table that is shown. Every other control gives the wall back as it was and does nothing else. After 45 minutes everything goes dark except the time. A running game, a held flipper or another program in front counts as somebody being there.
+
 ## Pictures
 
 Prepared pictures are in `%APPDATA%\Inlane\pictures`. Inlane compares them with PinballX's Media folder at every start and prepares what is new. `Inlane.exe --headless -- --prepare` does the same without a window. If a table has only a video, ffmpeg takes a typical frame out of it. If a table has no artwork of its own, a picture of the same machine from another PinballX folder is used.
@@ -59,6 +63,7 @@ Playfield and backglass pictures are of very different brightness. Inlane draws 
 ```sh
 godot --headless --path . -s tests/run.gd                          # tests
 godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
+godot --headless --path . -s tests/idle.gd                         # when other tables are shown
 godot --path . -- --desktop --pinballx FOLDER --pictures FOLDER    # two windows
 INLANE_TEST_LOG=/tmp/log godot --path . -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner $PWD/tests/fake_runner.py
 godot --path . --fixed-fps 60 -s tests/flash.gd -- FOLDER PICTURES # how much of the wall flashes

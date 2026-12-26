@@ -87,6 +87,7 @@ func _run() -> void:
 	else:
 		print("no trackball test without a screen")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await _resting(app)
 	await _playing(app)
 	await _shutdown(app)
 	print("keys: %d failures" % failures)
@@ -97,6 +98,25 @@ func _run() -> void:
 	await create_timer(3.0).timeout
 	printerr("FAIL did not leave")
 	quit(1)
+
+
+## As if nobody had been there for three minutes.
+func _resting(app: Control) -> void:
+	app.show_view(Views.DECADES)
+	await create_timer(0.3).timeout
+	var at: int = app.wall.index
+	main._in_front = func() -> bool: return true
+	main._idle.state = main.Idle.SHOWING
+	main._idle._touched = Time.get_ticks_msec() / 1000.0
+	main._idle._shown = main._idle._touched
+	app.show_off()
+	await create_timer(1.5).timeout
+	same(app.sheet.is_open() and app.sheet.idle, true, "another table is shown")
+	same(main.glass.clock.length(), 4, "the reels show the time")
+	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
+	same([app.sheet.is_open(), app.wall.index, app._held, main.glass.clock], [false, at, 0, ""], "the first press only wakes")
+	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
+	same(app.wall.index, at + 1, "the second one counts")
 
 
 func _shutdown(app: Control) -> void:

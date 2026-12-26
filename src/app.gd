@@ -49,6 +49,11 @@ var console := Console.new()
 var sheet := Sheet.new()
 var leaving := Leave.new()
 var problem := ""
+## Tables the cabinet can dress up as, in the order in which they come.
+var _parade: Array[Game] = []
+## The next one while its pictures are being read, and since when.
+var _next: Game
+var _asked_at := 0
 ## Controls that are held, as direction and whether it is Tilt. The one pressed last counts.
 var _down: Array[Vector2i] = []
 var _held := 0
@@ -139,6 +144,7 @@ func _moved() -> void:
 
 
 func act(action: String) -> void:
+	_next = null
 	if action == "exit":
 		_exit()
 		return
@@ -302,6 +308,80 @@ func _forget_game() -> void:
 		says.emit(PackedStringArray())
 
 
+## Shows a table that nobody asked for.
+func is_resting() -> bool:
+	return sheet.is_open() and sheet.idle
+
+
+func may_rest() -> bool:
+	return problem.is_empty() and sheet.busy.is_empty() and not leaving.waiting and _held == 0
+
+
+## Nobody is there, and the cabinet becomes another table as soon as both pictures are read.
+func show_off() -> void:
+	leaving.visible = false
+	let_go()
+	if _parade.is_empty():
+		_parade = _line_up()
+	if not _parade.is_empty():
+		_next = _parade.pop_front()
+		_asked_at = Time.get_ticks_msec()
+
+
+## Two tables that nobody has played yet for each one that somebody has.
+func _line_up() -> Array[Game]:
+	var fresh: Array[Game] = []
+	var known: Array[Game] = []
+	for game in library.games:
+		if game.kind == "arcade game" or not art.may_have(game, "full") or not art.may_have(game, "glass"):
+			continue
+		if game.versions.all(func(version): return sheet.ask.call(version) != ""):
+			continue
+		(fresh if game.last_played == 0 else known).append(game)
+	fresh.shuffle()
+	known.shuffle()
+	var line: Array[Game] = []
+	while not fresh.is_empty() or not known.is_empty():
+		for pool in [fresh, fresh, known]:
+			if not pool.is_empty():
+				line.append(pool.pop_back())
+	return line
+
+
+func _dress_up() -> void:
+	# Ask for both every time. Otherwise the second one waits for the first.
+	var full := art.texture(_next, "full")
+	var glass := art.texture(_next, "glass")
+	if full and glass:
+		sheet.swap(_next, wall.lit_rect())
+		lit.emit(_next)
+		_next = null
+	elif not art.may_have(_next, "full") or not art.may_have(_next, "glass") or Time.get_ticks_msec() - _asked_at > 5000:
+		show_off()
+
+
+func sleep() -> void:
+	_next = null
+	modulate = Color.BLACK
+
+
+## Start keeps the table that is shown. Another Start plays it.
+func take() -> void:
+	_next = null
+	sheet.keep()
+	show_view(view, sheet.game)
+
+
+## Any other button gives the wall back, at the same place.
+func wake() -> void:
+	_next = null
+	modulate = Color.WHITE
+	_forget_game()
+	if sheet.is_open():
+		sheet.close(wall.lit_rect())
+	lit.emit(wall.current())
+
+
 ## Favourites have their own section, so the wall behind the sheet changes.
 func _refill() -> void:
 	if view != Views.MINE:
@@ -356,6 +436,8 @@ func release(direction: int, by_section := false) -> void:
 
 
 func _process(delta: float) -> void:
+	if _next:
+		_dress_up()
 	_since_step += delta
 	if _held == 0 and _since_step > PAUSE_JUMP:
 		wall.pace = Wall.Pace.REST

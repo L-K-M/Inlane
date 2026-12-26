@@ -63,6 +63,7 @@ func _run() -> void:
 	_controller()
 	await _app()
 	await _playing()
+	await _dressing_up()
 	_broken()
 	_remove(folder)
 	print("%d checks, %d failures" % [checks, failures])
@@ -954,6 +955,62 @@ func _playing() -> void:
 	same(left[0], 2, "without the runner there is no question")
 	app.free()
 	# It waits for pictures that are still being read when it leaves the tree.
+	root.remove_child(art)
+	art.free()
+
+
+func _dressing_up() -> void:
+	var art := Art.new()
+	art.folder = folder.path_join("parade")
+	DirAccess.make_dir_recursive_absolute(art.folder)
+	root.add_child(art)
+	var app := App.new()
+	app.library = _open()
+	app.art = art
+	app.store = Store.new(folder.path_join("f3.cfg"))
+	app.can_play = true
+	app.sheet.ask = func(version): return "No." if version.engine == "Pinball FX3" else ""
+	var picture := Image.create_empty(16, 16, false, Image.FORMAT_RGB8)
+	for game in app.library.games:
+		for ending in [".full.jpg", ".glass.jpg"]:
+			picture.save_jpg(art.folder.path_join(Prepare.file_id(game) + ending))
+	app.library.games[0].kind = "arcade game"
+	root.add_child(app)
+	await process_frame
+	var line := app._line_up()
+	check(line.size() > 3 and app.library.games[0] not in line, "%d tables to dress up as, no arcade games" % line.size())
+	check(line.all(func(game): return game.versions.any(func(version): return version.engine != "Pinball FX3")), "only tables that can be started")
+	app.act("launch")
+	app.act("right")
+	var before := [app.view, app.wall.index]
+	app.act("exit")
+	app.show_off()
+	for i in 90:
+		await process_frame
+	same([app.sheet.is_open(), app.sheet.idle, app.leaving.visible], [true, true, false], "another table instead of the question")
+	same([app.view, app.wall.index], before, "the wall keeps its place")
+	app.wake()
+	same([app.sheet.is_open(), app.view, app.wall.index], [false] + before, "and shows it again")
+	check(not app.is_resting(), "the rest is over, although the picture still shrinks")
+	app.hold(1)
+	check(not app.may_rest(), "somebody holds a flipper")
+	app.release(1)
+	check(app.may_rest(), "and lets go")
+	app.show_off()
+	for i in 90:
+		await process_frame
+	var first := app.sheet.game
+	app.show_off()
+	for i in 200:
+		await process_frame
+	check(app.sheet.game != first and app.sheet.idle, "the next one follows")
+	var shown := app.sheet.game
+	app.take()
+	same([app.sheet.is_open(), app.sheet.idle, app.wall.current(), app.sheet.busy], [true, false, shown, ""], "Start keeps the table and does not play yet")
+	app.act("exit")
+	app.act("start")
+	check(not app.sheet.idle, "a table opened later is an ordinary one")
+	app.free()
 	root.remove_child(art)
 	art.free()
 
