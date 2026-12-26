@@ -39,7 +39,8 @@ jobs:
           exit "$failed"
       - name: Prepare pictures without a window and read the lists
         run: |
-          uv run --with pillow python3 tests/fixture.py "$RUNNER_TEMP/library"
+          python3 -m pip install --break-system-packages pillow
+          python3 tests/fixture.py "$RUNNER_TEMP/library"
           godot --headless --path . -- --prepare --pinballx "$RUNNER_TEMP/library" --pictures "$RUNNER_TEMP/pictures" > prepare.log 2>&1
           grep -vE '^(Godot Engine|$)' prepare.log
           grep -q "Finished. 0 could not be read." prepare.log
