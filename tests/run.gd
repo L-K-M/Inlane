@@ -230,7 +230,7 @@ func _ratings() -> void:
 
 func _views() -> void:
 	var library := _open()
-	for view in Views.NAMES.size():
+	for view in Views.ARCADE:
 		var seen := {}
 		var twice := 0
 		for section in Views.arrange(view, library.games):

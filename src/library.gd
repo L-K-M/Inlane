@@ -179,7 +179,7 @@ func _finish(game: Game) -> void:
 	var kinds := {"EM": "electromechanical", "SS": "solid state"}
 	var first: Dictionary = game.versions[0]
 	if first.system in ARCADE:
-		game.kind = "arcade game"
+		game.kind = Game.ARCADE
 	elif game.maker != "Zen Studios":
 		game.kind = kinds.get(first.type, "")
 	for version in game.versions:

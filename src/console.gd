@@ -26,6 +26,8 @@ var scanning := false
 var art: Art
 var preview: Game
 var view := 0
+## The orders that Launch goes through.
+var views: Array[int] = [Views.MINE, Views.LETTERS, Views.DECADES, Views.MAKERS, Views.RATINGS]
 ## Work that goes on in the background. Displayed beside the origin.
 var note := ""
 ## How far the plunger is pulled, 0 to 1, and what a shot can choose from.
@@ -99,7 +101,7 @@ func _draw() -> void:
 		_draw_table()
 	_draw_sections()
 	_draw_views()
-	var choose := "FLIPPERS CHOOSE A GAME" if _game and _game.kind == "arcade game" else "FLIPPERS CHOOSE A TABLE"
+	var choose := "FLIPPERS CHOOSE A GAME" if _game and _game.is_arcade() else "FLIPPERS CHOOSE A TABLE"
 	var pick := "PULL TO PICK ONE" if has_plunger else "HOLD LAUNCH TO PICK ONE"
 	if back:
 		var label := "Back to " + back
@@ -152,27 +154,41 @@ func _draw_sections() -> void:
 
 func _draw_views() -> void:
 	Look.key(self, "LAUNCH", Vector2(MARGIN, LANES_Y + (3 if pressed else 0)), 32, 1)
-	var lane := 864.0 / Views.NAMES.size()
-	for i in Views.NAMES.size():
-		var label: String = Views.NAMES[i]
+	var lane := 864.0 / views.size()
+	for i in views.size():
+		var label: String = Views.NAMES[views[i]]
 		var x := 188 + i * lane
 		Look.line(self, Look.SEMIBOLD, label, Vector2(x, LANES_Y), VIEW_SIZE, Look.letters, HORIZONTAL_ALIGNMENT_CENTER, lane)
-		if i == view:
+		if views[i] == view:
 			var width := Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 12
 			draw_rect(Rect2(x + (lane - width) / 2, 302, width, 4), Look.letters)
+
+
+## What a pull can do now. In the arcade order it picks a video game.
+func pull_text() -> String:
+	if shots.is_empty():
+		return "No playable arcade games" if view == Views.ARCADE else "No playable pinball tables"
+	return "Release to pick a " + _word()
+
+
+func eligible() -> String:
+	var number := counts[Plunger.zone(pull, shots.size())]
+	return "%s eligible %s%s" % [Look.number(number), _word(), "" if number == 1 else "s"]
+
+
+func _word() -> String:
+	return "game" if view == Views.ARCADE else "table"
 
 
 func _draw_pull() -> void:
 	var count := shots.size()
 	if not count:
-		Look.block(self, Look.BOLD, "No playable pinball tables", Rect2(28, 70, 1024, 216), 82, 44, 2, Look.letters)
+		Look.block(self, Look.BOLD, pull_text(), Rect2(28, 70, 1024, 216), 82, 44, 2, Look.letters)
 		return
-	Look.line(self, Look.BOLD, "Release to pick a table", Vector2(MARGIN, 92), 82, Look.letters)
+	Look.line(self, Look.BOLD, pull_text(), Vector2(MARGIN, 92), 82, Look.letters)
 	Look.key(self, "EXIT", Vector2(MARGIN, 158))
 	Look.line(self, Look.SEMIBOLD, "Cancel", Vector2(MARGIN + Look.key_width("EXIT") + 12, 158), 38, Look.letters)
-	var number := counts[Plunger.zone(pull, count)]
-	var text := "%s eligible table%s" % [Look.number(number), "" if number == 1 else "s"]
-	Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 158), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, 1024)
+	Look.line(self, Look.MEDIUM, eligible(), Vector2(MARGIN, 158), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, 1024)
 	var width := (size.x - MARGIN * 2 - 16 * (count - 1)) / count
 	for i in count:
 		var box := Rect2(MARGIN + i * (width + 16), 204, width, 132)

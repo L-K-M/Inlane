@@ -114,11 +114,10 @@ static func sheet(on) -> void:
 static func pull(on) -> void:
 	var count: int = on.shots.size()
 	if not count:
-		_text(on, "No playable pinball tables", 220, 620, 164, 90, 3, Look.letters)
+		_text(on, on.pull_text(), 220, 620, 164, 90, 3, Look.letters)
 		return
 	var zone := Plunger.zone(on.pull, count)
-	_text(on, "Release to pick a table", 80, 360, 164, 96, 2, Look.letters)
-	var number: int = on.counts[zone]
-	_text(on, "%s eligible table%s" % [Look.number(number), "" if number == 1 else "s"], 486, 140, 76, 64, 1, Look.letters)
+	_text(on, on.pull_text(), 80, 360, 164, 96, 2, Look.letters)
+	_text(on, on.eligible(), 486, 140, 76, 64, 1, Look.letters)
 	_selected(on, on.shots[zone], zone, count, 132)
 	_text(on, "Exit cancels", 1560, 200, 72, 64, 1, Look.letters)

@@ -76,9 +76,9 @@ func _run() -> void:
 	key(KEY_SPACE, false)
 	same([app.sheet.is_open(), app.view], [false, 0], "pending Launch is consumed at a transition")
 	await _controller(app)
-	for i in Views.NAMES.size():
+	for i in app.console.views.size():
 		tap(KEY_SPACE)
-		same(app.view, (i + 1) % Views.NAMES.size(), "launch")
+		same(app.view, (i + 1) % app.console.views.size(), "launch")
 		if app.view == Views.RATINGS:
 			same(wall.index, 0, "ratings start at the top")
 	await _plunger(app)
@@ -144,7 +144,7 @@ func _plunger(app: Control) -> void:
 	key(KEY_SPACE, true)
 	same([app.view, app.console.pressed], [view, true], "launch waits until it is let go")
 	key(KEY_SPACE, false)
-	same([app.view, app.console.pressed], [(view + 1) % Views.NAMES.size(), false], "a tap changes the order")
+	same([app.view, app.console.pressed], [(view + 1) % app.console.views.size(), false], "a tap changes the order")
 	view = app.view
 	key(KEY_SPACE, true)
 	# Not by waiting: any other window that opens meanwhile would take the focus and cancel it.

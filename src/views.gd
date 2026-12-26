@@ -4,16 +4,29 @@ extends RefCounted
 
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
-const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Ratings"]
-enum { MINE, LETTERS, DECADES, MAKERS, RATINGS }
+const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Ratings", "Arcade"]
+enum { MINE, LETTERS, DECADES, MAKERS, RATINGS, ARCADE }
 const FAVOURITES := "Favourites"
+const RECENTLY := "Recently played"
 const RECENT := 12
+## A letter of the arcade games should fill a row of the wall, otherwise most of it is headings.
+const ROW := 4
 ## Smaller makers share a section at the end.
 const SMALLEST_MAKER := 4
 
 
+## The orders that this library can use. Video games only have their own if there are any.
+static func offered(games: Array[Game]) -> Array[int]:
+	var views: Array[int] = [MINE, LETTERS, DECADES, MAKERS, RATINGS]
+	if games.any(func(game): return game.is_arcade()):
+		views.append(ARCADE)
+	return views
+
+
 static func arrange(view: int, games: Array[Game]) -> Array[Dictionary]:
 	match view:
+		ARCADE:
+			return _arcade(games)
 		MINE:
 			return _mine(games)
 		LETTERS:
@@ -52,12 +65,32 @@ static func _section(name: String, games: Array) -> Dictionary:
 	return {"name": name, "games": games}
 
 
-static func _mine(games: Array[Game]) -> Array[Dictionary]:
+static func _played(games: Array) -> Array:
 	var played := games.filter(func(game): return game.last_played > 0)
 	played.sort_custom(func(a, b): return a.last_played > b.last_played)
+	return played
+
+
+## Video games only. The ones played last come first and are in their place in the alphabet too.
+static func _arcade(games: Array[Game]) -> Array[Dictionary]:
+	var arcade := games.filter(func(game): return game.is_arcade())
+	var sections: Array[Dictionary] = []
+	var played := _played(arcade)
+	if not played.is_empty():
+		sections.append(_section(RECENTLY, played.slice(0, RECENT)))
+	var letters := _grouped(arcade, func(game): return game.letter)
+	if arcade.size() >= letters.size() * ROW:
+		sections.append_array(letters)
+	else:
+		sections.append(_section("All games", arcade))
+	return sections
+
+
+static func _mine(games: Array[Game]) -> Array[Dictionary]:
+	var played := _played(games)
 	var sections: Array[Dictionary] = [
 		_section(FAVOURITES, games.filter(func(game): return game.favourite)),
-		_section("Recently played", played.slice(0, RECENT)),
+		_section(RECENTLY, played.slice(0, RECENT)),
 		_section("Played earlier", played.slice(RECENT)),
 		_section("Never played", games.filter(func(game): return game.last_played == 0)),
 	]

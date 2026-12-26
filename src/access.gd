@@ -128,10 +128,10 @@ func sync() -> void:
 		"pull":
 			single = "Cancel"
 			var names := app.console.shots
-			description = "No playable pinball tables"
+			description = app.console.pull_text()
 			if names:
 				var zone := Plunger.zone(app.console.pull, names.size())
-				description = "%s. %d eligible. Release to pick a table." % [names[zone], app.console.counts[zone]]
+				description = "%s. %d eligible. %s." % [names[zone], app.console.counts[zone], app.console.pull_text()]
 			message = description
 			box = Large.CHOICE if app.large_print else Rect2(28, 1680, 1024, 220)
 		"idle":
