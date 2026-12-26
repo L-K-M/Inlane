@@ -124,6 +124,7 @@ func _ready() -> void:
 	app.changed.connect(glass.refresh)
 	app.says.connect(_say_lit)
 	app.lamps.connect(glass.light)
+	app.tilt.connect(glass.tilt)
 	add_child(sound)
 	app.heard.connect(_on_heard)
 	app.sound_wanted.connect(_turn_sound)

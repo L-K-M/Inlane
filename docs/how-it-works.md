@@ -18,6 +18,8 @@ The backglass waits 140 ms before asking for new artwork. It switches the pictur
 
 The red plate gives the current section and place within it. Tilt goes to the names on either side. When names are too long the plate expands. The Tilt keys disappear if there is only one section. Tap Launch to change the underlined order. Only entering Ratings this way resets to the highest score.
 
+Holding both Tilt buttons keeps the wall where it is. After a second the machine has had enough: the lamps go out and both screens say TILT until one of the buttons is let go. Any other button also ends it and does what it always does.
+
 Press Start to open a table. Use the flippers to select PLAY, a favourite change or a related table and Start to act. Tilt changes the version and puts focus back on PLAY. Tap Launch to read Details, including the full title, section, program, note, rating, play history and recorded scores. Flippers or up/down turn pages. Exit or Launch returns to the selected action. Start does nothing on a reading page.
 
 **Next by** finds the next distinct machine with that maker, including small makers filed under Others. **Next from** does the same within a decade. Each appears only if there is a match. The first jump remembers the original order, section and machine. You can browse, follow another match or play. Close any open table, then press Exit to return. If you removed the favourite, Inlane finds another occurrence or the start of the list. A new sort, landing a random pick or taking an idle table replaces the search.
@@ -145,6 +147,7 @@ godot --headless --path . -- --prepare --pinballx "$LIB" --pictures "$ART"
 godot --headless --path . -s tests/run.gd                          # tests
 godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
 godot --headless --path . -s tests/idle.gd                         # when other tables are shown
+godot --headless --path . -s tests/tilt.gd                         # both Tilt buttons at once
 godot --headless --path . -s tests/settings.gd                     # the owner's settings
 godot --headless --path . -s tests/sound.gd                        # what sounds when, and how loud
 godot --headless --path . -s tests/notes.gd                        # the owner's notes

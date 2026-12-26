@@ -28,6 +28,8 @@ var art: Art
 var clock := ""
 ## A lit word of two rows in place of the rating, for example GAME and OVER.
 var word := PackedStringArray()
+## The only lamp that is lit while all others are out.
+var tilted := false
 ## Only the reels, at a quarter of the light.
 var asleep := false
 ## Reduced motion: bulbs and reels are at their goals at once.
@@ -69,6 +71,17 @@ func light(on: bool) -> void:
 		return
 	_on = on
 	_lit_for = 0.0
+	queue_redraw()
+
+
+## The word lights up when the bulbs behind the picture are out.
+func _is_tilted() -> bool:
+	return tilted and _warm[0] == 0.0 and _warm[5] == 0.0
+
+
+func tilt(on: bool) -> void:
+	tilted = on
+	light(not on)
 	queue_redraw()
 
 
@@ -177,7 +190,7 @@ func _draw() -> void:
 		wide = shape.x / shape.y >= WIDE
 		var zone := Rect2(0, 0, SIDE, WIDE_HEIGHT if wide else STRIP - 24)
 		var box := Look.placed(shape, zone if kind == "glass" else zone.grow(-120), 3.0)
-		_pane.visible = true
+		_pane.visible = not _is_tilted()
 		_pane.texture = picture
 		_pane.position = origin + box.position * scale_
 		_pane.size = box.size * scale_
@@ -186,6 +199,8 @@ func _draw() -> void:
 		_pane.material.set_shader_parameter("exposure", art.exposure(_game, kind))
 	if not _on:
 		_draw_reels()
+		if _is_tilted():
+			Look.line(self, Look.lamp(900), "TILT", Vector2(0, STRIP / 2), 640, Look.LIT, HORIZONTAL_ALIGNMENT_CENTER, SIDE)
 	else:
 		if wide:
 			_draw_panel(picture == null)
