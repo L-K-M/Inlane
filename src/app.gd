@@ -131,6 +131,10 @@ func act(action: String) -> void:
 			moved = wall.step(-1, true)
 		"right":
 			moved = wall.step(1, true)
+		"spin_left":
+			moved = wall.step(-1, false)
+		"spin_right":
+			moved = wall.step(1, false)
 		"slide_left":
 			moved = wall.slide(-1)
 		"slide_right":
@@ -172,9 +176,9 @@ func _act_on_leaving(action: String) -> void:
 	if leaving.waiting:
 		return
 	match action:
-		"left", "slide_left":
+		"left", "spin_left", "slide_left":
 			leaving.step(-1)
-		"right", "slide_right":
+		"right", "spin_right", "slide_right":
 			leaving.step(1)
 		"start":
 			if leaving.choice == Leave.STAY:
@@ -194,9 +198,9 @@ func stay(reason: String) -> void:
 
 func _act_on_sheet(action: String) -> void:
 	match action:
-		"left", "slide_left":
+		"left", "spin_left", "slide_left":
 			sheet.step(-1)
-		"right", "slide_right":
+		"right", "spin_right", "slide_right":
 			sheet.step(1)
 		"up", "previous":
 			sheet.climb(-1)

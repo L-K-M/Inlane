@@ -14,9 +14,12 @@ const Runner := preload("res://src/runner.gd")
 const Store := preload("res://src/store.gd")
 const PINBALLX := "C:/PinballX"
 const PICTURES := "user://pictures"
-## How far the trackball rolls for one step, and how fast it forgets.
+## How far the trackball or the spinner turns for one step, and how fast that is forgotten.
 const ROLL := 42.0
 const ROLL_REST := 0.25
+## Both are the same mouse for Godot. The spinner only moves sideways, and nobody rolls a ball
+## so straight that less than this part of its way goes up or down.
+const STRAIGHT := 0.02
 ## The button that ended a table must not also close the menu under it.
 const EXIT_REST := 1500
 ## Start can be wired to the VirtuaPin plunger controller, USB 1234:0111. Godot has no names for
@@ -47,6 +50,8 @@ var _menu := []
 ## Where the playfield window was before a game.
 var _window_was := Rect2i()
 var _roll := Vector2.ZERO
+## All movement since the last rest, whatever its direction.
+var _way := Vector2.ZERO
 var _rolled_at := 0
 var _start_moved := 0
 var _shown := ""
@@ -315,7 +320,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo:
 		_key(event)
 	elif event is InputEventMouseMotion:
-		_trackball(event.relative)
+		_turn(event.relative)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		app.act("start")
 	elif event is InputEventJoypadButton and event.button_index == CONTROLLER_START \
@@ -381,16 +386,20 @@ func _flipper(direction: int, pressed: bool) -> void:
 		app.release(direction)
 
 
-func _trackball(by: Vector2) -> void:
+## The trackball moves in all directions, the spinner from table to table like a held flipper.
+func _turn(by: Vector2) -> void:
 	if by == Vector2.ZERO or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	var now := Time.get_ticks_msec()
 	if now - _rolled_at > ROLL_REST * 1000:
 		_roll = Vector2.ZERO
+		_way = Vector2.ZERO
 	_rolled_at = now
 	_roll += by
+	_way += by.abs()
 	if absf(_roll.x) >= ROLL and absf(_roll.x) > absf(_roll.y):
-		app.act("slide_right" if _roll.x > 0 else "slide_left")
+		var how := "spin" if _way.y <= _way.x * STRAIGHT else "slide"
+		app.act(how + ("_right" if _roll.x > 0 else "_left"))
 		_roll = Vector2.ZERO
 	elif absf(_roll.y) >= ROLL * 1.4:
 		app.act("down" if _roll.y > 0 else "up")

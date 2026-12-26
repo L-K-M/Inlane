@@ -79,7 +79,8 @@ func select(at: int) -> bool:
 	return true
 
 
-## One table on. A single press at the end goes round, holding stops there.
+## One table on, from the end of a row to the start of the next. After the last table a single
+## press goes round. Holding a flipper and turning the spinner stop there.
 func step(by: int, around: bool) -> bool:
 	if cells.is_empty():
 		return false
@@ -105,6 +106,7 @@ func climb(by: int) -> bool:
 	return select(best)
 
 
+## Sideways with the trackball, which has its own way to the next row.
 func slide(by: int) -> bool:
 	var to := index + by
 	if to < 0 or to >= cells.size() or cells[to].row != cells[index].row:

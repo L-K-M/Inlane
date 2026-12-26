@@ -68,13 +68,14 @@ func _run() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	main._roll = Vector2.ZERO
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		main._trackball(Vector2(0, 0))
+		main._turn(Vector2(0, 0))
 		same(wall.index, before, "empty trackball reports do nothing")
-		main._trackball(Vector2(0, 70))
+		main._turn(Vector2(0, 70))
 		same(wall.cells[wall.index].row > wall.cells[before].row, true, "trackball down")
-		main._trackball(Vector2(0, -70))
-		main._trackball(Vector2(5, 0))
+		main._turn(Vector2(0, -70))
+		main._turn(Vector2(5, 0))
 		same(wall.cells[wall.index].row, wall.cells[before].row, "and up")
+		await _turning(app)
 	else:
 		print("no trackball test without a screen")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -87,6 +88,48 @@ func _run() -> void:
 	await create_timer(3.0).timeout
 	printerr("FAIL did not leave")
 	quit(1)
+
+
+func roll(by: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.relative = by
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+## The spinner runs through the whole wall and back. The trackball stays in its row.
+func _turning(app: Control) -> void:
+	var wall: Control = app.wall
+	app.show_view(1)
+	wall.select(0)
+	var last: int = wall.cells.size() - 1
+	await create_timer(0.3).timeout
+	var strays := 0
+	for i in last:
+		roll(Vector2(45, 0))
+		strays += int(wall.index != i + 1)
+	same([strays, wall.index], [0, last], "the spinner reaches every table")
+	roll(Vector2(45, 0))
+	same(wall.index, last, "and stops at the last one")
+	for i in last:
+		roll(Vector2(-45, 0))
+		strays += int(wall.index != last - i - 1)
+	roll(Vector2(-45, 0))
+	same([strays, wall.index], [0, 0], "and the same way back")
+	await create_timer(0.3).timeout
+	for i in 8:
+		roll(Vector2(45, 3))
+	var end: Dictionary = wall.cells[wall.index]
+	same([end.row, wall.index + 1 == wall.cells.size() or wall.cells[wall.index + 1].row > end.row], [0, true], "the trackball stops at the end of the row")
+	await create_timer(0.3).timeout
+	roll(Vector2(45, 0))
+	same(wall.cells[wall.index].row, mini(1, wall.cells[last].row), "where the spinner goes on")
+	app.act("start")
+	for i in 9:
+		roll(Vector2(45, 0))
+	same([app.sheet.is_open(), app.sheet.choice], [true, app.sheet.choices().size() - 1], "it also moves on an open table")
+	app.act("exit")
+	app.show_view(0)
 
 
 ## Start on the plunger controller. Its contacts flicker, and each press counts once.
@@ -133,6 +176,6 @@ func _playing(app: Control) -> void:
 	same([app.sheet.busy, app.sheet.problem, game.starts], ["", "", starts + 1], "played")
 	tap(KEY_Q)
 	same(app.sheet.is_open(), true, "a late press of exit does nothing")
-	await create_timer(1.5).timeout
+	await create_timer(1.7).timeout
 	tap(KEY_Q)
 	same(app.sheet.is_open(), false, "and then it closes the table")
