@@ -174,10 +174,55 @@ func _library() -> void:
 	same(_game(library, "1942").last_played, 0, "fifteen seconds are not a game")
 	same(_game(library, "1942").kind, "arcade game", "arcade")
 	check(_game(library, "Cat & Mouse's House") != null, "special characters")
+	_twins()
 	var ids := {}
 	for game in library.games:
 		ids[Prepare.file_id(game)] = true
 	same(ids.size(), library.games.size(), "every table has its own pictures")
+
+
+## A video game is not another version of the pinball table that has its name, and titles without
+## Latin letters are not all the same one.
+func _twins() -> void:
+	var library := Library.new()
+	var all := [
+		["VPX", "Terminator 2: Judgment Day", "Williams", 1991], ["MAME", "Terminator 2: Judgment Day", "Midway", 1991],
+		["AdvanceMAME", "Terminator 2 - Judgment Day", "Midway", 1991], ["Pinball FX3", "Terminator 2: Judgment Day", "Zen Studios", 1991],
+		["VPX", "Judge Dredd", "Midway", 1993], ["MAME", "Judge Dredd", "Midway", 1993],
+		["MAME", "パロディウス", "Konami", 1990], ["MAME", "グラディウス", "Konami", 1990],
+		["MAME", "Парад 2", "", 1988], ["MAME", "Танк 2", "", 1988], ["MAME", "!", "", 1988], ["MAME", "?", "", 1988],
+	]
+	for entry in all:
+		library._add({"system": entry[0], "title": entry[1], "maker": entry[2], "year": entry[3], "engine": entry[0]})
+	var made := library.games.map(func(game): return [game.id, game.versions.size()])
+	same(made.slice(0, 4), [
+		["terminator2judgmentday-1991", 2], ["terminator2judgmentday-1991-midway", 2],
+		["judgedredd-1993", 1], ["judgedredd-1993-midway", 1]], "tables keep their ids, and video games get their own")
+	same(made.slice(4).map(func(game): return game[1]), [1, 1, 1, 1, 1, 1], "every other title is one entry")
+	var ids := {}
+	for game in library.games:
+		ids[game.id] = true
+	same(ids.size(), 10, "no id twice")
+	library._add({"system": "MAME", "title": "Xevious", "maker": "Namco", "year": 1982, "engine": "MAME"})
+	library._add({"system": "VPX", "title": "Xevious", "maker": "Namco", "year": 1982, "engine": "VPX"})
+	library._add({"system": "MAME", "title": "Solo", "maker": "Sega", "year": 1981, "engine": "MAME"})
+	library._add({"system": "MAME", "title": "Solo", "maker": "Atari", "year": 1981, "engine": "MAME"})
+	library._add({"system": "VPX", "title": "Solo", "maker": "Atari", "year": 1981, "engine": "VPX"})
+	same(library.games.slice(-5).map(func(game): return game.id), ["xevious-1982", "xevious-1982-namco", "solo-1981", "solo-1981-atari", "solo-1981-atari-table"], "three of one name")
+	var titles := Titles.new()
+	same([titles.key("Fish Tales"), titles.key("Pokémon & The Ball"), titles.key("Žižkov")], ["fishtales", "pokemonball", "ikov"], "Latin titles keep their keys, and with them favourites and pictures")
+	# The picture of one must not stand in for the other.
+	_write_bytes("Media/VPX/Table Images/Terminator 2 (Williams 1991).png", Image.create_empty(40, 60, false, Image.FORMAT_RGB8).save_png_to_buffer())
+	var media := Media.new(folder, titles)
+	media.scan()
+	for want in [["Pinball FX3", true], ["MAME", false]]:
+		var game := Game.new()
+		game.title = "Terminator 2"
+		game.year = 1991
+		game.maker = "Midway"
+		game.versions.append({"system": want[0], "file": "none", "description": "none"})
+		same(media.find(game, "table") != "", want[1], "a table's picture for " + want[0])
+	DirAccess.remove_absolute(folder.path_join("Media/VPX/Table Images/Terminator 2 (Williams 1991).png"))
 
 
 func _open() -> Library:

@@ -154,13 +154,18 @@ func safe(file: String) -> String:
 
 func _add(version: Dictionary) -> void:
 	var key := "%s-%d" % [titles.key(version.title), version.year]
-	for game: Game in _by_key.get(key, []):
-		if titles.same_maker(game.maker, version.maker, version.year):
+	var arcade := is_arcade(version)
+	var twins: Array = _by_key.get_or_add(key, [])
+	for game: Game in twins:
+		# One film could become a pinball table and a video game in the same year, and Midway
+		# made both. They only share the name.
+		if is_arcade(game.versions[0]) == arcade and titles.same_maker(game.maker, version.maker, version.year):
 			game.versions.append(version)
 			return
 	var game := Game.new()
-	var twins: Array = _by_key.get_or_add(key, [])
 	game.id = key if twins.is_empty() else "%s-%s" % [key, titles.key(version.maker)]
+	if twins.any(func(twin): return twin.id == game.id):
+		game.id += "-arcade" if arcade else "-table"
 	game.title = version.title
 	game.maker = version.maker
 	game.year = version.year
@@ -178,7 +183,7 @@ func _finish(game: Game) -> void:
 			game.maker = maker
 	var kinds := {"EM": "electromechanical", "SS": "solid state"}
 	var first: Dictionary = game.versions[0]
-	if first.system in ARCADE:
+	if is_arcade(first):
 		game.kind = "arcade game"
 	elif game.maker != "Zen Studios":
 		game.kind = kinds.get(first.type, "")
@@ -195,6 +200,10 @@ func _finish(game: Game) -> void:
 			version.last = last
 		if game.scores.is_empty():
 			game.scores = scores(record)
+
+
+static func is_arcade(version: Dictionary) -> bool:
+	return version.system in ARCADE
 
 
 ## These names appear on lists for machines that other brands designed.

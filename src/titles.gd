@@ -28,6 +28,9 @@ var _brackets := RegEx.create_from_string("\\s*(\\([^()]*\\)|\\[[^\\]]*\\])")
 var _version := RegEx.create_from_string("(?i)[ _-]+v?\\d+([.-]\\d+)+\\w?$|[ _]v\\d+$")
 var _words := RegEx.create_from_string("\\b(the|a|an|and)\\b|&")
 var _symbols := RegEx.create_from_string("[^a-z0-9]")
+## A letter of another script, such as Japanese or Cyrillic, and what is no letter or digit in any.
+var _foreign := RegEx.create_from_string("[^\\P{L}\\p{Latin}]")
+var _symbols_everywhere := RegEx.create_from_string("[^\\p{L}\\p{N}]")
 var _spaces := RegEx.create_from_string("\\s{2,}")
 
 
@@ -86,8 +89,11 @@ func fix_maker(raw: String) -> String:
 
 ## Letters and digits only, so that small differences in spelling do not matter.
 func key(title: String) -> String:
-	var text := plain(title)
-	return _symbols.sub(_words.sub(text, "", true), "", true)
+	var text := _words.sub(plain(title), "", true)
+	var symbols := _symbols_everywhere if _foreign.search(text) else _symbols
+	var letters := symbols.sub(text, "", true)
+	# "The!" has none left, and all titles without any would be the same table.
+	return letters if letters else plain(title).strip_edges()
 
 
 func sort_key(title: String) -> String:
