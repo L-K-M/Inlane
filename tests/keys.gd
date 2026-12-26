@@ -335,6 +335,14 @@ func _turning(app: Control) -> void:
 	wall.select(0)
 	var last: int = wall.cells.size() - 1
 	await _still()
+	await create_timer(0.35).timeout
+	# A measured turn through a few entries, including the end of the first row.
+	for direction in [1, -1]:
+		for i in mini(5, last):
+			roll(Vector2(45 * direction, 0))
+			await create_timer(0.22).timeout
+			same([wall.gloom, wall.rush], [0.0, 0.0], "ordinary spinner steps leave the art bright")
+		same(wall.index, mini(5, last) if direction > 0 else 0, "one table per spinner step")
 	var strays := 0
 	for i in last:
 		roll(Vector2(45, 0))

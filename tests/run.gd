@@ -713,7 +713,21 @@ func _app() -> void:
 	app._process(0.05)
 	same(app.wall.pace, Wall.Pace.REST, "opening a table ends that")
 	app.act("exit")
-	for pause in [[0.4, Wall.Pace.REST], [0.25, Wall.Pace.SCAN], [0.15, Wall.Pace.RUN], [0.05, Wall.Pace.RUSH]]:
+	# Move directly across row boundaries in either direction. Check the actual
+	# light and scroll position before any frames have a chance to settle.
+	for pause in [0.32, 0.25, 0.20, 1.0 / 6]:
+		app._process(1.0)
+		app.wall.select(0)
+		app.settle()
+		for i in 16:
+			app.act("spin_right" if i < 8 else "spin_left")
+			same(app.wall.scroll, app.wall._wanted(), "a spinner step reaches its row immediately")
+			same(app.wall._glow[app.wall.index], 1.0, "the selection is lit immediately")
+			app._process(pause)
+			app.wall._process(pause)
+			same([app.wall.pace, app.wall.gloom, app.wall.rush], [Wall.Pace.REST, 0.0, 0.0], "full light at %s s, step %d" % [pause, i])
+		same(app.wall.index, 0, "turning back reaches the original table")
+	for pause in [[0.4, Wall.Pace.REST], [0.15, Wall.Pace.RUN], [0.05, Wall.Pace.RUSH]]:
 		app._process(1.0)
 		app.wall.select(0)
 		for i in 8:
@@ -722,15 +736,16 @@ func _app() -> void:
 			if i == 1:
 				same(app.wall.pace, Wall.Pace.REST, "two steps are not a run")
 		same(app.wall.pace, pause[1], "a spinner with %s seconds between steps" % pause[0])
-		check(app.wall.slides, "and the wall slides along")
+		if pause[1] == Wall.Pace.RUSH:
+			check(app.wall.slides, "a fast spin still slides")
 	for i in 5:
 		app.act("spin_left")
 		app._process(0.25)
-	same(app.wall.pace, Wall.Pace.SCAN, "a spinner that slows down gives the frame its light back")
-	for i in 3:
-		app.act("spin_left")
-		app._process(0.4)
-	same(app.wall.pace, Wall.Pace.REST, "and then the pictures")
+	same(app.wall.pace, Wall.Pace.REST, "slowing to a browse restores full light")
+	for i in 12:
+		app._process(0.05)
+		app.act("spin_left" if i % 2 else "spin_right")
+	same(app.wall.pace, Wall.Pace.RUN, "rapid reversals keep protection without alternating signs")
 	app._process(1.0)
 	app.wall.select(0)
 	app.settle()

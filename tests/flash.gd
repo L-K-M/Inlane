@@ -21,6 +21,9 @@ const PARTS := [[0.37, 1.3, "slow"], [1.35, 2.8, "fast"], [2.85, 4.8, "fastest"]
 const RUNS := [
 	["tapping", "right", [12]], ["launch", "launch", [15]],
 	["slow spinner", "spin_right", [15]], ["calm spinner", "spin_right", [12]], ["steady spinner", "spin_right", [11]],
+	["browsing", "spin_right", [10]], ["running spinner", "spin_right", [9]],
+	["reversing", "reverse_spin", [10]], ["fast reversing", "reverse_spin", [9]],
+	["reversing across sections", "reverse_spin", [3]],
 	["brisk spinner", "spin_right", [8]], ["spinner", "spin_right", [7]], ["quick spinner", "spin_right", [5]],
 	["fast spinner", "spin_right", [3]], ["hard spinner", "spin_right", [2]], ["wild spinner", "spin_right", [1]],
 	["uneven spinner", "spin_right", [2, 7, 3, 9, 4, 5]], ["short spins", "spin_right", [2, 2, 2, 2, 2, 2, 2, 20]],
@@ -114,7 +117,14 @@ func _run() -> void:
 		var worst := 0.0
 		for place in PLACES:
 			app._process(1.0)
-			app.wall.select(int(app.wall.cells.size() * place))
+			var start := int(app.wall.cells.size() * place)
+			# Repeatedly cross the same row boundary.
+			if run[1] == "reverse_spin" and start > 0:
+				start -= app.wall.cells[start].column
+				if run[0] == "reversing across sections":
+					while start > 0 and app.wall.cells[start - 1].section == app.wall.cells[start].section:
+						start -= 1
+			app.wall.select(start)
 			app.settle()
 			for i in 20:
 				await process_frame
@@ -123,7 +133,10 @@ func _run() -> void:
 			var next := 0
 			for i in 180:
 				if i == next:
-					app.act(run[1])
+					if run[1] == "reverse_spin":
+						app.act("spin_left" if steps % 2 == 0 else "spin_right")
+					else:
+						app.act(run[1])
 					next += run[2][steps % run[2].size()]
 					steps += 1
 				await process_frame

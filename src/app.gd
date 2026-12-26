@@ -43,7 +43,10 @@ const HOLD_TILT := [0.4, 5.0]
 const PAUSE := 0.35
 ## A jump to another section changes everything at once.
 const PAUSE_JUMP := 0.5
-## Steps closer together than this need the calmest wall.
+## At up to six tables a second, the spinner can show one fully lit
+## selection per step without moving every picture through a series of frames.
+const SPIN_GAP := 1.0 / 6.0
+## A fast run must slow to this gap before giving the light back.
 const QUICK := 0.19
 ## Then the frame flashes too, until the steps slow down to QUICK again.
 const FAST := 0.125
@@ -89,6 +92,7 @@ var _held_for := 0.0
 var _by_section := false
 var _since_step := 1.0
 var _gap := PAUSE
+var _previous_step := ""
 var _row := 0
 var _due := 0.0
 ## The light of the wall on its way from one value to another.
@@ -284,14 +288,14 @@ func act(action: String) -> bool:
 			_clear_return()
 			var next := (view + 1) % Views.NAMES.size()
 			show_view(next, null if next == Views.RATINGS else wall.current())
-			_pace(true)
+			_pace(action)
 		"start":
 			heard.emit("press")
 			let_go()
 			sheet.open(wall.current(), wall.lit_rect())
 	if moved:
 		_moved()
-		_pace(action in ["previous", "next"], action in ["up", "down"])
+		_pace(action)
 	return true
 
 
@@ -664,7 +668,12 @@ func _refill() -> void:
 
 
 ## Darkens the wall when steps follow each other too fast. _process brings the light back.
-func _pace(jump := false, row := false) -> void:
+func _pace(action: String) -> void:
+	var jump := action in ["previous", "next", "launch"]
+	var row := action in ["up", "down"]
+	var spin := action in ["spin_left", "spin_right"]
+	var turning_back := spin and action != _previous_step
+	_previous_step = action
 	if _since_step > (PAUSE_JUMP if jump else PAUSE):
 		_row = 0
 		_gap = PAUSE
@@ -674,10 +683,17 @@ func _pace(jump := false, row := false) -> void:
 	_since_step = 0.0
 	_row += 1
 	wall.slides = _row < 2 or not row and _gap > WILD
-	if jump and _row > 1 or _row > 2 and _gap < (QUICK if wall.pace == Wall.Pace.RUSH else FAST):
-		wall.pace = Wall.Pace.RUSH
+	if spin and _gap >= (SPIN_GAP if wall.pace == Wall.Pace.REST else QUICK):
+		wall.pace = Wall.Pace.REST
+	elif jump and _row > 1 or _row > 2 and _gap < (QUICK if wall.pace == Wall.Pace.RUSH else FAST):
+		# Two alternating section signs can flash even over dimmed artwork.
+		wall.pace = Wall.Pace.RUN if turning_back else Wall.Pace.RUSH
 	elif _row > 2:
 		wall.pace = Wall.Pace.RUN if _gap < QUICK else Wall.Pace.SCAN
+	if spin and wall.pace != Wall.Pace.RUSH:
+		# Even the first sweep can flash when reversing over the same row edge.
+		wall.slides = false
+		wall.settle()
 
 
 ## Flippers and Tilt repeat while they are held. Flippers start slowly.
@@ -730,7 +746,7 @@ func _process(delta: float) -> void:
 		if wall.sections.size() > 1 and wall.jump(_held):
 			heard.emit("hurry")
 			_moved()
-			_pace(true)
+			_pace("previous" if _held < 0 else "next")
 		return
 	var pace: Array = HOLD[0]
 	for stage in HOLD:

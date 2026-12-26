@@ -6,9 +6,11 @@ For a short introduction see the [README](../README.md).
 
 The playfield screen may be portrait or landscape. On a landscape screen the top of the wall is at the left edge. Windows display settings stay as they are. The first other screen shows the backglass.
 
-Pictures that rush past flash, which is unpleasant for everybody and dangerous for some. What flashes is the step from dark to bright. So when steps follow each other quickly, whichever control they come from, `src/calm.gdshader` tones down the bright parts of the pictures and leaves the dark ones as they are, and every table can still be recognised. Up to five tables a second that is mild. Above eight a second the frame dims as well, and the name of the section appears in large letters that the pictures shine through, until the steps slow down to five a second. A pause of half a second brings the light back.
+Turn the spinner slowly and the pictures stay at full brightness. Each step lights one table immediately, even when you turn back across a row boundary. Skipping the slide between rows keeps the artwork clear during a search.
 
-Whole rows that slide past flash more than rows that are exchanged. When the trackball rolls quickly, and in the wildest spins of the spinner, the wall therefore goes from row to row without sliding. `tests/flash.gd` measures all of it, the quick steps at three places of the wall, because some are much brighter than others.
+A sustained spin faster than about six tables a second tones down bright highlights. Above about eight in one direction, the frame dims and the section name appears over the pictures. Reversing rapidly keeps the brightness limit without alternating the large section names. Slowing to about five tables a second restores the light. The two thresholds keep small changes in speed from switching the effect on and off. Stopping for half a second also brings the light back. The night schedule for the apron is separate.
+
+Fast flipper, Tilt and trackball movements also use the brightness limit in `src/calm.gdshader`. Rapid vertical trackball moves and the fastest spins skip the slide between rows. `tests/flash.gd` measures flashing at three places on the wall.
 
 The backglass waits 140 ms before asking for new artwork. It switches the picture, maker, year and facts together. At half a second it can use a typeset name while the picture loads. The clock takes precedence over the year. The playfield works by itself.
 
