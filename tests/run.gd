@@ -406,6 +406,19 @@ func _contrast() -> void:
 
 ## Every message has to be read on the open table, above its buttons.
 func _problems_fit() -> void:
+	var long_name := "Farside Speedway and the Lost Machines of the Northern Coast Special Edition"
+	for bounds in [[Vector2(1740, 1080), 260, 90], [Vector2(960, 800), 144, 64]]:
+		var fit := Look.layout(Look.lamp(), long_name, bounds[0], bounds[1], bounds[2], 5)
+		check(fit.rows[-1].ends_with("Edition") and fit.pitch * fit.rows.size() <= bounds[0].y, "fallback retains the last word")
+		for row in fit.rows:
+			check(Look.width(Look.lamp(), row, fit.size) <= bounds[0].x, "fallback width")
+	for word in ["X".repeat(100), "e\u0301".repeat(100)]:
+		var rows := Look.wrapped(Look.BOLD, word, 440, 64)
+		check("".join(rows) == word and Array(rows).all(func(row): return not row.begins_with("\u0301") and Look.width(Look.BOLD, row, 64) <= 440), "grapheme breaks")
+	var two := "PinballX did not open. Press Start to try opening PinballX again, or press Exit to stay here."
+	var height := Look.alarm_height(two, 1024)
+	check(height == 106 and 130 - (height - 58) + height <= Leave.BUTTONS.position.y - 16, "two rows clear the choices")
+
 	for text in [
 		"It failed.", "Visual Pinball X does not close. Restart the PC if it stays on the screen.",
 		"Zaccaria Pinball could not be started (Windows error 1223).",

@@ -138,13 +138,12 @@ func _on_arrived(_id: String, size_: String) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SIZE), Look.BACK)
 	if problem:
-		var room := SIZE.x - 120
-		var rows := Look.wrapped(Look.SEMIBOLD, problem, room, 60)
-		var y := 940.0 - rows.size() * 72
-		for row in rows:
-			Look.line(self, Look.SEMIBOLD, row, Vector2(60, y), Look.fitted(Look.SEMIBOLD, row, room, 60, 28), Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, room)
-			y += 72
-		Look.line(self, Look.MEDIUM, "Press the exit button to leave.", Vector2(60, y + 48), 44, Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, room)
+		var missing := library.settings.is_empty()
+		var title := "PinballX could not be found" if missing else "No tables enabled"
+		var remedy := "Check the PinballX folder, then restart Inlane." if missing else "Enable tables in PinballX, then restart Inlane."
+		Look.block(self, Look.BOLD, title, Rect2(60, 560, 960, 260), 84, 44, 2, Look.TEXT)
+		Look.block(self, Look.MEDIUM, remedy, Rect2(60, 820, 960, 260), 56, 36, 3, Look.QUIET)
+		Look.block(self, Look.SEMIBOLD, "Press Exit for Cabinet." if can_play else "Press Exit to leave.", Rect2(60, 1120, 960, 180), 48, 36, 2, Look.TEXT)
 
 
 ## Shows another arrangement and keeps the same table lit where it exists.

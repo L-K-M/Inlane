@@ -96,12 +96,14 @@ func _draw_table() -> void:
 	if _game.favourite:
 		Look.star(self, Vector2(left + 24, TITLE_Y - 2), 25, Look.red)
 		left += 60
-	var verb := Look.width(Look.SEMIBOLD, "opens", 38)
-	Look.line(self, Look.SEMIBOLD, "opens", Vector2(right - verb, TITLE_Y), 38, Look.letters)
-	var edge := right - verb - 14 - Look.key_width("START", 34)
-	Look.key(self, "START", Vector2(edge, TITLE_Y), 34)
-	var room := edge - 28 - left
-	Look.line(self, Look.BOLD, _game.title, Vector2(left, TITLE_Y), Look.fitted(Look.BOLD, _game.title, room, 82, 40), Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
+	Look.key(self, "START", Vector2(836, TITLE_Y), 34)
+	Look.line(self, Look.SEMIBOLD, "Open", Vector2(848 + Look.key_width("START", 34), TITLE_Y), 38, Look.letters)
+	var title := Look.title(Look.BOLD, _game.title, 812 - left, 82, 40)
+	for i in title.rows.size():
+		var y: float = TITLE_Y if title.rows.size() == 1 else 74.0 + 48 * i
+		Look.line(self, Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
+	if title.rows.size() > 1:
+		return
 	var aside := note if note else "%s of %s" % [Look.number(_place.x), Look.number(_place.y)]
 	Look.line(self, Look.MEDIUM, aside, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
 	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN - Look.width(Look.MEDIUM, aside, 38) - 24, 38)

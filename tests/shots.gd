@@ -94,7 +94,7 @@ func _run() -> void:
 			for part: Control in [app.console, app.leaving, app.sheet, glass]:
 				part.queue_redraw()
 		elif action == "stuck":
-			app.stay("PinballX did not open. Try once more, or press Exit to stay here.")
+			app.stay("PinballX did not open. Press Start to try opening PinballX again, or press Exit to stay here.")
 		else:
 			app.act(action)
 			await process_frame

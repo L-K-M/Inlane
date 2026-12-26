@@ -192,18 +192,16 @@ func _draw() -> void:
 func _draw_panel(alone: bool) -> void:
 	var room := SIDE - MARGIN * 2
 	if alone:
-		var rows := Look.wrapped(Look.lamp(), _game.title, room, 260)
-		for i in rows.size():
-			Look.line(self, Look.lamp(), rows[i], Vector2(MARGIN, 300 + i * 270), Look.fitted(Look.lamp(), rows[i], room, 260, 90), Look.LIT)
+		Look.block(self, Look.lamp(), _game.title, Rect2(MARGIN, 120, room, 1080), 260, 90, 5, Look.LIT)
 	else:
-		Look.line(self, Look.lamp(), _game.title, Vector2(MARGIN, 1216), Look.fitted(Look.lamp(), _game.title, room, 170, 80), Look.LIT)
+		Look.block(self, Look.lamp(), _game.title, Rect2(MARGIN, 1108, room, 216), 170, 80, 2, Look.LIT)
 	# PinballX also writes empty slots with no initials and a zero score.
 	var scores := _game.scores.filter(func(entry): return entry.score != 0 or not entry.name.is_empty()).slice(0, 3)
 	var left := room if scores.is_empty() else 1000.0
 	var y := 1372.0
 	if not scores.is_empty():
 		_draw_scores(scores, Vector2(MARGIN + left + 80, y), room - left - 80)
-	Look.line(self, Look.MEDIUM, _history(), Vector2(MARGIN, y), Look.fitted(Look.MEDIUM, _history(), left, 62, 45), Look.TEXT)
+	Look.line(self, Look.MEDIUM, Look.clipped(Look.MEDIUM, _history(), left, 48), Vector2(MARGIN, y), Look.fitted(Look.MEDIUM, _history(), left, 62, 48), Look.TEXT)
 	var programs := _programs(_game.engines(), left)
 	for row in programs.rows:
 		y += 80
@@ -213,9 +211,13 @@ func _draw_panel(alone: bool) -> void:
 func _draw_scores(scores: Array, at: Vector2, room: float) -> void:
 	for entry in scores:
 		var value := Look.number(entry.score)
-		var points := Look.fitted(Look.SEMIBOLD, value, room - 150, 66, 45)
+		var points := Look.fitted(Look.SEMIBOLD, value, room - 110, 66, 48)
+		if Look.width(Look.SEMIBOLD, value, points) > room:
+			continue
 		var name_room := room - Look.width(Look.SEMIBOLD, value, points) - 28
-		Look.line(self, Look.MEDIUM, entry.name, at, Look.fitted(Look.MEDIUM, entry.name, name_room, 66, 45), Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, name_room)
+		if name_room > 0:
+			var initials := Look.clipped(Look.MEDIUM, entry.name, name_room, 48)
+			Look.line(self, Look.MEDIUM, initials, at, Look.fitted(Look.MEDIUM, initials, name_room, 66, 48), Look.QUIET)
 		Look.line(self, Look.SEMIBOLD, value, at, points, Look.LIT, HORIZONTAL_ALIGNMENT_RIGHT, room)
 		at.y += 80
 
@@ -240,16 +242,18 @@ func _draw_strip(wide: bool) -> void:
 	var y := STRIP + 128
 	var x := MARGIN + 660
 	var name_ := _game.maker if _game.maker else _game.title
+	name_ = Look.clipped(Look.lamp(), name_, 620, 50)
 	Look.line(self, Look.lamp(), name_, Vector2(x, y - 48), Look.fitted(Look.lamp(), name_, 620, 116, 50), Look.LIT)
 	var under := _game.kind if wide else ", ".join(Array([_game.kind, _game.history()]).filter(func(part): return part != ""))
-	Look.line(self, Look.MEDIUM, under, Vector2(x, y + 54), Look.fitted(Look.MEDIUM, under, 640, 60, 45), Look.QUIET)
+	under = Look.clipped(Look.MEDIUM, under, 640, 48)
+	Look.line(self, Look.MEDIUM, under, Vector2(x, y + 54), Look.fitted(Look.MEDIUM, under, 640, 60, 48), Look.QUIET)
 	var right := SIDE - MARGIN
 	if not word.is_empty():
 		_draw_word(word, Vector2(right, y))
 	elif _game.rating > 0:
 		Look.line(self, Look.lamp(), "%.1f" % _game.rating, Vector2(right - 300, y - 30), 150, Look.LIT, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 		Look.line(self, Look.MEDIUM, _game.rating_source, Vector2(right - 300, y + 72), 52, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, 300)
-	elif _game.last_played == 0:
+	elif not wide and _game.last_played == 0:
 		_draw_word(["NEVER", "PLAYED"], Vector2(right, y))
 
 
@@ -304,10 +308,10 @@ static func _programs(names: PackedStringArray, room: float) -> Dictionary:
 		return {"size": size_, "rows": PackedStringArray([text])}
 	size_ = 62
 	var rows := Look.wrapped(Look.MEDIUM, text, room, size_)
-	while rows.size() > 2 and size_ > 40:
+	while rows.size() > 2 and size_ > 48:
 		size_ -= 1
 		rows = Look.wrapped(Look.MEDIUM, text, room, size_)
-	return {"size": size_, "rows": rows}
+	return {"size": size_, "rows": Look.limited(Look.MEDIUM, text, room, size_, 2)}
 
 
 static func _joined(names: PackedStringArray) -> String:

@@ -35,7 +35,8 @@ func step(by: int) -> void:
 
 
 func _draw() -> void:
-	Look.apron(self, Rect2(Vector2.ZERO, size), DIP)
+	var up := Look.alarm_height(problem, BUTTONS.size.x) - 58 if problem and not waiting else 0.0
+	Look.apron(self, Rect2(0, -up, size.x, size.y + up), DIP)
 	var room := size.x - MARGIN * 2
 	var confirming := choice >= CANCEL
 	var title := "Leave Inlane?"
@@ -54,11 +55,11 @@ func _draw() -> void:
 			text = "Clicks and chimes of this menu. Quiet from %s." % quiet
 	elif choice == POWER:
 		text = "Inlane will ask you to confirm before the PC turns off."
-	Look.line(self, Look.BOLD, title, Vector2(MARGIN, 92), 82, Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
+	Look.line(self, Look.BOLD, title, Vector2(MARGIN, 92 - up), Look.fitted(Look.BOLD, title, room, 82, 48), Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
 	if problem and not waiting:
-		Look.alarm(self, problem, Vector2(MARGIN, 128), room)
+		Look.alarm(self, problem, Vector2(MARGIN, 130 - up), room)
 	else:
-		Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 156), 40, Look.faint, HORIZONTAL_ALIGNMENT_LEFT, room)
+		Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 156), Look.fitted(Look.MEDIUM, text, room, 40, 32), Look.faint, HORIZONTAL_ALIGNMENT_LEFT, room)
 	if waiting:
 		return
 	var first := CANCEL if confirming else STAY

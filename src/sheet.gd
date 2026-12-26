@@ -243,7 +243,10 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 	var failed := problem != "" and busy.is_empty()
 	var room := size.x - MARGIN * 2
 	# The apron grows for a second row.
-	var up := Look.alarm_height(problem, room) - 58.0 if failed else 0.0
+	var lift := Look.alarm_height(problem, room) - 58.0 if failed else 0.0
+	var left := MARGIN + (68 if game.favourite else 0)
+	var title := Look.title(Look.BOLD, game.title, size.x - MARGIN - left, 92, 46)
+	var up := lift + (68 if title.rows.size() > 1 else 0)
 	Look.apron(self, Rect2(0, APRON - up, size.x, size.y - APRON + up + 60), DIP, fade)
 	if advice and not idle:
 		_draw_advice(fade, up)
@@ -253,14 +256,14 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 		if picture:
 			draw_texture_rect(picture, Look.placed(picture.get_size(), LOGO, 2.0), false, Color(1, 1, 1, fade))
 		elif not art.may_have(game, "tile") and not art.may_have(game, "full") and not art.may_have(game, size_):
-			Look.line(self, Look.MEDIUM, "No picture of this table", Vector2(0, LOGO.get_center().y), 46, Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	var left := MARGIN
+			var field := Rect2(60, 300, 960, minf(800, APRON - up - 540))
+			Look.block(self, Look.lamp(), game.title, field, 144, 64, 5, Color(Look.TEXT, fade))
 	if game.favourite:
 		Look.star(self, Vector2(MARGIN + 28, TITLE_Y - up - 2), 28, Color(Look.red, fade))
-		left += 68
-	Look.line(self, Look.BOLD, game.title, Vector2(left, TITLE_Y - up), Look.fitted(Look.BOLD, game.title, size.x - MARGIN - left, 92, 40), Color(Look.letters, fade), HORIZONTAL_ALIGNMENT_LEFT, size.x - MARGIN - left)
+	for i in title.rows.size():
+		Look.line(self, Look.BOLD, title.rows[i], Vector2(left, TITLE_Y - up + i * 56), title.size, Color(Look.letters, fade))
 	if failed:
-		Look.alarm(self, problem, Vector2(MARGIN, FACTS_Y - 29 - up), room, fade)
+		Look.alarm(self, problem, Vector2(MARGIN, FACTS_Y - 29 - lift), room, fade)
 	elif after:
 		Look.line(self, Look.SEMIBOLD, "You played %d minute%s." % [after, "" if after == 1 else "s"], Vector2(MARGIN, FACTS_Y), 42, Color(Look.letters, fade))
 	else:
@@ -292,16 +295,7 @@ static func _fits(text: String, points: int) -> bool:
 
 ## The rows of a note. What does not fit is cut, and the last row says so.
 static func note_rows(text: String, points: int) -> PackedStringArray:
-	var rows := Look.wrapped(Look.SEMIBOLD, text, NOTE_ROOM, points)
-	var cut := rows.size() > NOTE_ROWS
-	rows = rows.slice(0, NOTE_ROWS)
-	for i in rows.size():
-		var row := rows[i]
-		var more := "…" if cut and i == rows.size() - 1 or Look.width(Look.SEMIBOLD, row, points) > NOTE_ROOM else ""
-		while row and Look.width(Look.SEMIBOLD, row + more, points) > NOTE_ROOM:
-			row = row.left(-1)
-		rows[i] = row.strip_edges(false) + more
-	return rows
+	return Look.limited(Look.SEMIBOLD, text, NOTE_ROOM, points, NOTE_ROWS)
 
 
 func _draw_idle(fade: float) -> void:
@@ -331,9 +325,10 @@ func _draw_buttons(fade: float) -> void:
 		else:
 			var text: String = list[i].lines[0]
 			var room := box.size.x - 24
-			Look.line(self, Look.SEMIBOLD, text, Vector2(box.position.x + 12, box.get_center().y), Look.fitted(Look.SEMIBOLD, text, room, 40, 24), Color(Look.on_choice(i == choice), fade), HORIZONTAL_ALIGNMENT_CENTER, room)
+			text = Look.clipped(Look.SEMIBOLD, text, room, 32)
+			Look.line(self, Look.SEMIBOLD, text, Vector2(box.position.x + 12, box.get_center().y), Look.fitted(Look.SEMIBOLD, text, room, 40, 32), Color(Look.on_choice(i == choice), fade), HORIZONTAL_ALIGNMENT_CENTER, room)
 	if _playable.is_empty():
-		Look.alarm(self, refusal, PLAY_ROW.position, PLAY_ROW.size.x, fade, 3)
+		Look.alarm(self, refusal, PLAY_ROW.position, PLAY_ROW.size.x, fade)
 
 
 func _draw_play(box: Rect2, version: Dictionary, lit: bool, fade: float) -> void:
@@ -348,7 +343,8 @@ func _draw_play(box: Rect2, version: Dictionary, lit: bool, fade: float) -> void
 	# Two authors of one table differ only in the note.
 	if version.note and _playable.filter(func(other): return other.engine == version.engine).size() > 1:
 		where += ", " + version.note
-	Look.line(self, Look.SEMIBOLD, where, Vector2(x, middle - (26 if several else 0)), Look.fitted(Look.SEMIBOLD, where, room, 44, 28), ink)
+	where = Look.clipped(Look.SEMIBOLD, where, room, 32)
+	Look.line(self, Look.SEMIBOLD, where, Vector2(x, middle - (26 if several else 0)), Look.fitted(Look.SEMIBOLD, where, room, 44, 32), ink)
 	if several:
 		Look.key(self, "TILT", Vector2(x, middle + 30), 28, -1, fade, lit)
 		x += Look.key_width("TILT", 28, true) + 8

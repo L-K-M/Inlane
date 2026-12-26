@@ -69,22 +69,22 @@ static func lamp(weight := 800) -> Font:
 	return _lamp[weight]
 
 
-## What is known about a table, in one row. If the row is too long, the kind goes first and
-## then the play history.
+## Preserve origin first and omit whole facts when space runs out.
 static func facts(on: CanvasItem, game: RefCounted, at: Vector2, room: float, size: int, fade := 1.0) -> void:
-	const GAP := 30.0
-	var parts := [game.origin(), game.rating_text().trim_suffix("/10"), game.history(), game.kind]
-	var total := func() -> float:
-		return parts.reduce(func(sum, part): return sum + (width(MEDIUM, part, size) + GAP if part else 0.0), 0.0)
-	while parts.size() > 1 and total.call() > room:
-		parts.pop_back()
-	# The kind belongs beside the year it explains.
-	if parts.size() == 4:
-		parts.insert(1, parts.pop_back())
-	for i in parts.size():
-		if parts[i]:
-			line(on, SEMIBOLD if i == 0 else MEDIUM, parts[i], at, size, Color(letters if i == 0 else faint, fade))
-			at.x += width(SEMIBOLD if i == 0 else MEDIUM, parts[i], size) + GAP
+	for part in [game.origin(), game.rating_text().trim_suffix("/10"), game.kind, game.history()]:
+		if not part:
+			continue
+		var primary: bool = part == game.origin()
+		var face := SEMIBOLD if primary else MEDIUM
+		var points := fitted(face, part, room, size, 32) if primary else size
+		var wide := width(face, part, points)
+		if wide > room and not primary:
+			break
+		line(on, face, clipped(face, part, room, points), at, points, Color(letters if primary else faint, fade))
+		at.x += wide + 24
+		room -= wide + 24
+		if room <= 0:
+			break
 
 
 ## The painted steel under the playfield. Its edge dips in the middle, where the ball drains.
@@ -174,16 +174,87 @@ static func fitted(font: Font, text: String, room: float, size: int, least: int)
 	return points
 
 
-## The text in rows that fit, broken at spaces.
+## Keep accents, emoji sequences and other grapheme clusters together.
+static var _cluster := RegEx.create_from_string("\\X")
+
+
+static func clipped(font: Font, text: String, room: float, size: int, more := false) -> String:
+	if not more and width(font, text, size) <= room:
+		return text
+	if width(font, "…", size) > room:
+		return ""
+	var out := ""
+	for group in _cluster.search_all(text):
+		var next := out + group.get_string()
+		if width(font, next + "…", size) > room:
+			break
+		out = next
+	return out.strip_edges(false) + "…"
+
+
 static func wrapped(font: Font, text: String, room: float, size: int) -> PackedStringArray:
 	var rows := PackedStringArray()
-	for word in text.split(" ", false):
-		var longer := word if rows.is_empty() else rows[-1] + " " + word
-		if rows.is_empty() or width(font, longer, size) > room:
-			rows.append(word)
-		else:
-			rows[-1] = longer
+	for paragraph in text.split("\n", false):
+		var row := ""
+		for word in paragraph.split(" ", false):
+			var longer := word if row.is_empty() else row + " " + word
+			if width(font, longer, size) <= room:
+				row = longer
+				continue
+			if row:
+				rows.append(row)
+			row = word
+			if width(font, word, size) > room:
+				row = ""
+				for group in _cluster.search_all(word):
+					var part := group.get_string()
+					if row and width(font, row + part, size) > room:
+						rows.append(row)
+						row = ""
+					row += part
+		if row:
+			rows.append(row)
 	return rows
+
+
+static func limited(font: Font, text: String, room: float, points: int, count: int) -> PackedStringArray:
+	var rows := wrapped(font, text, room, points)
+	if rows.size() > count:
+		rows.resize(count)
+		rows[-1] = clipped(font, rows[-1], room, points, true)
+	return rows
+
+
+## Fit in both dimensions. Leave explicit overflow for the reading page.
+static func layout(font: Font, text: String, room: Vector2, maximum: int, minimum: int, count: int) -> Dictionary:
+	var low := minimum
+	var high := maximum
+	while low < high:
+		var mid := ceili((low + high) * 0.5)
+		var lines := wrapped(font, text, room.x, mid).size()
+		if lines <= count and lines * mid * 1.2 <= room.y:
+			low = mid
+		else:
+			high = mid - 1
+	var pitch := low * 1.2
+	var rows := limited(font, text, room.x, low, maxi(1, mini(count, floori(room.y / pitch))))
+	return {"rows": rows, "size": low, "pitch": pitch}
+
+
+static func block(on: CanvasItem, font: Font, text: String, box: Rect2, maximum: int, minimum: int, count: int, color: Color) -> void:
+	var fit := layout(font, text, box.size, maximum, minimum, count)
+	var y: float = box.get_center().y - (fit.rows.size() - 1) * fit.pitch * 0.5
+	for row in fit.rows:
+		line(on, font, row, Vector2(box.position.x, y), fit.size, color, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+		y += fit.pitch
+
+
+## A second title line takes the space above or below the usual baseline.
+static func title(font: Font, text: String, room: float, maximum: int, second: int) -> Dictionary:
+	var points := fitted(font, text, room, maximum, 44)
+	if width(font, text, points) <= room:
+		return {"size": points, "rows": PackedStringArray([text])}
+	return {"size": second, "rows": limited(font, text, room, second, 2)}
 
 
 ## Draws one line whose capitals are centred on y.
@@ -218,7 +289,7 @@ static func problem_rows(text: String, room: float, size: int, most: int) -> Dic
 	if whole >= size * 0.85:
 		return {"indent": indent, "size": whole, "rows": PackedStringArray([text])}
 	var rows := wrapped(SEMIBOLD, text, room, size)
-	while size > 24 and (rows.size() > most or Array(rows).any(func(row): return width(SEMIBOLD, row, size) > room)):
+	while size > 32 and (rows.size() > most or Array(rows).any(func(row): return width(SEMIBOLD, row, size) > room)):
 		size -= 1
 		rows = wrapped(SEMIBOLD, text, room, size)
 	return {"indent": indent, "size": size, "rows": rows}
