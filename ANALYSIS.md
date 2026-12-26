@@ -351,7 +351,8 @@ portrait and wide pictures, 200% and Exit to the prior choice.
 program. Record actual Windows Narrator speech for a settled machine, a version change and
 each Details page before changing the string. Verify one announcement per settled selection,
 no duplicate program text, correct focus restoration and meaningful urgent messages. Keep
-the semantic bounds aligned after rotation and in 200% mode.
+the semantic bounds aligned after rotation and in 200% mode. Consider adding the rating and
+play history to the spoken wall description if it stays concise.
 
 ### Check the physical cabinet from the player's position
 
