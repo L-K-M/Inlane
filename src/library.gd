@@ -32,6 +32,7 @@ const ORDER := ["VPX", "Visual Pinball", "Future Pinball", "Pinball Arcade", "Pi
 const SHORTEST_PLAY := 120
 
 var games: Array[Game] = []
+var revision := 0
 var entries := 0
 var problem := ""
 var titles := Titles.new()
@@ -46,6 +47,7 @@ var _by_key := {}
 
 
 func open(folder: String, extra_ratings := Ratings.EXTRA) -> bool:
+	revision += 1
 	root = folder
 	games.clear()
 	_by_key.clear()

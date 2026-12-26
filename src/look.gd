@@ -138,7 +138,11 @@ static func on_choice(lit: bool) -> Color:
 ## The line every apron of the time carried: where the flipper buttons are.
 static func hands(on: Control, y: float, text: String, size: int, fade := 1.0) -> void:
 	line(on, SEMIBOLD, text, Vector2(0, y), size, Color(red, fade), HORIZONTAL_ALIGNMENT_CENTER, on.size.x)
-	var reach := (on.size.x - width(SEMIBOLD, text, size)) / 2 - 60
+	arrows(on, y, width(SEMIBOLD, text, size), size, fade)
+
+
+static func arrows(on: Control, y: float, span: float, size: int, fade := 1.0) -> void:
+	var reach := (on.size.x - span) / 2 - 60
 	for side: int in [-1, 1]:
 		var tip := Vector2(6.0 if side < 0 else on.size.x - 6.0, y)
 		var points := PackedVector2Array()

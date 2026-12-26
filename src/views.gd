@@ -110,3 +110,22 @@ static func _makers(games: Array[Game]) -> Array[Dictionary]:
 	if not rest.is_empty():
 		large.append(_section("Others", rest))
 	return large
+
+## Build once from merged machines. Within Others the section alone says nothing
+## about whether two machines share a maker. Keep each exact maker's wall order.
+static func peers(games: Array[Game]) -> Dictionary:
+	var result := {}
+	for view in [MAKERS, DECADES]:
+		var groups := {}
+		for section in arrange(view, games):
+			for game: Game in section.games:
+				var key := game.maker.strip_edges().to_lower() if view == MAKERS else decade_name(game) if game.year else ""
+				if key:
+					groups.get_or_add(key, {})[game.id] = true
+		for group: Dictionary in groups.values():
+			if group.size() < 2:
+				continue
+			var ids := group.keys()
+			for i in ids.size():
+				result.get_or_add(ids[i], {})[view] = ids[(i + 1) % ids.size()]
+	return result

@@ -63,6 +63,9 @@ var history: History
 ## Without the runner, Inlane only browses, and the exit button closes it.
 var can_play := false
 var view := 0
+var _return := {}
+var _revision := -1
+var _catalogue: Library
 var wall := Wall.new()
 var console := Console.new()
 var sheet := Sheet.new()
@@ -151,6 +154,10 @@ func _draw() -> void:
 
 ## Shows another arrangement and keeps the same table lit where it exists.
 func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
+	if _catalogue != library or _revision != library.revision:
+		sheet.peers = Views.peers(library.games)
+		_catalogue = library
+		_revision = library.revision
 	view = new_view
 	console.view = view
 	var sections := Views.arrange(view, library.games)
@@ -166,6 +173,13 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 		if at >= 0:
 			wall.index = at
 	console.show_sections(names)
+	wall.visible = not sections.is_empty()
+	console.visible = wall.visible
+	if not wall.visible:
+		problem = library.problem if library.problem else "No tables enabled"
+		queue_redraw()
+		return
+	problem = ""
 	wall.settle()
 	_moved()
 
@@ -219,6 +233,7 @@ func act(action: String) -> bool:
 		"launch":
 			heard.emit("press")
 			let_go()
+			_clear_return()
 			var next := (view + 1) % Views.NAMES.size()
 			show_view(next, null if next == Views.RATINGS else wall.current())
 			_pace(true)
@@ -278,6 +293,7 @@ func shoot(at: float) -> void:
 
 ## However a shot ends, both screens are on the new table afterwards.
 func _land() -> void:
+	_clear_return()
 	var game := wall.current()
 	heard.emit("favourite" if game.favourite else "known" if game.last_played > 0 else "new")
 	wall.light_up()
@@ -320,6 +336,9 @@ func _can_be_suggested(game: Game) -> bool:
 ## One step back: out of a question, out of a table, out of Inlane.
 func _exit() -> void:
 	let_go()
+	if is_pulled():
+		pull(0.0)
+		return
 	if sheet.busy or leaving.waiting:
 		return
 	heard.emit("press")
@@ -328,6 +347,10 @@ func _exit() -> void:
 	elif sheet.is_open():
 		_forget_game()
 		sheet.close(wall.lit_rect())
+	elif _return:
+		var home := _return
+		_clear_return()
+		show_view(home.view, _by_id(home.game_id), home.section_name)
 	elif can_play:
 		leaving.open()
 	else:
@@ -404,6 +427,7 @@ func _act_on_sheet(action: String) -> void:
 		"next":
 			sheet.turn(1)
 		"start":
+			let_go()
 			var chosen: Dictionary = sheet.choices()[sheet.choice]
 			sheet.problem = ""
 			if chosen.id == Sheet.PLAY:
@@ -428,14 +452,29 @@ func _choose(id: int) -> void:
 				sheet.problem = "The favourite could not be saved."
 			sheet.queue_redraw()
 			_refill()
-		Sheet.MAKER:
+		Sheet.MAKER, Sheet.DECADE:
+			var target := Views.MAKERS if id == Sheet.MAKER else Views.DECADES
+			var peer := _by_id(sheet.peers[game.id][target])
+			if not peer:
+				return
+			if _return.is_empty():
+				_return = {"view": view, "section_name": wall.sections[wall.section()].name, "game_id": game.id}
+				console.back = Views.NAMES[view]
 			_forget_game()
-			show_view(Views.MAKERS, game)
+			show_view(target, peer)
 			sheet.close(wall.lit_rect())
-		Sheet.DECADE:
-			_forget_game()
-			show_view(Views.DECADES, game)
-			sheet.close(wall.lit_rect())
+
+
+func _clear_return() -> void:
+	_return = {}
+	console.back = ""
+
+
+func _by_id(id: String) -> Game:
+	for candidate in library.games:
+		if candidate.id == id:
+			return candidate
+	return null
 
 
 ## The table is over, or did not start and there is a reason to show.
@@ -519,6 +558,7 @@ func sleep() -> void:
 
 ## Start keeps the table that is shown. Another Start plays it.
 func take() -> void:
+	_clear_return()
 	heard.emit("press")
 	_next = null
 	sheet.keep()

@@ -27,6 +27,7 @@ var shots := PackedStringArray()
 ## Launch acts when it is let go. Its plate shows that it has been pressed.
 var pressed := false
 var has_plunger := false
+var back := ""
 var _game: Game
 var _place := Vector2i.ZERO
 var _names := PackedStringArray()
@@ -89,7 +90,18 @@ func _draw() -> void:
 	_draw_views()
 	var choose := "FLIPPERS CHOOSE A GAME" if _game and _game.kind == "arcade game" else "FLIPPERS CHOOSE A TABLE"
 	var pick := "PULL TO PICK ONE" if has_plunger else "HOLD LAUNCH TO PICK ONE"
-	Look.hands(self, HAND_Y, choose + "      " + pick, 34)
+	if back:
+		var label := "Back to " + back
+		var edge := Look.key_width("EXIT")
+		var width := Look.width(Look.SEMIBOLD, choose, 34) + 48 + edge + 12 + Look.width(Look.SEMIBOLD, label, 34)
+		var x := (size.x - width) / 2
+		Look.arrows(self, HAND_Y, width, 34)
+		Look.line(self, Look.SEMIBOLD, choose, Vector2(x, HAND_Y), 34, Look.red)
+		x += Look.width(Look.SEMIBOLD, choose, 34) + 48
+		Look.key(self, "EXIT", Vector2(x, HAND_Y))
+		Look.line(self, Look.SEMIBOLD, label, Vector2(x + edge + 12, HAND_Y), 34, Look.letters)
+	else:
+		Look.hands(self, HAND_Y, choose + "      " + pick, 34)
 
 
 func _draw_table() -> void:

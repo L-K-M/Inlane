@@ -22,6 +22,7 @@ enum { PLAY, BACK, FAVOURITE, MAKER, DECADE }
 
 var art: Art
 var game: Game
+var peers := {}
 var amount := 0.0
 var choice := 0
 var version_at := 0
@@ -135,10 +136,11 @@ func choices() -> Array[Dictionary]:
 	else:
 		list.append({"id": PLAY, "row": 0, "lines": ["PLAY"], "version": _playable[version_at]})
 	list.append({"id": FAVOURITE, "row": 1, "lines": ["Remove favourite" if game.favourite else "Add to favourites"]})
-	if game.maker:
-		list.append({"id": MAKER, "row": 1, "lines": ["More by " + game.maker]})
-	if game.year:
-		list.append({"id": DECADE, "row": 1, "lines": ["More from the " + Views.decade_name(game)]})
+	var related: Dictionary = peers.get(game.id, {})
+	if Views.MAKERS in related:
+		list.append({"id": MAKER, "row": 1, "lines": ["Next by " + game.maker]})
+	if Views.DECADES in related:
+		list.append({"id": DECADE, "row": 1, "lines": ["Next from the " + Views.decade_name(game)]})
 	return list
 
 
@@ -325,7 +327,13 @@ func _draw_buttons(fade: float) -> void:
 		else:
 			var text: String = list[i].lines[0]
 			var room := box.size.x - 24
-			text = Look.clipped(Look.SEMIBOLD, text, room, 32)
+			if Look.width(Look.SEMIBOLD, text, 32) > room:
+				if list[i].id == MAKER:
+					text = "Same maker"
+				elif list[i].id == DECADE:
+					text = "Same decade"
+				else:
+					text = Look.clipped(Look.SEMIBOLD, text, room, 32)
 			Look.line(self, Look.SEMIBOLD, text, Vector2(box.position.x + 12, box.get_center().y), Look.fitted(Look.SEMIBOLD, text, room, 40, 32), Color(Look.on_choice(i == choice), fade), HORIZONTAL_ALIGNMENT_CENTER, room)
 	if _playable.is_empty():
 		Look.alarm(self, refusal, PLAY_ROW.position, PLAY_ROW.size.x, fade)

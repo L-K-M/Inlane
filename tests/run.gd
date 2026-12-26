@@ -63,6 +63,7 @@ func _run() -> void:
 	_tiltburst()
 	_controller()
 	_sparse()
+	_related()
 	await _app()
 	await _playing()
 	await _dressing_up()
@@ -652,13 +653,13 @@ func _app() -> void:
 	same(app.wall.current().title, "Table 3", "still on the same table")
 	app.act("right")
 	app.act("start")
-	same([app.view, app.wall.current().title, app.sheet.is_open()], [Views.MAKERS, "Table 3", false], "more by the maker")
+	same([app.view, app.wall.current().title, app.sheet.is_open()], [Views.MAKERS, "Table 4", false], "next by the maker")
 	app.act("start")
 	for i in 7:
 		app.act("right")
 	same(app.sheet.choice, 3, "stops at the last choice")
 	app.act("start")
-	same([app.view, app.wall.sections[app.wall.section()].name], [Views.DECADES, "1970s"], "more from the decade")
+	same([app.view, app.wall.sections[app.wall.section()].name], [Views.DECADES, "1980s"], "next from the decade")
 	var fresh := _open()
 	Store.new(path).apply(fresh.games)
 	check(_game(fresh, "Table 3").favourite and _game(fresh, "The Addams Family").favourite, "favourites are kept")
@@ -982,7 +983,7 @@ func _playing() -> void:
 	app.act("start")
 	same([app.sheet.version_at, app.sheet.choice], [1, 0], "opens on the version played last")
 	app.act("down")
-	same(app.sheet.choices()[app.sheet.choice].lines[0], "More by Gottlieb", "down goes to the choice below")
+	same(app.sheet.choices()[app.sheet.choice].lines[0], "Next by Gottlieb", "down goes to the choice below")
 	app.act("up")
 	same(app.sheet.choice, 0, "and up again")
 	app.act("up")
@@ -1478,3 +1479,92 @@ func _sparse() -> void:
 	check(app._next == null and not app.is_resting(), "no eligible art leaves the wall")
 	app.free()
 	art.free()
+
+func _related() -> void:
+	var games: Array[Game] = []
+	for i in 4:
+		var game := Game.new()
+		game.id = "id%d" % i
+		game.title = ["Fish Tales", "Getaway", "Twin", "Twin"][i]
+		game.sort_key = game.title
+		game.year = 1992 + i
+		game.maker = "Williams"
+		game.versions = [{"engine": "Test", "note": "", "section": "Test"}]
+		games.append(game)
+		var peers := Views.peers(games)
+		if i == 0:
+			same(peers, {}, "no promise for a sole maker or sole table in a decade")
+		else:
+			same([peers[game.id][Views.MAKERS], peers[game.id][Views.DECADES]], ["id0", "id0"], "wrap at %d peers" % games.size())
+			same(peers[games[i - 1].id][Views.MAKERS], game.id, "different years are distinct")
+	games[1].maker = "wILLIAMS"
+	games[2].maker = "Independent"
+	games[3].maker = ""
+	var fish := games[0]
+	fish.favourite = true
+	fish.last_played = 10
+	games[1].rating = 9
+	games[1].rating_source = "IPDB"
+	var app := App.new()
+	app.library = Library.new()
+	app.library.games = games
+	app.can_play = true
+	app.art = Art.new()
+	app.store = Store.new(folder.path_join("related.cfg"))
+	root.add_child(app)
+	for section in ["Favourites", "Recently played"]:
+		app.show_view(Views.MINE, fish, section)
+		for action in ["start", "right", "right", "start"]:
+			app.act(action)
+		same([app.view, app.wall.current(), app.console.back], [Views.MAKERS, games[1], "My tables"], "exact peer within Others")
+		for action in ["start", "right", "right", "right", "start", "left", "start", "exit"]:
+			app.act(action)
+		app.pull(0.5)
+		app.act("exit")
+		app.wake()
+		app.act("exit")
+		same([app.view, app.wall.current(), app.wall.sections[app.wall.section()].name], [Views.MINE, fish, section], "nested jump and cancelled pull restore the exact occurrence")
+		app.act("exit")
+		check(app.leaving.visible, "second Exit opens Cabinet")
+		app.act("exit")
+	app.show_view(Views.MINE, fish, "Favourites")
+	for action in ["start", "right", "right", "start", "left", "start", "right", "start", "exit", "exit"]:
+		app.act(action)
+	same([fish.favourite, app.wall.current(), app.wall.sections[app.wall.section()].name], [false, fish, "Recently played"], "deleted occurrence falls back to ID")
+	app.show_view(Views.RATINGS, fish)
+	for action in ["start", "right", "right", "start", "exit"]:
+		app.act(action)
+	same(app.wall.current(), fish, "Ratings return is not a reorder")
+	for action in ["start", "right", "right", "start", "launch"]:
+		app.act(action)
+	check(not app._return and app.wall.current() == games[1], "deliberate Ratings reorder clears return and starts at top")
+	app.show_view(Views.LETTERS, games[2])
+	app.act("start")
+	check(not app.sheet.choices().any(func(c): return c.id == Sheet.MAKER), "a singleton has no maker command")
+	app.act("right")
+	app.act("right")
+	app.act("start")
+	app.library.games = games.slice(0, 2)
+	app.act("exit")
+	same(app.wall.current(), fish, "removed machine falls back to first cell")
+	for action in ["start", "right", "right", "start", "start", "start"]:
+		app.act(action)
+	app.played(app.sheet.game.versions[0], 45)
+	app.act("exit")
+	check(not app._return.is_empty(), "play preserves a return")
+	app.pull(0.8)
+	app.shoot(0.8)
+	app.act("exit")
+	check(not app._return and not app.leaving.visible, "landing consumes Exit and clears the return")
+	for action in ["start", "right", "right", "start", "start"]:
+		app.act(action)
+	app.sheet.idle = true
+	app.take()
+	check(not app._return, "taking the idle machine clears the return")
+	for action in ["right", "right", "start"]:
+		app.act(action)
+	app.library.games.clear()
+	app.act("exit")
+	check(app.problem and not app.wall.visible and not app.console.visible, "empty library on restoration")
+	app.art.free()
+	app.free()

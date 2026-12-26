@@ -382,6 +382,8 @@ func _end_rest(keep: bool) -> void:
 ## Everything a player does comes through here, after worn contacts and small movements have
 ## been filtered out. The first touch after a rest only ends it.
 func _act(action: String) -> bool:
+	if _launch_at >= 0 and action != "launch":
+		_forget_launch()
 	_idle.touch(Time.get_ticks_msec() / 1000.0)
 	if app.is_resting() or glass.asleep:
 		_end_rest(action == "start" and not glass.asleep)
