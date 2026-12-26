@@ -1617,6 +1617,7 @@ func _reading_and_saves() -> void:
 	check(not _game(reloaded, "Table 1").favourite and _game(reloaded, "Table 2").favourite, "no ghost after restart")
 	var sheet := Sheet.new()
 	one.title = "Farside Speedway and the Lost Machines of the Northern Coast Special Edition"
+	one.seconds = 3725
 	one.scores = [{"name": "É".repeat(100), "score": 987654321012345}]
 	for i in 3:
 		one.versions.append(one.versions[0].merged({"engine": "Program " + str(i)}, true))
@@ -1628,17 +1629,29 @@ func _reading_and_saves() -> void:
 		sheet.large_print = large
 		sheet.read_details("Unabridged section")
 		var text := ""
+		for rows in sheet.details._print:
+			check(not rows.is_empty() and not rows[-1].heading, "headings stay with the first line")
+			for line in rows:
+				check(line.y + line.size / 2.0 < 1660, "Details text clears footer")
+				check(Look.width(line.face, line.text, line.size) <= 960, "painted line fits its own typeface")
 		for page in sheet.details.pages:
 			for row in page:
 				text += row + " "
 				check(Look.width(Look.MEDIUM, row, sheet.details.scale * 42) <= 960, "measured Details row")
 		check("Edition" in text and "Unabridged section" in text and "End of note." in text and "Program 2" in text and "987,654,321,012,345" in text, "all overflow text and scores")
+		check("1 hr 2 min" in text and "High scores" in text and "Player note" in text, "spoken page has time and headings")
 		sheet.details.step(1000)
 		check(sheet.details.page > 0 and sheet.details.page == sheet.details.pages.size() - 1, "last page clamps")
 		sheet.details.step(-1000)
 		same(sheet.details.page, 0, "first page clamps")
 		sheet.read_details("")
 		same([sheet.choice, sheet.version_at], [1, 3], "retains action and version")
+	one.scores = [{"name": "ACE", "score": 2100}, {"name": "", "score": 0}]
+	one.seconds = 0
+	sheet.details.prepare(one, "", "", "", "", false)
+	var single := " ".join(sheet.details.pages[0])
+	check("ACE 2,100" in single and "Recorded time" not in single and "Player note" not in single, "score reads in order and missing fields stay absent")
+	same(sheet.details._print[0][-1].score, "2,100", "short score is right aligned with initials")
 	sheet.ask = func(_version): return "Game starter stopped. Restart Inlane."
 	sheet.choice = 0
 	sheet.revalidate()
