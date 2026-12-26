@@ -10,6 +10,7 @@ Inlane is a menu for virtual pinball cabinets. It shows all your tables as a wal
 
 - **One entry per machine.** If a table exists in Visual Pinball, Pinball Arcade and Pinball FX3, it is still one table with one PLAY. Tilt changes the program.
 - **Find a table** by favourite, recent play, title, decade, maker or rating. Or pull the plunger to pick one from the lit group. Release to land on the table.
+- **Jump to arcade games** with one left Tilt from the first section of **My tables**. This shortcut appears on mixed cabinets. The games also keep their usual places in favourites and play history.
 - **Follow a maker or decade.** Open a table and choose **Next by** or **Next from** to visit another machine. Press Exit on the wall to return to the exact place you started.
 - **Keep your PinballX setup.** Inlane reads the settings, lists, artwork and play history. It saves your changes separately.
 

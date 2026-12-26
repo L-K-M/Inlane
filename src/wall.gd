@@ -291,7 +291,7 @@ func _draw_lights() -> void:
 		if y < -HEADING or y > size.y + HEADING:
 			continue
 		var room := size.x - MARGIN * 2
-		var count := "%d table%s" % [heading.count, "" if heading.count == 1 else "s"]
+		var count := "%d %s%s" % [heading.count, sections[number].get("unit", "table"), "" if heading.count == 1 else "s"]
 		var beside := room - Look.width(Look.MEDIUM, count, 40) - 32
 		Look.line(_lights, Look.lamp(), heading.name, Vector2(MARGIN, y), Look.fitted(Look.lamp(), heading.name, beside, 68, 30), Color(Look.LIT if number == section() else Look.TEXT, _lamps()), HORIZONTAL_ALIGNMENT_LEFT, beside)
 		Look.line(_lights, Look.MEDIUM, count, Vector2(MARGIN, y), 40, Color(Look.QUIET, _lamps()), HORIZONTAL_ALIGNMENT_RIGHT, room)

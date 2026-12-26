@@ -7,6 +7,7 @@ const Library := preload("res://src/library.gd")
 const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Ratings"]
 enum { MINE, LETTERS, DECADES, MAKERS, RATINGS }
 const FAVOURITES := "Favourites"
+const ARCADE := "Arcade games"
 const RECENT := 12
 ## Smaller makers share a section at the end.
 const SMALLEST_MAKER := 4
@@ -61,6 +62,11 @@ static func _mine(games: Array[Game]) -> Array[Dictionary]:
 		_section("Played earlier", played.slice(RECENT)),
 		_section("Never played", games.filter(func(game): return game.last_played == 0)),
 	]
+	# Like Favourites, this is a shortcut to the very same machines. On a
+	# mixed cabinet one left Tilt from the first section wraps straight here.
+	var arcade := games.filter(func(game): return game.kind == "arcade game")
+	if not arcade.is_empty() and arcade.size() < games.size():
+		sections.append({"name": ARCADE, "games": arcade, "unit": "game"})
 	return sections.filter(func(section): return not section.games.is_empty())
 
 

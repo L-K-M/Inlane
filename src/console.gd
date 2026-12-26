@@ -99,7 +99,8 @@ func _draw() -> void:
 		_draw_table()
 	_draw_sections()
 	_draw_views()
-	var choose := "FLIPPERS CHOOSE A GAME" if _game and _game.kind == "arcade game" else "FLIPPERS CHOOSE A TABLE"
+	var arcade := _game and _game.kind == "arcade game"
+	var choose := "FLIPPERS CHOOSE A GAME" if arcade else "FLIPPERS CHOOSE A TABLE"
 	var pick := "PULL TO PICK ONE" if has_plunger else "HOLD LAUNCH TO PICK ONE"
 	if back:
 		var label := "Back to " + back
@@ -111,6 +112,9 @@ func _draw() -> void:
 		x += Look.width(Look.SEMIBOLD, choose, 34) + 48
 		Look.key(self, "EXIT", Vector2(x, HAND_Y))
 		Look.line(self, Look.SEMIBOLD, label, Vector2(x + edge + 12, HAND_Y), 34, Look.letters)
+	elif arcade:
+		# The plunger only picks pinball tables.
+		Look.hands(self, HAND_Y, choose, 34)
 	else:
 		Look.hands(self, HAND_Y, choose + "      " + pick, 34)
 

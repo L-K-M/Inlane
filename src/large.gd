@@ -60,6 +60,8 @@ static func wall(on) -> void:
 	var last := "Pull to pick one" if on.has_plunger else "Hold Launch to pick one"
 	if on.back:
 		last = "Exit   Back to " + on.back
+	elif game.kind == "arcade game":
+		return
 	_text(on, last, 1720, 140, 68, 64, 1, Look.red)
 
 
