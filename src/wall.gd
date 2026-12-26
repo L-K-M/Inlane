@@ -333,6 +333,9 @@ func _draw_tile(at: int, glow: float) -> void:
 	if picture:
 		draw_texture_rect(picture, box, false, Color(light, light, light, lamps))
 	var words := Rect2(box.position + Vector2(8, 0) * scale, box.size - Vector2(16, 0) * scale)
+	if not picture and not mark and art.is_bare(game):
+		_draw_print(game, box, scale, light)
+		words = Rect2(box.position + Vector2(20, 128) * scale, Vector2(204, 184) * scale)
 	if picture:
 		words = Rect2(words.position.x, box.end.y - 162 * scale, words.size.x, 152 * scale)
 	if mark:
@@ -354,6 +357,20 @@ func _draw_tile(at: int, glow: float) -> void:
 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
 		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65 * lamps))
 		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale, Color(Look.STAR, lamps))
+
+
+## Without any artwork a tile is set in type, like the glass of an early machine. The name follows
+## in the middle, as on a tile that is still loading.
+func _draw_print(game: Game, box: Rect2, scale: float, light: float) -> void:
+	var tint := Color.from_hsv(Art.ink(game), 0.35, 0.62 * light, _lamps())
+	draw_rect(box.grow(-10 * scale), Color(tint, tint.a * 0.5), false, 2 * scale)
+	var room := box.size.x - 40 * scale
+	var left := box.position.x + 20 * scale
+	if game.year:
+		Look.line(self, Look.lamp(), str(game.year), Vector2(left, box.position.y + 98 * scale), roundi(68 * scale), tint, HORIZONTAL_ALIGNMENT_CENTER, room)
+	if game.maker:
+		var points := Look.fitted(Look.MEDIUM, game.maker, room, roundi(30 * scale), roundi(24 * scale))
+		Look.line(self, Look.MEDIUM, Look.clipped(Look.MEDIUM, game.maker, room, points), Vector2(left, box.end.y - 40 * scale), points, Color(Look.QUIET, _lamps()), HORIZONTAL_ALIGNMENT_CENTER, room)
 
 
 ## In Ratings the score is what you compare. The heading says where it comes from.

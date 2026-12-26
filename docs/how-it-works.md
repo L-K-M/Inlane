@@ -130,7 +130,7 @@ Inlane sounds like the parts of an old machine: three chimes for the sections, a
 
 Prepared pictures are in `%APPDATA%\Inlane\pictures`. Inlane compares them with PinballX's Media folder at every start and prepares what is new. `Inlane.exe --headless -- --prepare` does the same without a window. A picture wins over a video. If a table has only a video, ffmpeg takes a typical frame out of it. If a table has no artwork of its own, a picture of the same machine from another PinballX folder is used.
 
-Inlane also checks alternate names in `data/corrections.json`, Visual Pinball's matching `.directb2s` files and the menu icons and backgrounds inside PSP disc images. If only the backglass is available, a crop of it appears on the wall. Missing or empty cached pictures are rebuilt. The preparation report lists tables with no artwork and counts ratings by source.
+Inlane also checks alternate names in `data/corrections.json`, Visual Pinball's matching `.directb2s` files and the menu icons and backgrounds inside PSP disc images. If only the backglass is available, a crop of it appears on the wall. A table without any artwork is set in type: its year, name and maker on a dark colour that all tables of this maker share. Missing or empty cached pictures are rebuilt. The preparation report lists tables with no artwork and counts ratings by source.
 
 Playfield and backglass pictures are of very different brightness. Inlane draws the dark ones brighter, as far as their brightest parts allow, and leaves the files as they are. Behind a logo without a playfield picture is a panel in the logo's main colour.
 
@@ -145,6 +145,7 @@ godot --headless --path . -- --prepare --pinballx "$LIB" --pictures "$ART"
 godot --headless --path . -s tests/run.gd                          # tests
 godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
 godot --headless --path . -s tests/idle.gd                         # when other tables are shown
+godot --headless --path . -s tests/tiles.gd                        # tiles without artwork
 godot --headless --path . -s tests/settings.gd                     # the owner's settings
 godot --headless --path . -s tests/sound.gd                        # what sounds when, and how loud
 godot --headless --path . -s tests/notes.gd                        # the owner's notes
