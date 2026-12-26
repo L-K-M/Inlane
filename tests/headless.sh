@@ -6,7 +6,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 GODOT=${GODOT:-godot}
 LIMIT=${LIMIT:-120}
-SUITES=(run plunger idle settings sound notes)
+# A suite that needs neither a screen nor a folder says so with the command at its top.
+SUITES=($(grep -lE '^## .*godot --headless .*-s tests/[a-z_]+\.gd$' tests/*.gd | sed 's|.*/||; s|\.gd$||'))
 # These lines belong to tests that hand in something broken on purpose.
 EXPECTED='notes.cfg: the note for'
 logs=$(mktemp -d "${TMPDIR:-/tmp}/inlane-headless.XXXXXX")
@@ -26,6 +27,7 @@ for suite in "${SUITES[@]}"; do
 done
 wait
 failed=0
+[ ${#SUITES[@]} -ge 6 ] || { echo "FAIL only ${#SUITES[@]} suites found"; failed=1; }
 for suite in "${SUITES[@]}"; do
 	code=$(cat "$logs/$suite.code")
 	result=$(grep -E "^[0-9]+ checks, [0-9]+ failures$" "$logs/$suite" || true)
