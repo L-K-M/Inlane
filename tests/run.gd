@@ -1045,6 +1045,38 @@ func _playing() -> void:
 	art.free()
 
 
+## Somebody walks away from an open menu. It must not stay on the screen all night.
+func _left_open(app: App) -> void:
+	var asked := []
+	app.shutdown.connect(func(): asked.append("shutdown"))
+	app.leave.connect(func(): asked.append("leave"))
+	app.act("launch")
+	same([app.sheet.reading, app.may_rest()], [true, true], "Details give way")
+	app.show_off()
+	check(not app.sheet.reading, "and close, so that the next table can be seen")
+	for i in 200:
+		await process_frame
+	check(app.is_resting(), "another table after Details")
+	app.wake()
+	for page in [Leave.CABINET, Leave.OPTIONS, Leave.CONFIRM]:
+		app.leaving.open(page)
+		check(app.may_rest(), "a menu gives way")
+		app.show_off()
+		check(not app.leaving.visible, "and closes")
+		app.wake()
+		app.leaving.open(page)
+		app.sleep()
+		check(not app.leaving.visible, "also when everything goes dark")
+		app.wake()
+	same(asked, [], "without doing anything")
+	app.leaving.open()
+	app.leaving.waiting = true
+	check(not app.may_rest(), "but PinballX or the shutdown is on its way")
+	app.leaving.visible = false
+	app.leaving.waiting = false
+	app.act("start")
+
+
 func _dressing_up() -> void:
 	var art := Art.new()
 	art.folder = folder.path_join("parade")
@@ -1093,44 +1125,13 @@ func _dressing_up() -> void:
 	var shown := app.sheet.game
 	app.take()
 	same([app.sheet.is_open(), app.sheet.idle, app.wall.current(), app.sheet.busy], [true, false, shown, ""], "Start keeps the table and does not play yet")
+	await _left_open(app)
 	app.act("exit")
 	app.act("start")
 	check(not app.sheet.idle, "a table opened later is an ordinary one")
-	await _left_open(app)
 	app.free()
 	root.remove_child(art)
 	art.free()
-
-
-## Somebody walks away from an open menu. It must not stay on the screen all night.
-func _left_open(app: App) -> void:
-	var asked := []
-	app.shutdown.connect(func(): asked.append("shutdown"))
-	app.leave.connect(func(): asked.append("leave"))
-	app.act("launch")
-	same([app.sheet.reading, app.may_rest()], [true, true], "Details give way")
-	app.show_off()
-	check(not app.sheet.reading, "and close, so that the next table can be seen")
-	for i in 200:
-		await process_frame
-	check(app.is_resting(), "another table after Details")
-	app.wake()
-	for page in [Leave.CABINET, Leave.OPTIONS, Leave.CONFIRM]:
-		app.leaving.open(page)
-		check(app.may_rest(), "a menu gives way")
-		app.show_off()
-		check(not app.leaving.visible, "and closes")
-		app.wake()
-		app.leaving.open(page)
-		app.sleep()
-		check(not app.leaving.visible, "also when everything goes dark")
-		app.wake()
-	same(asked, [], "without doing anything")
-	app.leaving.open()
-	app.leaving.waiting = true
-	check(not app.may_rest(), "but PinballX or the shutdown is on its way")
-	app.leaving.visible = false
-	app.leaving.waiting = false
 
 
 ## The plunger picks a table: a favourite, one that was played before, or a new one.
