@@ -110,7 +110,11 @@ func _dates() -> void:
 	same(american, european, "both ways to write a date")
 	same(Library.parse_date("12/24/2026 12:05:00 AM"), Library.parse_date("24/12/2026 00:05:00"), "midnight")
 	same(Library.parse_date("16/01/2021 21:02:40") > 0, true, "day above twelve")
-	for bad in ["", "x", "1/2 3", "99/99/2020 1:00", "1/2/2020"]:
+	for text in ["25.12.2025 14:30:12", "25. 12. 2025 14:30", "25-12-2025 14:30:12", "2025-12-25 14:30:12", "2025/12/25 14:30",
+			"12/25/2025 14:30:12", "25/12/2025 2:30:12 PM", "12/25/2025 2:30:12\u202fPM", "25/12/2025 2:30 p.m.", "25.12.25 14:30"]:
+		same(Library.parse_date(text), Library.parse_date("12/25/2025 2:30:00 PM"), "the same moment as " + text)
+	same(Library.parse_date("3/4/2020 9:51:21 AM"), Library.parse_date("04.03.2020 09:51"), "AM and PM put the month first")
+	for bad in ["", "x", "1/2 3", "99/99/2020 1:00", "1/2/2020", "25.13.2025 14:30", "never"]:
 		same(Library.parse_date(bad), 0, "no date in '%s'" % bad)
 
 

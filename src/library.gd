@@ -44,6 +44,7 @@ var _game := RegEx.create_from_string("(?s)<game name=\"([^\"]*)\"[^>]*>(.*?)</g
 var _comment := RegEx.create_from_string("(?s)<!--.*?-->")
 var _unsafe := RegEx.create_from_string("[^A-Za-z0-9_]")
 var _by_key := {}
+static var _date := RegEx.create_from_string("(?i)^\\D*(\\d+)\\D+(\\d+)\\D+(\\d+)\\D+(\\d+):(\\d+)(?::\\d+)?\\W*([ap]?)")
 
 
 func open(folder: String, extra_ratings := Ratings.EXTRA) -> bool:
@@ -211,27 +212,36 @@ static func scores(record: Dictionary) -> Array[Dictionary]:
 	return list
 
 
-## The history has American dates with AM and PM, and day-first dates with a
-## 24-hour clock, depending on how Windows was set up at the time.
+## PinballX writes dates the way Windows was set up at the time, and one history can have several
+## ways: 12/25/2025 2:30 PM, 25/12/2025 14:30, 25.12.2025 14:30 or 2025-12-25 14:30. With AM or PM
+## the month comes first, otherwise the day, unless only the other order makes a date.
 static func parse_date(text: String) -> int:
-	var parts := text.strip_edges().split(" ", false)
-	if parts.size() < 2:
+	var found := _date.search(text)
+	if not found:
 		return 0
-	var day := parts[0].split("/")
-	var clock := parts[1].split(":")
-	if day.size() != 3 or clock.size() < 2:
-		return 0
-	var american := parts.size() > 2
-	var hour := clock[0].to_int()
-	if american:
-		hour = hour % 12 + (12 if parts[2].to_upper() == "PM" else 0)
-	var month := day[0 if american else 1].to_int()
-	var date := day[1 if american else 0].to_int()
-	if month < 1 or month > 12 or date < 1 or date > 31:
+	var number := func(at: int) -> int: return found.get_string(at).to_int()
+	var half := found.get_string(6).to_lower()
+	var year: int = number.call(3)
+	var month: int = number.call(1 if half else 2)
+	var day: int = number.call(2 if half else 1)
+	if number.call(1) > 31:
+		year = number.call(1)
+		month = number.call(2)
+		day = number.call(3)
+	elif month > 12 and day <= 12:
+		var swap := month
+		month = day
+		day = swap
+	if year < 100:
+		year += 2000
+	var hour: int = number.call(4)
+	if half:
+		hour = hour % 12 + (12 if half == "p" else 0)
+	if month < 1 or month > 12 or day < 1 or day > 31:
 		return 0
 	return Time.get_unix_time_from_datetime_dict({
-		"year": day[2].to_int(), "month": month, "day": date,
-		"hour": hour, "minute": clock[1].to_int(), "second": 0,
+		"year": year, "month": month, "day": day,
+		"hour": hour, "minute": number.call(5), "second": 0,
 	})
 
 
