@@ -1,6 +1,7 @@
 extends SceneTree
 ## Both Tilt buttons at once: godot --headless --path . -s tests/tilt.gd
 
+const Access := preload("res://src/access.gd")
 const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
 const Game := preload("res://src/game.gd")
@@ -101,6 +102,21 @@ func _run() -> void:
 	app.let_go()
 	app.act("exit")
 	_pass(1.0)
+
+	var access := Access.new()
+	access.app = app
+	_press(-1)
+	_press(1)
+	_pass(1.2)
+	_same(access._layer(), "tilt", "screen readers hear of it")
+	app.pull(0.9)
+	_pass(0.5)
+	_same([app.tilted, glass.tilted, app.is_pulled(), app.wall.dusk], [false, false, true, App.AIMING], "a pull ends it and keeps its own light")
+	_same(access._layer(), "pull", "and offers the shots")
+	access.free()
+	app.pull(0.0)
+	_pass(1.0)
+	_same(app.wall.dusk, 1.0, "and gives the light back")
 	_press(-1)
 	_press(1)
 	_pass(1.2)

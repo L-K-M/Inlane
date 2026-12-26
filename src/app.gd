@@ -316,6 +316,8 @@ func pull(at: float) -> void:
 	if at > 0.0 and not is_pulled():
 		_line_up_shots()
 		let_go()
+		# Ends a tilt, before the light goes where the pull needs it.
+		_shake(0.0)
 		dim(AIMING, 0.12)
 	elif at <= 0.0 and is_pulled():
 		dim(1.0, 0.24, AIMED)
