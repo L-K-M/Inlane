@@ -1652,6 +1652,16 @@ func _reading_and_saves() -> void:
 	var single := " ".join(sheet.details.pages[0])
 	check("ACE 2,100" in single and "Recorded time" not in single and "Player note" not in single, "score reads in order and missing fields stay absent")
 	same(sheet.details._print[0][-1].score, "2,100", "short score is right aligned with initials")
+	var plain := Game.new()
+	plain.title = "Orbit"
+	plain.maker = "Beacon"
+	for large in [false, true]:
+		# Leave room for a heading alone at the foot of the first page.
+		var note := "Ramp\n".repeat(7 if large else 21)
+		sheet.details.prepare(plain, "", "", note, "", large)
+		same(sheet.details.pages.size(), 2, "move the whole history group to page two")
+		same(sheet.details.pages[-1], PackedStringArray(["Play history", "Never played"]), "the spoken page keeps its heading")
+		check(sheet.details._print[-1][0].heading, "the first line on the new page is a printed heading")
 	sheet.ask = func(_version): return "Game starter stopped. Restart Inlane."
 	sheet.choice = 0
 	sheet.revalidate()
