@@ -23,6 +23,8 @@ const NOTE_ROWS := 3
 enum { PLAY, BACK, FAVOURITE, MAKER, DECADE }
 
 var reading := false
+## How far the score card has come up, 0 to 1.
+var _rise := 0.0
 var details := Details.new()
 var large_print := false
 var _choices: Array[Dictionary] = []
@@ -62,6 +64,7 @@ var still := false
 
 func open(new_game: Game, from: Rect2) -> void:
 	reading = false
+	_rise = 0.0
 	game = new_game
 	_from = from
 	_wanted = 1.0
@@ -108,7 +111,8 @@ func program() -> String:
 func read_details(section: String) -> void:
 	reading = not reading
 	if reading:
-		details.prepare(game, section, program(), advice, problem if problem else refusal, large_print)
+		var engine: String = "" if _playable.is_empty() else _playable[version_at].engine
+		details.prepare(game, section, program(), engine, advice, problem if problem else refusal, large_print)
 	queue_redraw()
 
 
@@ -259,6 +263,10 @@ func _process(delta: float) -> void:
 	if amount != _wanted:
 		amount = move_toward(amount, _wanted, delta / 0.12 if still else delta * 4.5)
 		queue_redraw()
+	var rise := 1.0 if reading else 0.0
+	if _rise != rise:
+		_rise = rise if still or large_print else move_toward(_rise, rise, delta / 0.2)
+		queue_redraw()
 	if _coming:
 		_veil = move_toward(_veil, 1.0, delta / (0.3 if still else 0.25))
 		if _veil == 1.0:
@@ -272,7 +280,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if reading:
+	if reading and large_print and _rise == 1.0:
 		modulate.a = 1.0
 		details.draw(self)
 		return
@@ -305,6 +313,10 @@ func _draw() -> void:
 	var fade := clampf(grown * 3.0 - 2.0, 0.0, 1.0)
 	if fade > 0.0:
 		_draw_apron(fade, small != null or large != null)
+	if _rise > 0.0:
+		draw_set_transform(Vector2(0, pow(1.0 - _rise, 3.0) * (size.y - details.top())))
+		details.draw(self)
+		draw_set_transform(Vector2.ZERO)
 	if _veil > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(Look.BACK, _veil))
 

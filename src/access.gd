@@ -115,7 +115,7 @@ func sync() -> void:
 	match _surface:
 		"details":
 			single = "Details. " + sheet.details.position()
-			description = " ".join(sheet.details.pages[sheet.details.page]) + ". Exit to the table."
+			description = sheet.details.spoken() + "\nExit to the table."
 		"busy":
 			message = sheet.busy + " " + sheet.game.title + ". " + sheet.patience
 		"waiting":
