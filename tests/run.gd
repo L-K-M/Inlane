@@ -536,9 +536,9 @@ func _preparing() -> void:
 	var late := WorkerThreadPool.add_task(func(): OS.delay_msec(40))
 	prepare._tasks.append(late)
 	prepare.stop_soon()
-	same([prepare.is_running(), prepare._retiring.size()], [false, 1], "a stop in a hurry leaves the job to finish on its own")
+	same([prepare.is_running(), prepare.has_retiring()], [false, true], "a stop in a hurry leaves the job to finish on its own")
 	prepare.settle()
-	same(prepare._retiring.size(), 0, "and the next preparation waits for it")
+	same(prepare.has_retiring(), false, "and the next preparation waits for it")
 	same(_fingerprint(), before, "PinballX's files are untouched")
 
 

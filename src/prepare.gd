@@ -108,6 +108,10 @@ func is_running() -> bool:
 	return not _tasks.is_empty()
 
 
+func has_retiring() -> bool:
+	return not _retiring.is_empty()
+
+
 func stop_soon() -> void:
 	if _tasks.is_empty():
 		return

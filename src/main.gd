@@ -84,6 +84,7 @@ var _launch_at := -1
 var _shift_flippers := true
 var _shown := ""
 var _planning := -1
+var _prepare_again := false
 
 
 func _ready() -> void:
@@ -270,7 +271,10 @@ func _say_lit(rows: PackedStringArray) -> void:
 
 ## Comparing thousands of files takes a moment, so it happens on the side.
 func _start_preparing() -> void:
-	prepare.settle()
+	if prepare.has_retiring():
+		_prepare_again = true
+		return
+	_prepare_again = false
 	_planning = WorkerThreadPool.add_task(prepare.plan.bind(library.games), false, "Compare pictures")
 
 
@@ -359,6 +363,8 @@ func _process(_delta: float) -> void:
 	_hold_launch()
 	_read_clock()
 	_rest()
+	if _planning < 0 and _prepare_again and not _game_open and not prepare.has_retiring():
+		_start_preparing()
 	if _planning >= 0 and not _game_open and WorkerThreadPool.is_task_completed(_planning):
 		_finish_planning()
 		prepare.start()
