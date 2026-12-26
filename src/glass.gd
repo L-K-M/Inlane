@@ -51,10 +51,10 @@ func _process(delta: float) -> void:
 
 
 func _is_loaded() -> bool:
-	return (
-		art.texture(_game, "glass") != null
-		or (not art.may_have(_game, "glass") and (art.texture(_game, "logo") != null or not art.may_have(_game, "logo")))
-	)
+	for kind in ["glass", "logo", "full"]:
+		if art.may_have(_game, kind):
+			return art.texture(_game, kind) != null
+	return true
 
 
 func _draw() -> void:
@@ -72,6 +72,10 @@ func _draw() -> void:
 		if logo:
 			draw_rect(PICTURE, Color(art.panel(_game), _fade))
 			draw_texture_rect(logo, Look.placed(logo.get_size(), PICTURE.grow(-150), 2.0), false, Color(1, 1, 1, _fade))
+		elif not art.may_have(_game, "logo"):
+			var field := art.texture(_game, "full")
+			if field:
+				draw_texture_rect(field, Look.placed(field.get_size(), PICTURE, 2.0), false, Color(1, 1, 1, _fade))
 	_draw_facts()
 	draw_set_transform(Vector2.ZERO)
 
@@ -83,7 +87,7 @@ func _draw_facts() -> void:
 	var y := PICTURE.end.y + 128
 	_draw_title(y, room)
 	var lines := PackedStringArray()
-	var origin := ", ".join(Array([_game.origin(), _game.kind]).filter(func(part): return part != ""))
+	var origin := ", ".join(Array([_game.origin(), _game.kind, _game.rating_text()]).filter(func(part): return part != ""))
 	if origin:
 		lines.append(origin.left(1).to_upper() + origin.substr(1))
 	lines.append(_history())
@@ -110,7 +114,7 @@ func _draw_facts() -> void:
 
 ## Where a table has no artwork at all, its title takes that room.
 func _draw_title(y: float, room: float) -> void:
-	if art.may_have(_game, "glass") or art.may_have(_game, "logo"):
+	if art.may_have(_game, "glass") or art.may_have(_game, "logo") or art.may_have(_game, "full"):
 		var points := Look.fitted(Look.BOLD, _game.title, room, 150, 84)
 		Look.line(self, Look.BOLD, _game.title, Vector2(MARGIN, y), points, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room)
 		return

@@ -37,6 +37,15 @@
     "Original": "",
     "Alpha Denshi Co.": "Alpha Denshi"
   },
+  "picture_names": {
+    "Pinball Arcade FreeCamMod/Ghostbusters Premium": ["Ghostbusters (Stern 2016)"],
+    "Pinball Arcade FreeCamMod/Harley Davidson": ["Harley-Davidson", "Harley Davidson (Stern 1999)"],
+    "Pinball Arcade FreeCamMod/Ripleys": ["Ripleys Believe It Or Not", "Ripley's Believe It or Not! (Stern 2004)"],
+    "VPX/Joe Bar Team (Zedixair 2019)": ["Joe Bar Team image wheel"]
+  },
+  "shared_pictures": {
+    "startrekvengeancepremium-2013": "Star Trek"
+  },
   "ignored_pictures": [
     "AdvanceMAME/Table Images/exerion.png",
     "Pinball Arcade FreeCamMod/Table Videos/High Roller Casino.mp4",

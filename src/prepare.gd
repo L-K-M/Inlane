@@ -6,6 +6,7 @@ signal progressed(done: int, total: int)
 signal finished
 
 const Game := preload("res://src/game.gd")
+const Embedded := preload("res://src/embedded.gd")
 const Media := preload("res://src/media.gd")
 const Pictures := preload("res://src/pictures.gd")
 const Tiltburst := preload("res://src/tiltburst.gd")
@@ -79,9 +80,20 @@ func plan(games: Array[Game]) -> int:
 			var stamp := "%s|%d|%d" % [
 				source, FileAccess.get_modified_time(source), FileAccess.get_size(source)
 			]
-			if _index.get(key + ".from", "") != stamp:
+			if _index.get(key + ".from", "") != stamp or _missing_output(key, kind):
 				_jobs.append({"key": key, "kind": kind, "source": source, "stamp": stamp})
 	return _jobs.size()
+
+
+## A partial cache can still have an up-to-date index.
+func _missing_output(key: String, kind: String) -> bool:
+	if _index.get(key, "") != "ready":
+		return false
+	var base := folder.path_join(key.get_slice("/", 0))
+	for ending: String in FILES[kind]:
+		if not FileAccess.file_exists(base + ending) or FileAccess.get_size(base + ending) <= 0:
+			return true
+	return false
 
 
 func start() -> void:
@@ -143,6 +155,10 @@ func _work(worker: int) -> void:
 		var job := _jobs[at]
 		var result := _make(job, worker)
 		_lock.lock()
+		if result == "write_error":
+			# A full drive or a locked file can recover without a new source.
+			result = "failed"
+			job.stamp = ""
 		_index[job.key] = result
 		_index[job.key + ".from"] = job.stamp
 		if result == "failed":
@@ -155,6 +171,10 @@ func _make(job: Dictionary, worker: int) -> String:
 	var image: Image
 	if Media.is_film(job.source):
 		image = _frame(job.source, worker)
+	elif job.source.get_extension().to_lower() == "iso":
+		image = Embedded.psp(job.source, job.kind)
+	elif job.source.get_extension().to_lower() == "directb2s":
+		image = Embedded.backglass(job.source)
 	else:
 		image = Pictures.open(job.source)
 	if image == null:
@@ -167,13 +187,16 @@ func _make(job: Dictionary, worker: int) -> String:
 	match job.kind:
 		"table":
 			image = Pictures.upright(image)
-			_flat(Pictures.cover(image, Pictures.TILE)).save_jpg(base + ".tile.jpg", 0.9)
-			_flat(Pictures.contain(image, Pictures.FULL, 4.0)).save_jpg(base + ".full.jpg", 0.88)
+			if not _write(_flat(Pictures.cover(image, Pictures.TILE)), base + ".tile.jpg", 0.9):
+				return "write_error"
+			if not _write(_flat(Pictures.contain(image, Pictures.FULL, 4.0)), base + ".full.jpg", 0.88):
+				return "write_error"
 		"glass":
 			if Tiltburst.is_painting(job.source):
 				image = Pictures.figure(image)
 			image = Pictures.without_bars(_flat(image))
-			_flat(Pictures.contain(image, Pictures.GLASS, 2.0)).save_jpg(base + ".glass.jpg", 0.88)
+			if not _write(_flat(Pictures.contain(image, Pictures.GLASS, 2.0)), base + ".glass.jpg", 0.88):
+				return "write_error"
 		"logo":
 			image = Pictures.trimmed(image)
 			var dark := Pictures.brightness(image) < 0.2
@@ -182,8 +205,19 @@ func _make(job: Dictionary, worker: int) -> String:
 				var logo := Pictures.contain(image, box - Vector2i.ONE * 8, 2.0)
 				if dark:
 					logo = Pictures.edged(logo, 2 if size == "mark" else 4)
-				logo.save_webp("%s.%s.webp" % [base, size], true, 0.92)
+				if not _write(logo, "%s.%s.webp" % [base, size], 0.92):
+					return "write_error"
 	return "ready"
+
+
+## The wall can ask for the picture while the encoder is still writing it.
+static func _write(image: Image, path: String, quality: float) -> bool:
+	var temp := path + ".new"
+	var error := image.save_webp(temp, true, quality) if path.ends_with(".webp") else image.save_jpg(temp, quality)
+	if error == OK and DirAccess.rename_absolute(temp, path) == OK:
+		return true
+	DirAccess.remove_absolute(temp)
+	return false
 
 
 ## A table that left the lists takes its pictures along.

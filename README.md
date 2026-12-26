@@ -9,9 +9,11 @@ Inlane is a menu for virtual pinball cabinets. It shows all your tables as a wal
 </p>
 
 - **One entry per machine.** If a table exists in Visual Pinball, Pinball Arcade and Pinball FX3, it is still one table, with a Play button for each.
-- **Sorted the way you look for tables:** favourites and recently played, A to Z, decades, makers, or a surprise.
+- **Find a table** by favourite, recent play, title, decade, maker or rating. Or let Inlane surprise you.
 - **Works with your PinballX setup.** Inlane reads PinballX's settings, lists, artwork and play history, and never changes them.
 - **Starts and closes the games.** The Exit button always brings you back to the wall, even if a game hangs.
+
+Press Launch until **Ratings** lights up to start with the highest-rated table. Tilt jumps between score ranges. Inlane shows the source beside the score. IPDB rates the original machine. For tables without a matching IPDB rating, Inlane uses PinballX stars. Unrated tables come last.
 
 ## What you need
 

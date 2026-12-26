@@ -191,11 +191,13 @@ func _draw_apron(fade: float, has_picture: bool) -> void:
 	draw_set_transform(Vector2(0, (1.0 - fade) * 60.0))
 	draw_texture_rect(_shade, Rect2(0, APRON - 170, size.x, 170), false, Color(1, 1, 1, fade))
 	draw_rect(Rect2(0, APRON, size.x, size.y - APRON + 60), Color(Look.BACK, fade))
-	var logo := art.texture(game, "logo")
-	if logo and not has_picture:
-		draw_texture_rect(logo, Look.placed(logo.get_size(), LOGO, 2.0), false, Color(1, 1, 1, fade))
-	elif not has_picture and not art.may_have(game, "tile") and not art.may_have(game, "logo"):
-		Look.line(self, Look.MEDIUM, "No picture of this table", Vector2(0, LOGO.get_center().y), 46, Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if not has_picture:
+		var size_ := "logo" if art.may_have(game, "logo") else "glass"
+		var picture := art.texture(game, size_)
+		if picture:
+			draw_texture_rect(picture, Look.placed(picture.get_size(), LOGO, 2.0), false, Color(1, 1, 1, fade))
+		elif not art.may_have(game, "tile") and not art.may_have(game, "full") and not art.may_have(game, size_):
+			Look.line(self, Look.MEDIUM, "No picture of this table", Vector2(0, LOGO.get_center().y), 46, Color(Look.QUIET, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var failed := problem != "" and busy.is_empty()
 	var room := size.x - MARGIN * 2
 	# The title makes way for a second row.

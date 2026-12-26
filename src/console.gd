@@ -1,6 +1,6 @@
 extends Control
 ## The strip nearest to the player: which table is lit, and below it the two
-## ways to get around, by section and by the five lanes that rearrange the wall.
+## ways to get around, by section and by the lanes that rearrange the wall.
 
 const Game := preload("res://src/game.gd")
 const Look := preload("res://src/look.gd")
@@ -144,14 +144,15 @@ func _draw() -> void:
 
 
 func _draw_lanes() -> void:
+	const POINTS := 34
 	var words := 0.0
 	for name in Views.NAMES:
-		words += Look.width(Look.SEMIBOLD, name, 38)
+		words += Look.width(Look.SEMIBOLD, name, POINTS)
 	var spare := (LANES.size.x - LANE_CAP - words) / Views.NAMES.size()
 	var x := LANES.position.x
 	draw_style_box(_lane(Look.RAIL, 3), Rect2(x - 3, LANES.position.y, 6, LANES.size.y))
 	for i in Views.NAMES.size():
-		var width := Look.width(Look.SEMIBOLD, Views.NAMES[i], 38) + spare
+		var width := Look.width(Look.SEMIBOLD, Views.NAMES[i], POINTS) + spare
 		var lane := Rect2(x, LANES.position.y, width, LANES.size.y)
 		x += width
 		draw_style_box(_lane(Look.RAIL, 3), Rect2(x - 3, LANES.position.y, 6, LANES.size.y))
@@ -159,6 +160,6 @@ func _draw_lanes() -> void:
 			draw_style_box(_lane(Look.CHOSEN, 14), lane.grow_individual(-11, -8, -11, -8))
 		Look.line(
 			self, Look.SEMIBOLD, Views.NAMES[i], Vector2(lane.position.x, lane.get_center().y),
-			38, Look.LIT if i == view else Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, width
+			POINTS, Look.LIT if i == view else Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, width
 		)
 	Look.cap(self, "Launch", Vector2(LANES.end.x - LANE_CAP / 2 + 12, LANES.get_center().y))

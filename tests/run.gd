@@ -3,6 +3,7 @@ extends SceneTree
 
 const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
+const Embedded := preload("res://src/embedded.gd")
 const Game := preload("res://src/game.gd")
 const Glass := preload("res://src/glass.gd")
 const History := preload("res://src/history.gd")
@@ -46,11 +47,13 @@ func _run() -> void:
 	_dates()
 	_reading()
 	_library()
+	_ratings()
 	_views()
 	_moving()
 	_turning()
 	_pictures()
 	_preparing()
+	await _other_pictures()
 	_launching()
 	_history()
 	_tiltburst()
@@ -166,7 +169,7 @@ func _library() -> void:
 
 func _open() -> Library:
 	var library := Library.new()
-	library.open(folder)
+	library.open(folder, "")
 	return library
 
 
@@ -177,9 +180,43 @@ func _game(library: Library, title: String) -> Game:
 	return null
 
 
+func _ratings() -> void:
+	_write("rated/Config/PinballX.ini", "[VisualPinball]\nEnabled=True\n")
+	_write("rated/Databases/Visual Pinball/Visual Pinball.xml",
+		_entry("A", "The Ace (Bally 1993)", "", "", "<rating>2</rating>")
+		+ _entry("B", "Bee (Williams 1990)", "", "", "<rating>4</rating>")
+		+ _entry("C", "Cat (Gottlieb 1975)", "", "", "<rating>3</rating>")
+		+ _entry("C2", "Cat (Gottlieb 1975)", "", "", "<rating>5</rating>")
+		+ _entry("D", "Dog (Stern 2014)", "", "", "<rating>-2</rating>")
+		+ _entry("E", "Eel (Stern 2014)", "", "", "<rating>6</rating>")
+		+ _entry("F", "Fox (Stern 2014)", "", "", "<rating>0</rating>")
+		+ _entry("G", "Goat (Williams 1992)", "", "", "<rating>5</rating>"))
+	_write("rated/Databases/IPDB List.txt",
+		"Ace|||Midway|||1993|||SS|||123|||7\r\nBee|||Bally|||1990|||SS|||456|||8.1\n"
+		+ "Dog|||Stern|||2013|||SS|||789|||9\nDog|||Zen Studios|||2014|||SS|||790|||9\n"
+		+ "Eel|||Stern|||2014|||SS|||791|||11\nFox|||Stern|||2014|||SS|||792|||7\n"
+		+ "Fox|||Stern|||2014|||SS|||793|||8\nbad row\n")
+	_write("extra.txt", "Ace|||Bally|||1993|||SS|||123|||8.4\n")
+	var library := Library.new()
+	library.open(folder.path_join("rated"), folder.path_join("extra.txt"))
+	same(_game(library, "The Ace").rating_text(), "IPDB 8.4/10", "more precise IPDB score for the same machine")
+	same(_game(library, "Bee").rating_text(), "IPDB 8.1/10", "IPDB precedes local stars")
+	same(_game(library, "Cat").rating_text(), "PinballX 8.0/10", "mean of rated versions on a ten-point scale")
+	for title in ["Dog", "Eel", "Fox"]:
+		same(_game(library, title).rating_text(), "", "no mismatched, out-of-range or ambiguous rating for " + title)
+	var original := library.games.duplicate()
+	var sections := Views.arrange(Views.RATINGS, library.games)
+	same(sections.map(func(s): return s.name), ["9–10", "8–8.9", "Unrated"], "ratings skip empty bands")
+	same(sections[1].games.map(func(g): return g.title), ["The Ace", "Bee", "Cat"], "highest decimal rating first")
+	same(sections[-1].games.map(func(g): return g.title), ["Dog", "Eel", "Fox"], "unrated remain alphabetical")
+	same(library.games, original, "ranking leaves the library in order")
+	library.open(folder.path_join("rated"), "")
+	same(_game(library, "The Ace").rating_text(), "IPDB 7.0/10", "PinballX list alone")
+
+
 func _views() -> void:
 	var library := _open()
-	for view in [Views.LETTERS, Views.DECADES, Views.MAKERS, Views.SURPRISE, Views.MINE]:
+	for view in Views.NAMES.size():
 		var seen := {}
 		var twice := 0
 		for section in Views.arrange(view, library.games):
@@ -376,6 +413,12 @@ func _preparing() -> void:
 	same(Image.load_from_file(base + ".tile.jpg").get_size(), Pictures.TILE, "tile written")
 	var again := Prepare.new(target, Media.new(folder, library.titles))
 	same(again.plan(library.games), 0, "nothing to do the second time")
+	DirAccess.remove_absolute(base + ".tile.jpg")
+	same(again.plan(library.games), 1, "a lost thumbnail is prepared again")
+	again.start()
+	while not again.poll():
+		OS.delay_msec(5)
+	check(FileAccess.file_exists(base + ".tile.jpg"), "lost thumbnail restored")
 	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", picture.save_png_to_buffer() + PackedByteArray([0]))
 	same(Prepare.new(target, Media.new(folder, library.titles)).plan(library.games), 1, "a changed picture is read again")
 	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", picture.save_png_to_buffer())
@@ -389,6 +432,73 @@ func _preparing() -> void:
 	same(Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles)).plan(library.games), 0, "progress survives a sudden end")
 	cut.stop()
 	same(_fingerprint(), before, "PinballX's files are untouched")
+
+
+func _other_pictures() -> void:
+	var library := _open()
+	var game := _game(library, "Gold Strike")
+	var photo := Image.create_empty(128, 72, false, Image.FORMAT_RGB8)
+	photo.fill(Color.YELLOW)
+	var bytes := photo.save_png_to_buffer()
+	var cache := folder.path_join("more")
+	var base := Prepare.file_id(game)
+	_write_bytes("more/" + base + ".glass.jpg", photo.save_jpg_to_buffer())
+	var art := Art.new()
+	art.folder = cache
+	root.add_child(art)
+	var detail := art.texture(game, "detail")
+	for i in 100:
+		if detail:
+			break
+		await process_frame
+		detail = art.texture(game, "detail")
+	check(detail != null and detail.get_size() == Vector2(Pictures.TILE), "backglass alone supplies a wall picture")
+	art.free()
+	_write("more/Gold Strike.directb2s", '<DirectB2S><Images><BackglassImage Value="%s"/></Images></DirectB2S>' % Marshalls.raw_to_base64(bytes))
+	var version: Dictionary = game.versions[0]
+	version.system = "VPX"
+	version.table_folder = cache
+	var media := Media.new(cache, library.titles)
+	var path := media.find(game, "glass")
+	check(path.ends_with(".directb2s") and Embedded.backglass(path).get_size() == photo.get_size(), "embedded VPX backglass")
+	_write_bytes("more/Media/VPX/Wheel Images/Gold Strike.png", bytes)
+	_write_bytes("more/Media/VPX/Backglass Images/Gold Strike.png", bytes)
+	version.description = "Gold: Strike"
+	version.file = "other"
+	media.scan()
+	check(media.find(game, "logo").ends_with("Gold Strike.png"), "Windows filename without the colon")
+	version.file = "Gold Strike"
+	check(media.find(game, "glass").ends_with("Gold Strike.png"), "PinballX picture wins over embedded one")
+	var disc := PackedByteArray()
+	disc.resize(22 * Embedded.SECTOR)
+	var volume := 16 * Embedded.SECTOR
+	disc[volume] = 1
+	for i in 5:
+		disc[volume + 1 + i] = "CD001".unicode_at(i)
+	disc.encode_u32(volume + 158, 17)
+	disc.encode_u32(volume + 166, Embedded.SECTOR)
+	_disc_entry(disc, 17 * Embedded.SECTOR, "PSP_GAME", 18, Embedded.SECTOR)
+	_disc_entry(disc, 18 * Embedded.SECTOR, "ICON0.PNG;1", 19, bytes.size())
+	for i in bytes.size():
+		disc[19 * Embedded.SECTOR + i] = bytes[i]
+	_write_bytes("more/A - B.iso", disc)
+	version.system = "PSP"
+	version.file = "A-B.iso"
+	path = media.find(game, "logo")
+	check(path.ends_with("A - B.iso") and Embedded.psp(path, "logo").get_size() == photo.get_size(), "PSP icon from the disc")
+	check(Embedded.psp(path, "glass") == null, "no background on this disc")
+	disc.encode_u32(volume + 166, 0xFFFFFFFF)
+	_write_bytes("more/bad.iso", disc)
+	check(Embedded.psp(cache.path_join("bad.iso"), "logo") == null, "invalid disc extent")
+
+
+func _disc_entry(data: PackedByteArray, at: int, name: String, sector: int, length: int) -> void:
+	data[at] = 33 + name.length()
+	data.encode_u32(at + 2, sector)
+	data.encode_u32(at + 10, length)
+	data[at + 32] = name.length()
+	for i in name.length():
+		data[at + 33 + i] = name.unicode_at(i)
 
 
 func _fingerprint() -> String:

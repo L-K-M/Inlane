@@ -219,9 +219,12 @@ func _draw_tile(at: int, glow: float) -> void:
 	if glow > 0.0:
 		draw_rect(box.grow(HALO * glow), Color(0, 0, 0, 0.6 * glow))
 	var picture := art.texture(game, "tile")
-	draw_rect(box, Look.PANEL if picture else art.panel(game))
-	var light := art.exposure(game) * lerpf(DIM, 1.0, glow)
 	var mark := art.texture(game, "mark")
+	var detail := not art.may_have(game, "tile") and not art.may_have(game, "mark")
+	if detail:
+		picture = art.texture(game, "detail")
+	draw_rect(box, Look.PANEL if picture else art.panel(game))
+	var light := art.exposure(game, "detail" if detail else "tile") * lerpf(DIM, 1.0, glow)
 	if picture:
 		draw_texture_rect(picture, box, false, Color(light, light, light))
 	var words := Rect2(box.position + Vector2(8, 0) * scale, box.size - Vector2(16, 0) * scale)

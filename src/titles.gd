@@ -17,6 +17,8 @@ const FAMILIES := {
 const FIRST_ZEN_YEAR := 2003
 
 var ignored_pictures: Array = []
+var picture_names := {}
+var shared_pictures := {}
 ## Programs in PinballX's lists that cannot work any more, and why.
 var broken := {}
 var _titles := {}
@@ -35,6 +37,8 @@ func _init() -> void:
 		_titles = data.titles
 		_makers = data.makers
 		ignored_pictures = data.ignored_pictures
+		picture_names = data.picture_names
+		shared_pictures = data.shared_pictures
 		broken = data.broken
 
 

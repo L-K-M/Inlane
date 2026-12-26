@@ -75,7 +75,7 @@ func _ready() -> void:
 
 
 func _on_arrived(_id: String, size_: String) -> void:
-	if size_ in ["tile", "mark"]:
+	if size_ in ["tile", "mark", "detail"]:
 		wall.queue_redraw()
 	if sheet.visible:
 		sheet.queue_redraw()
@@ -157,7 +157,8 @@ func act(action: String) -> void:
 				moved = wall.jump(1 if action == "next" else -1)
 		"launch":
 			_held = 0
-			show_view((view + 1) % Views.NAMES.size(), wall.current())
+			var next := (view + 1) % Views.NAMES.size()
+			show_view(next, null if next == Views.RATINGS else wall.current())
 		"start":
 			_held = 0
 			sheet.open(wall.current(), wall.lit_rect())

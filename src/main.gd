@@ -31,9 +31,9 @@ const FLICKER := 40
 ## While a table runs, Inlane only waits. This is its pause between looks.
 const SLEEP_IN_GAME := 50000
 
-var app := App.new()
-var art := Art.new()
-var glass := Glass.new()
+var app: App
+var art: Art
+var glass: Glass
 var library := Library.new()
 var prepare: Prepare
 var runner := Runner.new()
@@ -71,6 +71,9 @@ func _ready() -> void:
 	if "--prepare" in args:
 		_prepare_only()
 		return
+	app = App.new()
+	art = Art.new()
+	glass = Glass.new()
 	art.folder = pictures
 	add_child(art)
 	app.library = library
@@ -116,6 +119,9 @@ func _prepare_only() -> void:
 		return
 	var work := prepare.plan(library.games)
 	print("%d tables, %d pictures to prepare" % [library.games.size(), work])
+	for source in ["IPDB", "PinballX", ""]:
+		var count := library.games.filter(func(game): return game.rating_source == source).size()
+		print("%s: %d" % [source + " ratings" if source else "Unrated", count])
 	prepare.start()
 	var said := 0
 	while not prepare.poll():
@@ -126,6 +132,12 @@ func _prepare_only() -> void:
 	print("Finished. %d could not be read." % prepare.problems.size())
 	for path in prepare.problems:
 		print("  ", path)
+	var missing := 0
+	for game in library.games:
+		if not prepare.has(game, "table") and not prepare.has(game, "logo") and not prepare.has(game, "glass"):
+			missing += 1
+			print("No artwork for ", game.title)
+	print("Tables without artwork: ", missing)
 	get_tree().quit()
 
 
@@ -220,12 +232,14 @@ func _process(_delta: float) -> void:
 		return
 	var over := prepare.poll()
 	var note := "" if over else "Preparing pictures, %d%%" % floori(100.0 * prepare._done / maxi(1, prepare._jobs.size()))
-	if note != _shown:
+	if over or note != _shown:
 		_shown = note
 		app.console.note = note
 		app.console.queue_redraw()
 		art.forget_missing()
 		app.wall.queue_redraw()
+		app.sheet.queue_redraw()
+		glass.refresh()
 
 
 func _finish_planning() -> void:
@@ -325,6 +339,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		app.act("start")
 	elif event is InputEventJoypadButton and event.button_index == CONTROLLER_START \
+			and event.device in Input.get_connected_joypads() \
 			and is_controller(Input.get_joy_guid(event.device)):
 		_controller_start(event.pressed)
 
@@ -410,7 +425,7 @@ func _turn(by: Vector2) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_leave(false)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and app:
 		app.let_go()
 
 

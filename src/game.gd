@@ -9,6 +9,9 @@ var letter := ""
 var maker := ""
 var year := 0
 var kind := ""
+## Out of ten. Zero means unrated.
+var rating := 0.0
+var rating_source := ""
 var favourite := false
 var starts := 0
 var seconds := 0
@@ -35,10 +38,14 @@ func origin() -> String:
 	return " ".join([maker, str(year) if year else ""]).strip_edges()
 
 
-## "Gottlieb 1975, electromechanical, never played"
+func rating_text() -> String:
+	return "%s %.1f/10" % [rating_source, rating] if rating > 0 else ""
+
+
+## "Gottlieb 1975, electromechanical, IPDB 7.5/10, never played"
 func facts() -> String:
 	var parts := PackedStringArray()
-	for part in [origin(), kind, history()]:
+	for part in [origin(), kind, rating_text(), history()]:
 		if part:
 			parts.append(part)
 	var text := ", ".join(parts)

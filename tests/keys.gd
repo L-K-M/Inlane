@@ -3,6 +3,7 @@ extends SceneTree
 ## because headless Godot drops input:
 ## INLANE_TEST_LOG=FILE godot -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner tests/fake_runner.py
 
+const Views := preload("res://src/views.gd")
 var failures := 0
 var main: Node
 
@@ -56,9 +57,11 @@ func _run() -> void:
 	tap(KEY_Q)
 	same(app.sheet.is_open(), false, "exit closes the table")
 	await _controller(app)
-	for i in 5:
+	for i in Views.NAMES.size():
 		tap(KEY_SPACE)
-		same(app.view, (i + 1) % 5, "launch")
+		same(app.view, (i + 1) % Views.NAMES.size(), "launch")
+		if app.view == Views.RATINGS:
+			same(wall.index, 0, "ratings start at the top")
 	key(KEY_SHIFT, true, KEY_LOCATION_RIGHT)
 	same(app._held, 1, "holding")
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)

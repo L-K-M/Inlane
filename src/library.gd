@@ -2,6 +2,7 @@ extends RefCounted
 ## Reads PinballX's settings, lists and play history. It never writes there.
 
 const Game := preload("res://src/game.gd")
+const Ratings := preload("res://src/ratings.gd")
 const Tiltburst := preload("res://src/tiltburst.gd")
 const Titles := preload("res://src/titles.gd")
 const BUILT_IN := {
@@ -44,7 +45,7 @@ var _unsafe := RegEx.create_from_string("[^A-Za-z0-9_]")
 var _by_key := {}
 
 
-func open(folder: String) -> bool:
+func open(folder: String, extra_ratings := Ratings.EXTRA) -> bool:
 	root = folder
 	games.clear()
 	_by_key.clear()
@@ -62,8 +63,13 @@ func open(folder: String) -> bool:
 	systems.sort_custom(func(a, b): return _rank(a.name) < _rank(b.name))
 	for system in systems:
 		_read_list(system, played)
+	var ratings := Ratings.new(titles)
+	ratings.read(read_text(root.path_join("Databases/IPDB List.txt")))
+	if extra_ratings and FileAccess.file_exists(extra_ratings):
+		ratings.read(read_text(extra_ratings))
 	for game in games:
 		_finish(game)
+		ratings.apply(game)
 	games.sort_custom(before)
 	if games.is_empty():
 		problem = "PinballX has no tables switched on in %s." % root
@@ -122,6 +128,8 @@ func _read_list(system: Dictionary, played: Dictionary) -> void:
 			"grid": fields.get("gridposition", ""),
 			"program": fields.get("alternateexe", ""),
 			"type": fields.get("type", ""),
+			"rating": fields.get("rating", ""),
+			"table_folder": settings[system.section].get("tablepath", "").replace("\\", "/"),
 			"record": record,
 			"broken": titles.broken.get(name, ""),
 		}

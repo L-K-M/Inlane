@@ -97,23 +97,47 @@ func find(game: Game, kind: String) -> String:
 			var path := _find_own(version, kind, form)
 			if path:
 				return path
-	return _find_shared(game, kind)
+	var shared := _find_shared(game, kind)
+	if shared or kind == "table":
+		return shared
+	for version in game.versions:
+		var folder: String = version.get("table_folder", "")
+		var file: String = version.file
+		if not folder or file != file.get_file():
+			continue
+		if kind == "glass" and version.system in ["VPX", "Visual Pinball"]:
+			var stem := file.get_basename() if file.get_extension().to_lower() in ["vpx", "vpt"] else file
+			var path := folder.path_join(stem + ".directb2s")
+			if FileAccess.file_exists(path):
+				return path
+		if version.system == "PSP" and file.get_extension().to_lower() == "iso":
+			# The list may omit spaces around a dash in the disc's name.
+			for name in [file, file.replace("-", " - ")]:
+				var path := folder.path_join(name)
+				if FileAccess.file_exists(path):
+					return path
+	return ""
 
 
 func _find_own(version: Dictionary, kind: String, form: String) -> String:
 	var shelf: Dictionary = _own.get("%s/%s/%s" % [version.system.to_lower(), kind, form], {})
 	var file: String = version.file.to_lower()
-	for name: String in [version.description.to_lower(), file, file.get_basename()]:
-		if name in shelf:
-			return shelf[name]
+	var names := [version.description, file, file.get_basename(), version.description.replace(":", "")]
+	names.append_array(_titles.picture_names.get(version.system + "/" + version.description, []))
+	for name: String in names:
+		if name.to_lower() in shelf:
+			return shelf[name.to_lower()]
 	return ""
 
 
 ## Another program's folder may have the same machine under its full name.
 func _find_shared(game: Game, kind: String) -> String:
 	var found := ""
-	for version in game.versions:
-		var key := "%s/%s-%d" % [kind, _titles.key(version.title), game.year]
+	var names := [game.title]
+	if game.id in _titles.shared_pictures:
+		names.append(_titles.shared_pictures[game.id])
+	for name: String in names:
+		var key := "%s/%s-%d" % [kind, _titles.key(name), game.year]
 		for item: Dictionary in _shared.get(key, []):
 			if _titles.same_maker(game.maker, item.maker, game.year):
 				if not item.film:

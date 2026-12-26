@@ -11,6 +11,7 @@ const Prepare := preload("res://src/prepare.gd")
 const FILES := {
 	"tile": ".tile.jpg", "full": ".full.jpg", "mark": ".mark.webp",
 	"logo": ".logo.webp", "glass": ".glass.jpg",
+	"detail": ".detail.jpg",
 }
 ## Small pictures stay in memory. Large ones are kept for a few tables.
 const LARGE := ["full", "logo", "glass"]
@@ -23,6 +24,7 @@ var _ready_ones := {}
 ## What a picture says about itself: its exposure, or the panel colour of a logo.
 var _traits := {}
 var _missing := {}
+var _revision := 0
 var _waiting: Array[String] = []
 var _loading := {}
 var _loaded: Array[Dictionary] = []
@@ -59,6 +61,7 @@ func panel(game: Game) -> Color:
 ## New pictures may have been written for tables that had none.
 func forget_missing() -> void:
 	_missing.clear()
+	_revision += 1
 
 
 func _process(_delta: float) -> void:
@@ -69,7 +72,7 @@ func _process(_delta: float) -> void:
 	# The newest requests are for what is on the screen now.
 	while _loading.size() < AT_ONCE and not _waiting.is_empty():
 		var name: String = _waiting.pop_back()
-		_loading[name] = WorkerThreadPool.add_task(_read.bind(name), true, "Read picture")
+		_loading[name] = WorkerThreadPool.add_task(_read.bind(name, _revision), true, "Read picture")
 	for i in UPLOADS:
 		_lock.lock()
 		var item: Dictionary = _loaded.pop_front() if not _loaded.is_empty() else {}
@@ -83,7 +86,9 @@ func _take(item: Dictionary) -> void:
 	var name: String = item.name
 	var size: String = FILES.find_key("." + name.get_slice(".", 1) + "." + name.get_extension())
 	if item.image == null:
-		_missing[name] = true
+		# A worker may have checked just before preparation finished.
+		if item.revision == _revision:
+			_missing[name] = true
 	else:
 		_ready_ones[name] = ImageTexture.create_from_image(item.image)
 		if item.trait != null:
@@ -95,22 +100,29 @@ func _take(item: Dictionary) -> void:
 	arrived.emit(name.get_slice(".", 0), size)
 
 
-func _read(name: String) -> void:
+func _read(name: String, revision: int) -> void:
 	var path := folder.path_join(name)
+	# Crop a backglass for the wall only when there is no playfield. Keep
+	# just the small crop, so a wall of these cannot evict the large pictures.
+	var detail := name.ends_with(FILES.detail)
+	if detail:
+		path = path.trim_suffix(FILES.detail) + FILES.glass
 	var image: Image = null
 	if FileAccess.file_exists(path):
 		image = Image.load_from_file(path)
 		if image and image.is_empty():
 			image = null
 	var trait_: Variant = null
-	if image and name.ends_with(FILES.tile):
+	if image and detail:
+		image = Pictures.cover(image, Pictures.TILE)
+	if image and (detail or name.ends_with(FILES.tile)):
 		trait_ = Pictures.exposure(image)
 	elif image and (name.ends_with(FILES.full) or name.ends_with(FILES.glass)):
 		trait_ = Pictures.exposure(image, 0.95)
 	elif image and name.ends_with(FILES.mark) and not FileAccess.file_exists(path.trim_suffix(FILES.mark) + FILES.tile):
 		trait_ = Pictures.panel(image)
 	_lock.lock()
-	_loaded.append({"name": name, "image": image, "trait": trait_})
+	_loaded.append({"name": name, "image": image, "trait": trait_, "revision": revision})
 	_lock.unlock()
 
 

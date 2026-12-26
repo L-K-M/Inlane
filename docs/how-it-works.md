@@ -16,6 +16,14 @@ The playfield screen may be portrait or landscape. On a landscape screen the top
 - `data/corrections.json` replaces titles and makers that are wrong in the lists.
 - Favourites from PinballX are favourites here. Changes made in Inlane are saved in Inlane's own file.
 
+## Ratings
+
+The Ratings view starts at the top of the list. Scores run from highest to lowest, with tied and unrated tables in alphabetical order. Tilt jumps between ranges.
+
+Inlane reads the [Internet Pinball Database](https://www.ipdb.org/) fun ratings in PinballX's `Databases/IPDB List.txt`. These describe the original machine. The title, year and maker must identify a single match. If there is no match, Inlane averages the one-to-five-star ratings of the enabled versions in PinballX and doubles the result to put it on the same ten-point scale. Empty, zero and negative ratings do not count. The source appears next to each score.
+
+PinballX's list can have whole numbers only. For decimal scores, download the [Ipdb.Database snapshot](https://github.com/xantari/Ipdb.Database) and run `python3 tools/ipdb.py ipdbdatabase.json ipdb.txt`. Copy the resulting `ipdb.txt` to `%APPDATA%\Inlane` and restart Inlane. This optional file supplements the built-in list and can be replaced with a more recent conversion. Browsing works offline.
+
 ## Starting tables
 
 Inlane takes the program, folders, parameters and the commands before and after a game from `PinballX.ini`, so a change there also counts here. A table that exists in several programs has one Play button for each, and the one played last is lit.
@@ -38,6 +46,8 @@ Visits of 45 seconds or more are kept in `%APPDATA%\Inlane\history.json` and add
 ## Pictures
 
 Prepared pictures are in `%APPDATA%\Inlane\pictures`. Inlane compares them with PinballX's Media folder at every start and prepares what is new. `Inlane.exe --headless -- --prepare` does the same without a window. If a table has only a video, ffmpeg takes a typical frame out of it. If a table has no artwork of its own, a picture of the same machine from another PinballX folder is used.
+
+Inlane also checks alternate names in `data/corrections.json`, Visual Pinball's matching `.directb2s` files and the menu icons and backgrounds inside PSP disc images. If only the backglass is available, a crop of it appears on the wall. Missing or empty cached pictures are rebuilt. The preparation report lists tables with no artwork and counts ratings by source.
 
 Playfield and backglass pictures are of very different brightness. Inlane draws the dark ones brighter, as far as their brightest parts allow, and leaves the files as they are. Behind a logo without a playfield picture is a panel in the logo's main colour.
 

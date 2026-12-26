@@ -4,8 +4,8 @@ extends RefCounted
 
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
-const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Surprise me"]
-enum { MINE, LETTERS, DECADES, MAKERS, SURPRISE }
+const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Ratings", "Surprise me"]
+enum { MINE, LETTERS, DECADES, MAKERS, RATINGS, SURPRISE }
 const FAVOURITES := "Favourites"
 const RECENT := 12
 ## Smaller makers share a section at the end.
@@ -22,9 +22,24 @@ static func arrange(view: int, games: Array[Game]) -> Array[Dictionary]:
 			return _decades(games)
 		MAKERS:
 			return _makers(games)
+		RATINGS:
+			var ranked := games.duplicate()
+			ranked.sort_custom(func(a, b): return a.rating > b.rating if a.rating != b.rating else Library.before(a, b))
+			return _grouped(ranked, _band)
 	var mixed := games.duplicate()
 	mixed.shuffle()
 	return [_section("Surprise me", mixed)]
+
+
+static func _band(game: Game) -> String:
+	if game.rating == 0:
+		return "Unrated"
+	if game.rating >= 9:
+		return "9–10"
+	if game.rating < 6:
+		return "Under 6"
+	var whole := floori(game.rating)
+	return "%d–%d.9" % [whole, whole]
 
 
 static func _section(name: String, games: Array) -> Dictionary:

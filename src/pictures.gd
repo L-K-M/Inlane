@@ -17,7 +17,10 @@ const BRIGHTEST := 1.9
 
 
 static func open(path: String) -> Image:
-	var bytes := FileAccess.get_file_as_bytes(path)
+	return decode(FileAccess.get_file_as_bytes(path))
+
+
+static func decode(bytes: PackedByteArray) -> Image:
 	var image := Image.new()
 	if bytes.size() < 16:
 		return null
