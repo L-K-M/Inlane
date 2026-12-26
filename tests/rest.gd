@@ -66,7 +66,8 @@ func _run() -> void:
 				main.app.act("launch")
 			"display": main.app.leaving.open(main.app.Leave.OPTIONS)
 			"large": main.app.set_large(true)
-		await create_timer(1.0).timeout
+		# The bookkeeping comes to the backglass a moment after the menu.
+		await create_timer(2.0 if page == "display" else 1.0).timeout
 		var still: int = await _drawn(2.0)
 		_expect(still <= 2, "%d frames in two seconds on %s" % [still, page])
 		match page:

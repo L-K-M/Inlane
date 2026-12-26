@@ -121,6 +121,8 @@ func _ready() -> void:
 	app.shutdown.connect(_ask_for_shutdown)
 	glass.art = art
 	app.lit.connect(glass.show_table)
+	app.leaving.visibility_changed.connect(func(): glass.door(app.leaving.visible))
+	glass.count = func(): return Glass.Books.new(app.library.games)
 	app.changed.connect(glass.refresh)
 	app.says.connect(_say_lit)
 	app.lamps.connect(glass.light)

@@ -5,6 +5,7 @@ extends Control
 
 const Game := preload("res://src/game.gd")
 const Art := preload("res://src/art.gd")
+const Books := preload("res://src/books.gd")
 const Look := preload("res://src/look.gd")
 const SIDE := 1920.0
 const MARGIN := 90.0
@@ -16,6 +17,9 @@ const WIDE_HEIGHT := 1080.0
 ## Wait this long before loading, so that running along the wall stays smooth.
 const PAUSE := 0.14
 const DEADLINE := 0.5
+## The bookkeeping waits a little, because Exit opens the Cabinet menu and closes it again. Whoever
+## hammers it must not make the backglass flash.
+const DOOR := 0.6
 ## Bulbs do not light together. Seconds until each one starts.
 const DELAY := [0.0, 0.05, 0.02, 0.08, 0.06, 0.1]
 const WARM := 0.055
@@ -32,6 +36,12 @@ var word := PackedStringArray()
 var asleep := false
 ## Reduced motion: bulbs and reels are at their goals at once.
 var still := false
+## Counts the games when somebody wants to read about them. Returns Books.
+var count := func() -> Books: return Books.new([])
+## Seconds until the bookkeeping appears, or -1.
+var _door := -1.0
+## What the wall shows, also while the bookkeeping covers it.
+var _table: Game
 var _on := true
 var _game: Game
 var _next: Game
@@ -53,10 +63,23 @@ func _init() -> void:
 
 
 func show_table(game: Game) -> void:
+	_table = game
+	if not _next is Books:
+		_show(game)
+
+
+func _show(game: Game) -> void:
 	if game == _next:
 		return
 	_next = game
 	_wait = PAUSE
+
+
+## The Cabinet menu is like the coin door. While it is open the backglass has the bookkeeping.
+func door(open: bool) -> void:
+	_door = DOOR if open else -1.0
+	if not open:
+		_show(_table)
 
 
 func refresh() -> void:
@@ -83,6 +106,12 @@ func settle() -> void:
 
 
 func _process(delta: float) -> void:
+	if _door >= 0.0:
+		_door -= delta
+		if _door < 0.0:
+			var books: Books = count.call()
+			if books.starts:
+				_show(books)
 	if not _on:
 		_cool(delta)
 		return
@@ -143,6 +172,8 @@ func _digits() -> PackedInt32Array:
 
 
 func _kind(game: Game) -> String:
+	if game is Books:
+		return ""
 	for kind in ["glass", "logo", "full"]:
 		if art.may_have(game, kind):
 			return kind
@@ -187,7 +218,9 @@ func _draw() -> void:
 	if not _on:
 		_draw_reels()
 	else:
-		if wide:
+		if _game is Books:
+			_draw_books(_game)
+		elif wide:
 			_draw_panel(picture == null)
 		_draw_strip(wide)
 	draw_set_transform(Vector2.ZERO)
@@ -211,6 +244,31 @@ func _draw_panel(alone: bool) -> void:
 	for row in programs.rows:
 		y += 80
 		Look.line(self, Look.MEDIUM, row, Vector2(MARGIN, y), programs.size, Look.QUIET)
+
+
+func _draw_books(books: Books) -> void:
+	var room := SIDE - MARGIN * 2
+	Look.line(self, Look.lamp(), books.title, Vector2(MARGIN, 190), 190, Look.LIT, HORIZONTAL_ALIGNMENT_CENTER, room)
+	var facts := [["%s of %s" % [Look.number(books.tried), Look.number(books.tables)], "tables tried"]]
+	if books.seconds:
+		facts.push_front([Books.time(books.seconds), "played in all"])
+	var wide := room / facts.size()
+	for i in facts.size():
+		var x := MARGIN + i * wide
+		Look.line(self, Look.lamp(), facts[i][0], Vector2(x, 450), Look.fitted(Look.lamp(), facts[i][0], wide - 60, 150, 80), Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, wide)
+		Look.line(self, Look.MEDIUM, facts[i][1], Vector2(x, 570), 62, Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, wide)
+	if books.longest.is_empty():
+		return
+	var y := 780.0
+	Look.line(self, Look.MEDIUM, "Played longest", Vector2(MARGIN, y), 62, Look.QUIET)
+	y += 130
+	for game in books.longest:
+		var time := Books.time(game.seconds)
+		var beside := room - Look.width(Look.SEMIBOLD, time, 88) - 60
+		var points := Look.fitted(Look.SEMIBOLD, game.title, beside, 88, 64)
+		Look.line(self, Look.SEMIBOLD, Look.clipped(Look.SEMIBOLD, game.title, beside, points), Vector2(MARGIN, y), points, Look.TEXT)
+		Look.line(self, Look.SEMIBOLD, time, Vector2(MARGIN, y), 88, Look.LIT, HORIZONTAL_ALIGNMENT_RIGHT, room)
+		y += 140
 
 
 func _draw_scores(scores: Array, at: Vector2, room: float) -> void:
