@@ -12,6 +12,11 @@ This document consolidates the current backlog. It preserves the earlier review 
 removes duplicate entries, and records submitted changes without claiming they are merged.
 Check current `main` and the linked PR before taking an item.
 
+Several pull requests cover the same ground this round; merge one per topic and close the
+rest: picture preparation at launch (#24, #36, #41), the Details page (#15, #17, #35, #42),
+the app icon (#23, #27), continuous integration (#33, #37) and videogames on the wall
+(#14, #28, #39, #46).
+
 ## Submitted changes
 
 These items are implemented in open pull requests at the time of this review. Verify their
@@ -38,19 +43,30 @@ current state before treating them as available on `main`.
 | #25 | Find media named by the cleaned table title | `src/media.gd` |
 | #26 | Letter/prefix title jump with a FIND hint on any wall order | `src/app.gd`, `src/main.gd`, `src/console.gd`, `src/large.gd` |
 | #27 | Redraw the app icon in the painted-apron palette | `icon.svg` |
+| #23 | Windows exe with its own icon, product name and version resource, plus a lit-table icon | `export_presets.cfg`, `icon.svg` |
+| #35 | Details as the machine's backglass over the apron and rows of label and value, with the time played | `src/details.gd`, `src/access.gd` |
+| #37 | Headless suites, `--prepare`, script checks and the mingw runner build on every push and pull request | `.github/workflows/ci.yml`, `.gitignore` |
+| #41 | Non-blocking `Prepare.halt()` and `halted()`; preparation restarts from `_process` once no game runs | `src/prepare.gd`, `src/main.gd` |
+| #43 | The empty-library screen names the folder checked, prints `EXIT` on its plate and may go dark | `src/app.gd`, `src/main.gd` |
+| #45 | Remember per table and version whether it can start; forget it after a game or a lost runner | `src/app.gd`, `src/main.gd` |
+| #46 | An ARCADE plate in the corner of videogame tiles | `src/wall.gd` |
+| #49 | Tiltburst's folder read once per list; unused `Game.facts()` removed | `src/library.gd`, `src/game.gd` |
 
 PR #19 (A to Z) and PR #26 (any order, with a FIND hint) both cover keyboard prefix jumping;
 pick one when merging. An optional explicit search mode for titles beginning with Q remains
 under [keyboard search](#finish-keyboard-search-for-reserved-keys).
+PRs #28–#34 and #38–#48 come from other reviews running at the same time and are known here
+only by their titles; their authors describe them.
 
 ## Highest-priority next work
 
-1. Measure launch priority with cold videos and confirm a single resume (PR #24).
+1. Measure launch priority with cold videos and confirm a single resume (PR #24, or #36 or #41).
 2. Keep the first plunger pull responsive on a large or slow library.
 3. Track descendants for elevated or otherwise untracked game launches.
 4. Verify process ownership before cleaning up a late launch.
 5. Define safe identity for title collisions before changing persistent IDs.
 6. Refresh artwork that is already on display when its source changes.
+7. Merge one continuous integration workflow (#33 or #37), so that every later change is checked.
 
 ## Launch and browsing latency
 
@@ -63,6 +79,9 @@ artificially slow decoder. Confirm the next plan starts exactly once after a sho
 after exiting Inlane midway through a job, and that a restart recovers all completed
 pictures. Accept when Start never waits for the slowest decode and a failed launch right
 after stopping preparation still leaves the menu responsive.
+PR #41 reaches the same goal with `Prepare.halt()` and `halted()`: `_play()` only sets the
+flag, `_process()` joins the workers over the following frames, and preparation restarts from
+there once no game runs. PR #36 is a third route. Measure whichever is merged.
 
 ### Keep the first plunger pull responsive
 
@@ -81,6 +100,11 @@ frame, build availability incrementally from immutable inputs, refresh after fai
 and catalogue changes, and recheck on Play. Compare against a full scan for unavailable
 versions, favourites, repeat avoidance, an empty pool and recently restored files. Never
 put an invalid pick on the plate merely to meet a deadline.
+PR #45 removes the repeated work: the answer is kept per table and version, and forgotten
+after every game, when the runner is lost, or when the `ask` callable changes. On an M4 Max,
+`App.pools` went from 1.53 ms to 0.53 ms for 416 one-version machines; the rest is building
+the pools. If it merges, what remains is the measurement on a slow volume and, for 5,000
+machines, building the pools without walking the whole catalogue on each pull.
 
 ### Refresh art already on display
 
@@ -220,6 +244,20 @@ and `--runner`) without checking that a value follows. A trailing flag crashes b
 window opens. Use a helper that returns the default when the flag is missing or last, and
 test the missing-value paths.
 
+### Stop waiting after Windows has given up shutting down
+
+Low impact, small effort, needs the cabinet. In `native/runner.cpp`, `shut_down()` keeps
+polling for ten seconds after `shutdown.exe` has exited with 0, so Inlane shows "Shutting down
+PC" for the rest of that time even when another program blocked the shutdown and the player
+cancelled after two seconds. Detect the end of the session or a blocked request sooner, or
+shorten the wait, and keep the refusal path (`shutdown failed`) intact.
+
+### Keep a Launch press from moving a pulled plunger
+
+Low impact, trivial. `Main._hold_launch()` writes Launch's own ramp into `app.pull()` while the
+real plunger may still be pulled, so the plates jump if both are used at once. Ignore a Launch
+hold while the plunger reports a pull, as a plunger pull is ignored behind an open table.
+
 ### Retry transient picture read failures
 
 `Prepare.plan` skips an entry when its source stamp matches, even if the last read failed
@@ -282,6 +320,8 @@ Low impact, small effort. Map keypad Enter and `KP_1` to Start; let the empty-li
 retry loading (Start) instead of requiring a restart; and name the `--pinballx FOLDER`
 option and the folder that was checked on the error screen without exposing paths in public
 captures. Check that retry rebuilds views, peers and the picture plan exactly once.
+PR #43 names the folder that was checked on the empty screen, prints `EXIT` on its plate and
+lets the screen go dark after the idle time; keypad Enter, `KP_1` and a Start retry remain.
 
 ### Complete the Details page
 
@@ -289,6 +329,18 @@ PR #17 groups the reading page. Add whether the table is a favourite and one row
 version (program, note, last played) so the page answers every question the apron can raise.
 Keep measured wrapping, 200% layout and stable screen-reader order; test many versions and
 long notes.
+PR #35 takes another route: the backglass, its logo or a typeset title in a dark band over the
+apron, the title with its star, and rows of a quiet label and a strong value, 13 rows a page
+instead of 26, with the time played in all added. PRs #15, #17 and #42 keep the text-only
+page. Whichever merges, one row per version is still missing.
+
+### Let new tables wear a lamp
+
+Medium impact, small effort. Remember when each table was first seen in
+`%APPDATA%\Inlane\seen.json`; tiles added in the last thirty days carry a NEW plate beside the
+favourite star, and Details says "Added on". Guests notice what the owner just added, and a
+Tiltburst table appears by itself with a flag. Write the file safely, tolerate a damaged one,
+and keep the plate clear of the star.
 
 ### Back up favourites and history
 
@@ -329,6 +381,25 @@ distinct machines share a displayed title and the year helps distinguish them. C
 remake beside its original against the apron, Details and reel cues. Leave the favourite
 star clear, omit unknown years and remove the extra ink if players cannot choose faster.
 
+### Give the Windows program its own icon and name
+
+Low impact, trivial once decided. With `application/modify_resources=false` the exported
+`Inlane.exe` keeps the Godot icon and the file description "Godot Engine", so Explorer, the
+taskbar and Alt+Tab on the cabinet show the Godot logo. Turning the flag on embeds `icon.svg`
+as a six-size icon and writes ProductName, FileDescription, FileVersion and ProductVersion from
+`config/version`; verified with a headless export on macOS, no rcedit needed. PR #23 does this
+and draws a lit-table icon; PR #27 draws the icon alone. Merge one drawing and the flag, then
+look at the window icon once on the cabinet.
+
+### Mark videogames while scanning
+
+Low impact, small effort. An arcade entry differs from a table only in the apron sentence and
+the facts row, both after it is lit. PR #46 puts a small ARCADE plate in lamp letters where
+the rating plate sits; PR #14 reaches videogames with one left Tilt, PR #28 keeps them apart
+from same-name tables and PR #39 gives them an order of their own. Decide at the cabinet
+whether a plate, a section or both read best with real MAME artwork, and keep the corner free
+in Ratings.
+
 ### Compare a short sort transition
 
 Medium impact, small effort. Prototype a 150–200 ms fade of the wall in `App.show_view` when
@@ -344,6 +415,9 @@ page with a space above the text for a backglass or playfield. Prefer a separate
 picture would displace the note or the selected program. Show only real art, never reflow a
 page on a late arrival, and keep text and screen-reader order stable. Test missing images,
 portrait and wide pictures, 200% and Exit to the prior choice.
+PR #35 is the fixed-band version: rows are paginated before the picture arrives, so a late
+arrival replaces the typeset title in the band and never reflows the page; a long note moves to
+page 2 rather than being displaced. Judge it against a separate page at the cabinet.
 
 ### Tune accessibility descriptions from real speech
 
@@ -385,6 +459,13 @@ note in the section strip or beside the START plate when the facts row is suppre
 Low impact, small effort. With `after=0` the SHOW choice is disabled in the model and the
 accessibility tree but drawn like an enabled choice (amber when focused), and Start does
 nothing. Draw disabled choices muted and keep the context explanation nearby.
+
+### Decide where Exit goes from the power question
+
+Low impact, trivial. `App._exit()` leaves the whole Cabinet menu from the shutdown
+confirmation, while from Display it returns to Cabinet. Both are tested as intended. Either
+make the question return to Cabinet with the power choice lit, or keep the one-press escape
+and say so in the design document.
 
 ### Tune the backglass maker line
 
@@ -494,6 +575,47 @@ Low effort, exploratory; keep each quiet and driven by real data:
   GAME OVER and the clock; keep the clock reels.
 - **Owner note index:** a small owner-facing list of tables with notes (complements PR #6's
   wall marker) so notes can be reviewed and edited deliberately.
+- **Dim the pictures at night:** the night print covers the apron only; a `[night] pictures=`
+  setting through `calm.gdshader` and `lamps.gdshader` would calm the room after 20:00. The
+  owner should judge it at the cabinet.
+- **Minutes on the reels during a game:** games without a backglass of their own leave Inlane's
+  picture on the second screen; the reels could count the game's minutes, one step a minute.
+- **Decade tour:** an idle parade in year order instead of the random two-to-one mix, so the
+  room sees the history of the machine in an evening.
+- **Skill-shot word:** when a plunger shot lands on a table nobody has played, light NEVER
+  PLAYED on the backglass once, with the knocker it already plays; today the word is lit
+  permanently only for tall backglasses.
+- **Best score under SHOOT AGAIN:** "You played 14 minutes." followed by "Best: ACE 1,234,567"
+  when the lists have one.
+
+## Build, release and documentation
+
+### Keep every change checked
+
+Low impact, in a pull request. Nothing ran the suites or compiled the runner on a push. PR #37
+runs the six headless suites on Godot 4.7.2 for Linux (pinned and hashed), `--prepare` and
+`dump.gd` on the synthetic library, `py_compile`, `shellcheck`, and builds `runner.cpp` and
+`fake_game.cpp` with `-Werror`; it is green on `ubuntu-latest`. PR #33 is the alternative. The
+windowed tests still need a display.
+
+### Publish the Windows build on a tag
+
+Medium impact, medium effort. The README sends owners to build on a Mac. Once a workflow is on
+`main`, add a tag workflow (`v*`) that installs the export templates and mingw, runs
+`tools/build.sh`, and attaches `Inlane-vX.Y.Z-windows-x64.zip` with the runner, ffmpeg and its
+licence, and the font licence inside. Gate publication on the suites, and keep the version in
+`project.godot` as its single source.
+
+### Mark the first design document as historical
+
+Trivial. `docs/redesign/design.md` still lists the night print from 22:00 and the old enamel;
+the README and how-it-works have the owner's later decisions. Say so above its colour and
+motion tables.
+
+### Guard the screenshot script
+
+Trivial. `tests/shots.gd` aborts on an `after:` action before a table is open (`sheet.game` is
+null). A guard, or a clear message, would make the script easier to use.
 
 ## Deferred or retired ideas
 
@@ -507,6 +629,8 @@ Low effort, exploratory; keep each quiet and driven by real data:
   two busiest controls.
 - **Generic view crossfade, year on every tile, or a Details hero image:** keep as experiments,
   not defaults. Each must prove faster choice or better comprehension without clutter.
+ PR #35 is the experiment for the hero image; keep it out of the default until a player at
+the cabinet prefers it to #15, #17 or #42.
 
 ## Verification record for this review
 
@@ -536,6 +660,31 @@ isolated profile and the 416-table fixture:
   blocked `Prepare.stop()` for 546 ms; media named by the cleaned title was missed.
 - No review feedback arrived on PRs #20–#27 during this pass (GLM unavailable/timed out);
   they were left open for review.
+
+A third review pass (PRs #23, #35, #37, #41, #43, #45, #46, #49) ran the baseline at 42d9c9a and
+each branch with an isolated profile and the 416-table fixture:
+
+- Baseline: `tests/run.gd` 2,046 checks; plunger 124, idle 18, settings 87, sound 34, notes 17,
+  0 failures. `tests/keys.gd` with the fake runner: 0 failures. `tests/rest.gd`: 0 frames in
+  every two-second sample. `tests/flash.gd`, all 24 parts: worst 20 % (reversing across
+  sections), held flipper at its fastest 10 %.
+- Branches: `run.gd` 2,046–2,051 checks, 0 failures; `keys.gd` 0 failures; `rest.gd` 0 frames.
+  On a copy of the fixture with four MAME entries, `flash.gd` for held, spinner, reversal and
+  trackball stayed at or below 12 %.
+- CI (PR #37) green on `ubuntu-latest`: the six suites, `--prepare`, `dump.gd`, both Windows
+  binaries with `-Werror`.
+- The exported `Inlane.exe` was inspected: with the flag on it carries a six-size icon and
+  ProductName Inlane, FileVersion 0.6.1.0; without it, `GODOT_ICON` and "Godot Engine".
+- Measured: `App.pools` 1.53 ms → 0.53 ms with PR #45; one wall step 30 µs, a Launch press
+  1.4 ms, `Prepare.file_id` 0.4 µs, so scrolling costs drawing, not scripts. A probe of PR #41
+  halted 28 jobs after 3 and had the workers gone 18 ms later with 21 left.
+- No review feedback arrived on these PRs; the repository has no reviewer configured.
+
+Checked closely and found sound, so a future review need not repeat it: the pull, shot and
+flight state machine; the backglass debounce and late art; the related-jump return; favourite
+rollback and damaged history files; both date formats; `let_go()` before every game; the
+backglass redraw on each wall step (one clear, not worth removing); `md5_text()` per tile
+lookup.
 
 Physical controls, Narrator speech, real game launch/return and the lowest line from a
 standing player position still require a person at the cabinet.
