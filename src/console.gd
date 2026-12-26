@@ -12,17 +12,14 @@ const DIP := 34.0
 const TITLE_Y := 82.0
 const FACTS_Y := 143.0
 const RULE_Y := 173.0
-const STRIP_Y := 211.0
+const STRIP_Y := 212.0
 const LANES_Y := 278.0
-const HAND_Y := 338.0
-const SECTION_SIZE := 40
-const COMPACT_SIZE := 34
+const HAND_Y := 334.0
 const VIEW_SIZE := 36
-const TILT_GAP := 14.0
 const NEVER := "NEVER PLAYED"
 
 var view := 0
-## Work that goes on in the background. It takes the place of the count.
+## Work that goes on in the background. Displayed beside the origin.
 var note := ""
 ## How far the plunger is pulled, 0 to 1, and what a shot can choose from.
 var pull := 0.0
@@ -34,48 +31,51 @@ var _game: Game
 var _place := Vector2i.ZERO
 var _names := PackedStringArray()
 var _section := 0
-var _widths := PackedFloat32Array()
-var _section_size := SECTION_SIZE
+var index := {}
+var _title := {}
 
 
 func show_sections(names: PackedStringArray) -> void:
 	_names = names
-	_section_size = SECTION_SIZE
-	_widths = _measure(SECTION_SIZE)
-	# A slight reduction lets a whole alphabet fit. Longer lists like
-	# makers still need a window, so keep those at full size.
-	var room := size.x - _strip_margin() * 2
-	if _total(_widths) > room:
-		var compact := _measure(COMPACT_SIZE)
-		if _total(compact) <= room:
-			_widths = compact
-			_section_size = COMPACT_SIZE
+	index.clear()
 	queue_redraw()
-
-
-func _strip_margin() -> float:
-	return MARGIN + Look.key_width("TILT", 32, true) + TILT_GAP
-
-
-func _measure(points: int) -> PackedFloat32Array:
-	var widths := PackedFloat32Array()
-	for label in _names:
-		widths.append(Look.width(Look.SEMIBOLD, label, points) + (10 if label.length() < 4 else 28))
-	return widths
-
-
-func _total(widths: PackedFloat32Array) -> float:
-	var total := 0.0
-	for width in widths:
-		total += width
-	return total
 
 
 func show_table(game: Game, section: int, place: Vector2i) -> void:
 	_game = game
 	_place = place
 	_section = section
+	if game:
+		_title = Look.title(Look.BOLD, game.title, 812 - (88 if game.favourite else 28), 82, 40)
+	if not _names.is_empty():
+		index = _index()
 	queue_redraw()
+
+
+## Only these three names need measuring, even for thousands of sections.
+func _index() -> Dictionary:
+	var name_ := _names[_section]
+	var count := "%s of %s" % [Look.number(_place.x), Look.number(_place.y)]
+	var jump := _names.size() > 1
+	var before := _names[_section - 1] if jump else ""
+	var next := _names[(_section + 1) % _names.size()] if jump else ""
+	var plate := Rect2(332, 182, 416, 60)
+	var count_room := 172.0
+	var face := Look.SEMIBOLD
+	if Look.width(face, before, 32) > 180 or Look.width(face, next, 32) > 180 \
+			or Look.width(face, name_, 32) > 208 or Look.width(face, count, 32) > count_room:
+		before = ""
+		next = ""
+		plate = Rect2(140, 182, 800, 60)
+		count_room = maxf(count_room, Look.width(face, count, 36))
+	var label_room := plate.size.x - count_room - 36
+	return {
+		"plate": plate, "jump": jump, "before": before, "next": next,
+		"label": Look.clipped(face, name_, label_room, 32),
+		"label_size": Look.fitted(face, name_, label_room, 40, 32),
+		"label_room": label_room, "count": count, "count_room": count_room,
+		"count_size": Look.fitted(face, count, count_room, 36, 32),
+	}
 
 
 func _draw() -> void:
@@ -87,7 +87,9 @@ func _draw() -> void:
 		_draw_table()
 	_draw_sections()
 	_draw_views()
-	Look.hands(self, HAND_Y, "FLIPPER BUTTONS CHOOSE A TABLE, THE PLUNGER PICKS ONE" if has_plunger else "FLIPPER BUTTONS CHOOSE A TABLE", 34)
+	var choose := "FLIPPERS CHOOSE A GAME" if _game and _game.kind == "arcade game" else "FLIPPERS CHOOSE A TABLE"
+	var pick := "PULL TO PICK ONE" if has_plunger else "HOLD LAUNCH TO PICK ONE"
+	Look.hands(self, HAND_Y, choose + "      " + pick, 34)
 
 
 func _draw_table() -> void:
@@ -98,82 +100,43 @@ func _draw_table() -> void:
 		left += 60
 	Look.key(self, "START", Vector2(836, TITLE_Y), 34)
 	Look.line(self, Look.SEMIBOLD, "Open", Vector2(848 + Look.key_width("START", 34), TITLE_Y), 38, Look.letters)
-	var title := Look.title(Look.BOLD, _game.title, 812 - left, 82, 40)
+	var title := _title
 	for i in title.rows.size():
 		var y: float = TITLE_Y if title.rows.size() == 1 else 74.0 + 48 * i
 		Look.line(self, Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
 	if title.rows.size() > 1:
 		return
-	var aside := note if note else "%s of %s" % [Look.number(_place.x), Look.number(_place.y)]
-	Look.line(self, Look.MEDIUM, aside, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
-	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN - Look.width(Look.MEDIUM, aside, 38) - 24, 38)
-
-
-## Keep as many whole sections as fit, expanding from the one in use.
-## The strip stays still whenever it can show every section.
-func _visible_sections(room: float) -> Vector2i:
-	var first := _section
-	var last := _section
-	var left := 0.0
-	var right := 0.0
-	room -= _widths[_section]
-	while room > 0:
-		var before := first > 0 and _widths[first - 1] <= room
-		var after := last + 1 < _names.size() and _widths[last + 1] <= room
-		if before and (not after or left <= right):
-			first -= 1
-			left += _widths[first]
-			room -= _widths[first]
-		elif after:
-			last += 1
-			right += _widths[last]
-			room -= _widths[last]
-		else:
-			break
-	return Vector2i(first, last)
+	if note:
+		Look.line(self, Look.MEDIUM, note, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
+		right -= Look.width(Look.MEDIUM, note, 38) + 24
+	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN, 38)
 
 
 func _draw_sections() -> void:
-	if _names.is_empty():
+	if index.is_empty():
 		return
-	draw_rect(Rect2(MARGIN, RULE_Y, size.x - MARGIN * 2, 2), Color(Look.letters, 0.35))
-	var side := MARGIN
-	if _names.size() > 1:
+	draw_rect(Rect2(MARGIN, RULE_Y, 1024, 2), Color(Look.letters, 0.35))
+	if index.jump:
 		Look.key(self, "TILT", Vector2(MARGIN, STRIP_Y), 32, -1)
-		Look.key(self, "TILT", Vector2(size.x - MARGIN - Look.key_width("TILT", 32, true), STRIP_Y), 32, 1)
-		side = _strip_margin()
-	var room := size.x - side * 2
-	if _names.size() == 1:
-		Look.line(self, Look.SEMIBOLD, _names[0], Vector2(side, STRIP_Y), Look.fitted(Look.SEMIBOLD, _names[0], room, 40, 28), Look.letters, HORIZONTAL_ALIGNMENT_CENTER, room)
-		return
-	var span := _visible_sections(room)
-	var total := minf(room, _total(_widths.slice(span.x, span.y + 1)))
-	var count := span.y - span.x + 1
-	var gap := minf(26.0, (room - total) / count)
-	var x := (size.x - total - gap * (count - 1)) / 2
-	for i in range(span.x, span.y + 1):
-		var width := minf(room, _widths[i])
-		if i == _section:
-			Look.plate(self, Rect2(x - 3, STRIP_Y - 28, width + 6, 56), Look.here)
-		Look.line(self, Look.SEMIBOLD, _names[i], Vector2(x, STRIP_Y), Look.fitted(Look.SEMIBOLD, _names[i], width - 8, _section_size, 26),
-			Color.WHITE if i == _section else Look.letters, HORIZONTAL_ALIGNMENT_CENTER, width)
-		x += width + gap
+		Look.key(self, "TILT", Vector2(1052 - Look.key_width("TILT", 32, true), STRIP_Y), 32, 1)
+		Look.line(self, Look.SEMIBOLD, index.before, Vector2(136, STRIP_Y), 32, Look.letters, HORIZONTAL_ALIGNMENT_CENTER, 180)
+		Look.line(self, Look.SEMIBOLD, index.next, Vector2(764, STRIP_Y), 32, Look.letters, HORIZONTAL_ALIGNMENT_CENTER, 180)
+	var plate: Rect2 = index.plate
+	Look.plate(self, plate, Look.here)
+	Look.line(self, Look.SEMIBOLD, index.label, Vector2(plate.position.x + 12, STRIP_Y), index.label_size, Color.WHITE)
+	Look.line(self, Look.SEMIBOLD, index.count, Vector2(plate.end.x - 12 - index.count_room, STRIP_Y), index.count_size, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, index.count_room)
 
 
 func _draw_views() -> void:
 	Look.key(self, "LAUNCH", Vector2(MARGIN, LANES_Y + (3 if pressed else 0)), 32, 1)
-	var x := MARGIN + Look.key_width("LAUNCH", 32, true) + 20
-	var spare := size.x - MARGIN - x
-	for label in Views.NAMES:
-		spare -= Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 28
-	var gap := minf(52.0, spare / (Views.NAMES.size() - 1))
+	var lane := 864.0 / Views.NAMES.size()
 	for i in Views.NAMES.size():
 		var label: String = Views.NAMES[i]
-		var width := Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 28
+		var x := 188 + i * lane
+		Look.line(self, Look.SEMIBOLD, label, Vector2(x, LANES_Y), VIEW_SIZE, Look.letters, HORIZONTAL_ALIGNMENT_CENTER, lane)
 		if i == view:
-			Look.plate(self, Rect2(x, LANES_Y - 26, width, 52), Look.here)
-		Look.line(self, Look.SEMIBOLD, label, Vector2(x, LANES_Y), VIEW_SIZE, Color.WHITE if i == view else Look.letters, HORIZONTAL_ALIGNMENT_CENTER, width)
-		x += width + gap
+			var width := Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 12
+			draw_rect(Rect2(x + (lane - width) / 2, 302, width, 4), Look.letters)
 
 
 func _draw_pull() -> void:

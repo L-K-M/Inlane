@@ -113,7 +113,10 @@ func _ready() -> void:
 	leaving.size = console.size
 	add_child(leaving)
 	# The question has the light now, not the wall.
-	leaving.visibility_changed.connect(func(): wall.modulate = Color(0.4, 0.4, 0.4) if leaving.visible else Color.WHITE)
+	leaving.visibility_changed.connect(func():
+		wall.covered = leaving.visible
+		wall.modulate = Color(0.4, 0.4, 0.4) if leaving.visible else Color.WHITE
+		wall.queue_redraw())
 	art.arrived.connect(_on_arrived)
 	if library.games.is_empty():
 		problem = library.problem

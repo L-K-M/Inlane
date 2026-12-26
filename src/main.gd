@@ -334,7 +334,7 @@ func _process(_delta: float) -> void:
 	if prepare == null or not prepare.is_running():
 		return
 	var over := prepare.poll()
-	var note := "" if over else "Preparing pictures, %d%%" % floori(100.0 * prepare._done / maxi(1, prepare._jobs.size()))
+	var note := "" if over else "Pictures %d%%" % floori(100.0 * prepare._done / maxi(1, prepare._jobs.size()))
 	if over or note != _shown:
 		_shown = note
 		app.console.note = note

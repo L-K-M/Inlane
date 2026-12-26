@@ -292,6 +292,16 @@ func _moving() -> void:
 	check(screen.grow_side(SIDE_BOTTOM, -Wall.COVERED).encloses(wall.lit_rect().grow(5)), "the last table's frame clears the apron")
 	wall.step(1, true)
 	check(screen.encloses(wall.lit_rect()), "wrapping back to the start skips the intervening rows")
+	var collection: Array[Game] = []
+	for i in 5000:
+		var game := Game.new()
+		game.id = str(i)
+		game.letter = "A"
+		collection.append(game)
+	wall.fill(Views.arrange(Views.LETTERS, collection))
+	wall.select(4999)
+	check(not wall.jump(1) and not wall.jump(-1), "one section never moves on Tilt")
+	same([wall.current().id, wall.place()], ["4999", Vector2i(5000, 5000)], "five thousand entries keep their exact place")
 	wall.fill([])
 	same(wall.place(), Vector2i.ZERO, "no place on an empty wall")
 	check(wall.current() == null and not wall.step(1, true) and not wall.climb(1) and not wall.jump(1), "empty wall")
@@ -301,21 +311,27 @@ func _moving() -> void:
 func _section_strip() -> void:
 	var strip := Console.new()
 	strip.size = Vector2(App.SIZE.x, App.CONSOLE)
-	var room := strip.size.x - 2 * strip._strip_margin()
 	var alphabet := PackedStringArray(["0–9"])
 	for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
 		alphabet.append(letter)
-	for names in [alphabet, PackedStringArray(["Favourites", "Recently played", "Played earlier", "Never played"])]:
+	for names in [PackedStringArray(), alphabet.slice(0, 1), alphabet.slice(0, 2), alphabet,
+			PackedStringArray(["Favourites", "Recently played", "Played earlier", "Never played"])]:
 		strip.show_sections(names)
-		strip.show_table(null, 0, Vector2i.ZERO)
-		same(strip._visible_sections(room), Vector2i(0, names.size() - 1), "all short sections fit between Tilt buttons")
-	var makers := PackedStringArray(["Atari", "Bally", "Capcom", "Data East", "Gottlieb", "Midway", "Stern", "Williams", "Zen Studios", "Others"])
-	strip.show_sections(makers)
-	for i in makers.size():
-		strip.show_table(null, i, Vector2i.ZERO)
-		var span := strip._visible_sections(room)
-		check(span.x <= i and span.y >= i, "the selected maker stays visible")
-		check(strip._total(strip._widths.slice(span.x, span.y + 1)) <= room, "only whole names are drawn")
+		strip.show_table(null, 0, Vector2i(1, 1))
+		same(strip.index.is_empty(), names.is_empty(), "zero sections clear the index")
+		for i in names.size():
+			strip.show_table(null, i, Vector2i(1000, 5000))
+			var panel := strip.index
+			same(panel.jump, names.size() > 1, "Tilt availability")
+			if panel.jump and panel.plate.size.x == 416:
+				same([panel.before, panel.next], [names[i - 1], names[(i + 1) % names.size()]], "Tilt destinations wrap")
+			same([panel.label, panel.count], [names[i], "1,000 of 5,000"], "position is local to the section")
+			check(Look.width(Look.SEMIBOLD, panel.label, panel.label_size) <= panel.label_room and Look.width(Look.SEMIBOLD, panel.count, panel.count_size) <= panel.count_room, "label and count clear one another")
+	strip.show_sections(PackedStringArray(["É".repeat(100), "Next"]))
+	strip.show_table(null, 0, Vector2i(5000, 5000))
+	check(strip.index.plate.size.x == 800 and strip.index.label.ends_with("…") and not strip.index.next and not strip.index.before, "long section expands first")
+	strip.show_table(null, 1, Vector2i(1, 2))
+	check(not strip.index.before and not strip.index.next and strip.index.jump, "long neighbour hides both previews only")
 	strip.free()
 
 

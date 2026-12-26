@@ -13,3 +13,11 @@ offers a maker jump back to itself. Its [wall title](captures/before-long-playfi
 On the [glass](captures/before-long-backglass.jpg) the last two lines run into the history and year.
 A [two-line switch failure](captures/before-alarm-playfield.jpg) loses its second line under the buttons.
 All examples use the invented records and generated test patterns in `tests/fixture.py`.
+
+## Intermediate checks
+
+With the index in place the 5,000-entry wall and 27-section strip passed. The rest check
+measured zero frames in each two-second sample. The new sliding-window check found a problem
+outside the original flash test. During fast changes 48.4% of the sample field at the year
+drums crossed the threshold. The apron reached 24.98% on the same run. This made rapid
+reel changes a release blocker for the two-screen work.

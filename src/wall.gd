@@ -53,6 +53,7 @@ var still := false
 var slides := true
 ## The ball is on its way to the table, and nothing is lit until it lands.
 var unlit := false
+var covered := false
 var scroll := 0.0
 var _starts := PackedInt32Array()
 var _headings: Array[Dictionary] = []
@@ -180,7 +181,7 @@ func slide(by: int) -> bool:
 
 
 func jump(by: int) -> bool:
-	if _starts.is_empty():
+	if _starts.size() < 2:
 		return false
 	return select(_starts[posmod(section() + by, _starts.size())])
 
@@ -303,6 +304,8 @@ func _draw_lights() -> void:
 
 
 func _draw_frame(on: Control, at: int) -> void:
+	if covered:
+		return
 	var glow: float = _glow[at] * _lamps()
 	var box := _rect(at, _glow[at])
 	on.draw_rect(box.grow(4), Color(0, 0, 0, glow), false, 6.0)
