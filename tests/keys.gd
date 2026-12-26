@@ -322,8 +322,10 @@ func _playing(app: Control) -> void:
 	var game: RefCounted = app.wall.current()
 	var starts: int = game.starts
 	tap(KEY_1)
+	app.hold(1, true)
 	tap(KEY_1)
 	same(app.sheet.busy, "Starting", "start twice plays")
+	same(app._held, 0, "and lets go of Tilt, because the game hears it from now on")
 	tap(KEY_Q)
 	same(app.sheet.is_open(), true, "the exit button belongs to the game")
 	var seen := []

@@ -448,6 +448,8 @@ func _refusal(version: Dictionary) -> String:
 func _play(_game: Game, version: Dictionary) -> void:
 	_version = version
 	_game_open = true
+	# From now on nobody hears when a button is let go.
+	app.let_go()
 	_forget_launch()
 	_window_was = Rect2i(get_window().position, get_window().size)
 	_pictures_wait = prepare.is_running()
