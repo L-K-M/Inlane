@@ -113,3 +113,18 @@ plunger disconnect and a regular player's spinner search. Observe a first-time p
 finding a named machine, following its maker and returning without coaching. Check speech,
 focus and announcements with Windows Narrator and test OS preference changes on Windows.
 No automated test turns off the real PC.
+
+### Windows follow-up
+
+On a cabinet with a landscape playfield and square glass, a real launch through two
+Start presses and Q returned to Inlane with PLAY focused. Both screen captures after
+return matched the open table before play byte for byte. Cabinet captures stay private.
+
+For Windows UI Automation inspection, run the exported executable with
+`--accessibility always`. In [Godot's automatic mode](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-accessibility-general-accessibility-support)
+the inspector alone does not enable accessibility updates. Invoke the one focused
+machine, inspect the table, tap Launch and inspect Details, then press Exit. The first
+Windows check found that hiding unused buttons left the previous actions exposed to
+UI Automation. The fix removes inactive controls and notices from the tree. The key
+test now counts attached controls on Details. Expect one focused reading stop, then
+the table's actions again on Exit.

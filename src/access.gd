@@ -11,7 +11,7 @@ const PAUSE := 0.18
 var app: App
 var dispatch: Callable
 var buttons: Array[Button] = []
-var notice := Label.new()
+var notice: Label
 var _surface := ""
 var _updating := false
 var _dirty := true
@@ -21,9 +21,6 @@ var _pending := 0.0
 func watch(target: App, deliver: Callable) -> void:
 	app = target
 	dispatch = deliver
-	notice.self_modulate = Color.TRANSPARENT
-	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(notice)
 	for part: Control in [app, app.console, app.sheet, app.leaving, app.wall]:
 		part.draw.connect(invalidate)
 	app.lit.connect(_selection)
@@ -70,7 +67,7 @@ func _layer() -> String:
 
 
 func _focus(at: int) -> void:
-	if _updating or _surface != _layer() or not buttons[at].visible:
+	if _updating or _surface != _layer() or at >= buttons.size():
 		return
 	var id: int = buttons[at].get_meta("id")
 	if _surface == "sheet":
@@ -84,7 +81,7 @@ func _focus(at: int) -> void:
 
 
 func _activate(at: int) -> void:
-	if _surface != _layer() or not buttons[at].visible or buttons[at].disabled:
+	if _surface != _layer() or at >= buttons.size() or buttons[at].disabled:
 		return
 	_focus(at)
 	dispatch.call("exit" if _surface in ["pull", "empty", "details"] else "start")
@@ -183,7 +180,6 @@ func sync() -> void:
 		var rect := app.get_global_transform_with_canvas() * bounds
 		node.position = rect.position
 		node.size = rect.size
-		node.visible = true
 		node.disabled = not item.enabled
 		node.set_meta("id", item.id)
 		# Keep the same wall node silent until the spinner comes to rest.
@@ -193,13 +189,25 @@ func sync() -> void:
 		if i == focus:
 			active = used
 		used += 1
-	for i in range(used, buttons.size()):
-		buttons[i].hide()
-	notice.visible = not message.is_empty()
-	if notice.visible:
+	# Windows UI Automation can retain hidden controls as enabled and on-screen.
+	# Remove obsolete actions and announcements from the tree on layer changes.
+	while buttons.size() > used:
+		var old: Button = buttons.pop_back()
+		remove_child(old)
+		old.queue_free()
+	if message:
+		if not notice:
+			notice = Label.new()
+			notice.self_modulate = Color.TRANSPARENT
+			notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(notice)
 		notice.accessibility_live = AccessibilityServer.LIVE_ASSERTIVE if urgent else AccessibilityServer.LIVE_POLITE
 		notice.accessibility_name = message
 		notice.size = app.get_global_transform_with_canvas().basis_xform(App.SIZE).abs()
+	elif notice:
+		remove_child(notice)
+		notice.queue_free()
+		notice = null
 	if active >= 0 and not buttons[active].has_focus():
 		buttons[active].grab_focus()
 	_updating = false
