@@ -7,13 +7,20 @@
 //   slow N P    starts P, which opens its window after N seconds, and ends at once
 //   later N     waits N seconds and then goes on as "window 30"
 //   write N P   writes the file P
+//   keys N P    like "window", and writes every key that goes down or up to the file P, "+49-49" for a press of 1
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <string>
 static bool stubborn;
+static HANDLE keys;
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_CLOSE && stubborn) return 0;
     if (m == WM_DESTROY || m == WM_TIMER) PostQuitMessage(0);
+    if (keys && (m == WM_KEYDOWN || m == WM_KEYUP)) {
+        std::string word = (m == WM_KEYDOWN ? "+" : "-") + std::to_string(a);
+        DWORD done;
+        WriteFile(keys, word.data(), (DWORD)word.size(), &done, nullptr);
+    }
     return DefWindowProcW(w, m, a, b);
 }
 static void begin(const std::wstring &path, const wchar_t *words) {
@@ -35,6 +42,7 @@ int wmain(int count, wchar_t **words) {
         return 0;
     }
     if (mode == L"leave") begin(path, L"exit 60");
+    if (mode == L"keys") keys = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
     stubborn = mode == L"stubborn";
     WNDCLASSW c = {}; c.lpfnWndProc = proc; c.lpszClassName = L"FakeGame"; c.hInstance = GetModuleHandleW(nullptr);
     RegisterClassW(&c);

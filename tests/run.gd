@@ -490,6 +490,8 @@ Name=Empty
 	same(plan.call("VisualPinball", "Full.vpt").exe, "C:\\Visual Pinball\\VPinball992.exe", "and only for that table")
 	fields = plan.call("PinballFX3", "WMS_Funhouse")
 	same([fields.args, fields.process], ["-applaunch 442120 \"-table_WMS_Funhouse\"", "Pinball FX3.exe"], "Steam")
+	same(fields.start, 13, "Enter starts a game in its menus")
+	check("start" not in plan.call("System_1", "1942"), "everywhere else it is 1")
 	check("before_exe" not in plan.call("System_1", "1942"), "a command without a program is left out")
 	same(plan.call("System_1", "1942").args, "1942", "names stay as they are")
 	fields = plan.call("System_3", "mm.zip")

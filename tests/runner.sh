@@ -20,7 +20,7 @@ remote() {
 }
 
 mkdir -p build
-x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -O2 -static -s -municode native/runner.cpp -o build/InlaneRunner.exe -lgdi32
+x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -O2 -static -s -municode native/runner.cpp -o build/InlaneRunner.exe -lgdi32 -lwinmm
 x86_64-w64-mingw32-g++ -std=c++17 -Wall -O2 -static -s -municode tests/fake_game.cpp -o build/fake_game.exe
 remote <<<"\$null=New-Item -ItemType Directory -Force $D"
 /usr/bin/scp -q "${options[@]}" build/InlaneRunner.exe build/fake_game.exe tests/runner.ps1 "$CABINET:$D/"

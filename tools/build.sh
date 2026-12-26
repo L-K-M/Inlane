@@ -16,7 +16,7 @@ fi
 echo "$SHA  $zip" | shasum -a 256 -c - >&2
 rm -rf build/windows && mkdir -p build/windows/ffmpeg
 unzip -q -j "$zip" "$NAME/bin/ffmpeg.exe" "$NAME/bin/*.dll" "$NAME/LICENSE.txt" -d build/windows/ffmpeg
-x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -O2 -static -s -municode native/runner.cpp -o build/windows/InlaneRunner.exe -lgdi32
+x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -O2 -static -s -municode native/runner.cpp -o build/windows/InlaneRunner.exe -lgdi32 -lwinmm
 godot --headless --path . --import >/dev/null 2>&1 || true
 godot --headless --path . --export-release Windows build/windows/Inlane.exe 2>&1 | grep -iE "error" | grep -v "debugger" >&2 || true
 [ -s build/windows/Inlane.exe ] && [ -s build/windows/Inlane.pck ]

@@ -13,6 +13,8 @@ const VISUAL_PINBALL := ["VisualPinball", "1"]
 ## Pinball Arcade cannot be told which table to open. Its menu is a grid, and
 ## PinballX's list knows the column and row of each table in it.
 const MENU_WALK := "PinballArcade"
+## Start is 1 in most games. Pinball FX has no key for it, and Enter starts a game in its menus.
+const START := {"PinballFX3": ENTER, "PinballFX2": ENTER}
 const ENTER := 13
 const RIGHT := 39
 const DOWN := 40
@@ -55,6 +57,8 @@ static func plan(version: Dictionary, settings: Dictionary, exists := _exists) -
 	var process: String = section.get("waitforprocess", section.get("process", ""))
 	if process:
 		fields["process"] = process
+	if version.section in START:
+		fields["start"] = START[version.section]
 	if version.section == MENU_WALK:
 		fields["keys"] = walk(version.get("grid", ""), section.get("waitforselect", "50").to_int())
 		if fields["keys"].is_empty():

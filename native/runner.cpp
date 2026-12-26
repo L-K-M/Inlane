@@ -7,6 +7,7 @@
 //                          "startup": Windows has just started, and other programs still open their windows
 //   play KEY=VALUE ...     start a game                        -> starting, playing, closing, ended SECONDS HOW
 //   close                  the same as the exit button
+//   start                  the same as a short press of Start on the plunger's controller
 //   pinballx               start PinballX                      -> pinballx ready | pinballx failed
 //   bye                    Inlane ends
 // Without being asked it says "pinballx here" when somebody else started PinballX.
@@ -14,6 +15,7 @@
 // so that the cabinet never ends up without a menu.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <mmsystem.h>
 #include <shellapi.h>
 #include <tlhelp32.h>
 
@@ -92,6 +94,15 @@ static bool next(string &line) {
     if (lines.empty()) return false;
     line = lines.front();
     lines.pop_front();
+    return true;
+}
+
+// For the words that stand for a button. They count while a game runs, before the ones that wait.
+static bool take(const char *word) {
+    std::lock_guard<std::mutex> hold(lock);
+    auto at = std::find(lines.begin(), lines.end(), word);
+    if (at == lines.end()) return false;
+    lines.erase(at);
     return true;
 }
 
@@ -393,6 +404,7 @@ struct Play {
     int polite = 6000;     // and after its windows were asked to close
     bool helpers = false;  // this is Visual Pinball
     wstring keys;          // see Walk
+    int start = '1';       // the key for Start in this game
 };
 
 static Play read_play(const vector<string> &fields) {
@@ -414,16 +426,21 @@ static Play read_play(const vector<string> &fields) {
         else if (key == "keys") play.keys = wide(text);
         else if (key == "helpers") play.helpers = text == "1";
         else if (key == "polite") play.polite = atoi(text.c_str());
+        else if (key == "start") play.start = atoi(text.c_str());
     }
     return play;
 }
 
-static void press(BYTE key) {
+static void hold_key(BYTE key, bool down) {
     BYTE scan = (BYTE)MapVirtualKeyW(key, MAPVK_VK_TO_VSC);
     DWORD more = key >= VK_PRIOR && key <= VK_DOWN ? KEYEVENTF_EXTENDEDKEY : 0;
-    keybd_event(key, scan, more, 0);
+    keybd_event(key, scan, more | (down ? 0 : KEYEVENTF_KEYUP), 0);
+}
+
+static void press(BYTE key) {
+    hold_key(key, true);
     Sleep(60);
-    keybd_event(key, scan, more | KEYEVENTF_KEYUP, 0);
+    hold_key(key, false);
 }
 
 // Some programs have no way to name a table. For those Inlane sends the keys that walk through their own menu.
@@ -469,11 +486,85 @@ struct ExitButton {
         bool between = (state & 1) != 0;  // pressed and let go since the last look
         bool now = !was_down && (down || between);
         was_down = down;
-        std::lock_guard<std::mutex> hold(lock);
-        auto close = std::find(lines.begin(), lines.end(), "close");
-        if (close == lines.end()) return now;
-        lines.erase(close);
-        return true;
+        return take("close") || now;
+    }
+};
+
+// Visual Pinball and Tiltburst read the plunger's controller themselves, and its name is in their program file.
+// A key on top would count twice and add two players.
+static bool knows_controller(DWORD pid) {
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return false;
+    wchar_t path[1024];
+    DWORD length = 1024;
+    bool ok = QueryFullProcessImageNameW(process, 0, path, &length);
+    CloseHandle(process);
+    HANDLE file = !ok ? INVALID_HANDLE_VALUE
+                      : CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER size = {};
+    string all;
+    // They are small. Reading a very large program would hold up the exit button.
+    if (GetFileSizeEx(file, &size) && size.QuadPart < 64 << 20) {
+        all.resize((size_t)size.QuadPart);
+        DWORD got = 0;
+        if (!ReadFile(file, &all[0], (DWORD)all.size(), &got, nullptr)) got = 0;
+        all.resize(got);
+    }
+    CloseHandle(file);
+    return all.find("VirtuaPin") != string::npos;
+}
+
+// In some cabinets Start is wired to the VirtuaPin controller of the plunger. That is a joystick for Windows, and
+// most games only know keys. They get their key for Start as long as the button is held.
+struct StartButton {
+    static const UINT NONE = ~0u;
+    BYTE key;
+    UINT stick = NONE;
+    ULONGLONG searched = 0, closed = 0, told = 0;
+    bool was_held = true;  // like the exit button
+    bool down = false;     // the key
+    DWORD asked_pid = 0;
+    bool knows = false;
+
+    explicit StartButton(int key) : key((BYTE)key) {}
+    ~StartButton() {
+        if (down) hold_key(key, false);
+    }
+
+    bool contact(ULONGLONG now) {
+        if (take("start")) told = now + 100;
+        if (now < told) return true;
+        if (stick == NONE && (!searched || now - searched > 5000)) {
+            searched = now;
+            JOYCAPSW about;
+            for (UINT i = 0; i < joyGetNumDevs() && stick == NONE; i++)
+                if (joyGetDevCapsW(i, &about, sizeof about) == JOYERR_NOERROR && about.wMid == 0x1234 && about.wPid == 0x0111)
+                    stick = i;
+        }
+        if (stick == NONE) return false;
+        JOYINFOEX state = {};
+        state.dwSize = sizeof state;
+        state.dwFlags = JOY_RETURNBUTTONS;
+        if (joyGetPosEx(stick, &state) != JOYERR_NOERROR) {
+            stick = NONE;
+            return false;
+        }
+        return (state.dwButtons & JOY_BUTTON9) != 0;
+    }
+
+    // `game` says whether the buttons belong to the game now.
+    void pass_on(ULONGLONG now, bool game, DWORD front) {
+        // Worn contacts also open for some milliseconds while the button is held.
+        if (contact(now)) closed = now;
+        bool held = closed && now - closed < 30;
+        if (game && front != asked_pid) {
+            asked_pid = front;
+            knows = knows_controller(front);
+        }
+        if (held && !was_held && game && !knows) hold_key(key, down = true);
+        if (down && (!held || !game)) hold_key(key, down = false);
+        was_held = held;
     }
 };
 
@@ -507,6 +598,7 @@ static void run(const Play &play) {
     bool found = !by_name, playing = false, told_windows = false, escaped = false, stopped = false;
     Pids pids;
     ExitButton button;
+    StartButton start_button(play.start);
     Walk walk(play.keys);
 
     while (how.empty()) {
@@ -520,6 +612,8 @@ static void run(const Play &play) {
             say("closing");
             if (!found && game.alive() && !steam) stop(GetProcessId(game.process));
         }
+        DWORD front = owner(GetForegroundWindow());
+        start_button.pass_on(now, !asked && walk.over() && pids.count(front), front);
         if (now - looked < (walk.over() ? 150 : 40)) continue;
         looked = now;
         if (!playing && now - fitted > 250) fitted = now, screens.follow();

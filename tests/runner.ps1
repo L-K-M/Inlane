@@ -1,6 +1,8 @@
 # Tests InlaneRunner.exe on Windows with stand-ins for games. No screen is needed, and nothing real is started or
 # stopped: every stand-in has a name of its own. The folder of this script needs InlaneRunner.exe and fake_game.exe.
-param([string]$Dir)
+# -Screen runs the tests of the Start button instead. They send real keys to a window over the whole playfield, so
+# they need the desktop of a cabinet that nobody uses for ten seconds.
+param([string]$Dir,[switch]$Screen)
 $cases=@{
  takeover={ param($r) Start-Sleep 2; Say $r 'takeover'; Hear $r 'took' 5; Same "$($r.Heard)" 'ready took' 'the menu that is replaced is not reported'; Gone $r.Menu; Start-Process $r.Menu 'window 20'; Hear $r "pinballx`there" 4 }
  ends={ param($r) Play $r "exe=$($r.Game)" 'args=window 3'; Hear $r 'starting' 2; Hear $r 'playing' 3; Hear $r "ended`t[23]`tended" 8 }
@@ -29,6 +31,14 @@ $cases=@{
  queue={ param($r) Play $r "exe=$($r.Game)" 'args=window 3'; Hear $r 'playing' 5; Say $r 'bye'; Hear $r "ended`t[23]`tended" 6; Same $r.P.WaitForExit(6000) $true 'a word said during a game is heard after it' }
  here={ param($r) Start-Process $r.Menu 'window 20'; Hear $r "pinballx`there" 4 }
 }
+# Like Inlane, these tests name the window in front, so that the runner puts the game before it.
+if($Screen){ Add-Type 'using System;using System.Runtime.InteropServices;public class Front{[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);public static string Name(){uint p;GetWindowThreadProcessId(GetForegroundWindow(),out p);return System.Diagnostics.Process.GetProcessById((int)p).ProcessName;}}' }
+$on_screen=[ordered]@{
+ start={ param($r) Say $r "windows`t$([Front]::GetForegroundWindow())`t0"; $k="$($r.Dir)\keys.txt"; Play $r "exe=$($r.Game)" "args=keys 30 `"$k`""; Hear $r 'playing' 5; Start-Sleep 1; Same $([Front]::Name()) ([IO.Path]::GetFileNameWithoutExtension($r.Game)) 'the game is in front'; foreach($i in 1,2){ Say $r 'start'; Start-Sleep -Milliseconds 400 }; Same (Get-Content $k) '+49-49+49-49' 'two presses'; Say $r 'close'; Hear $r "ended`t\d`tleft" 4 }
+ start_enter={ param($r) Say $r "windows`t$([Front]::GetForegroundWindow())`t0"; $k="$($r.Dir)\keys.txt"; Play $r "exe=$($r.Game)" "args=keys 30 `"$k`"" 'start=13'; Hear $r 'playing' 5; Start-Sleep 1; Same $([Front]::Name()) ([IO.Path]::GetFileNameWithoutExtension($r.Game)) 'the game is in front'; Say $r 'start'; Start-Sleep -Milliseconds 400; Same (Get-Content $k) '+13-13' 'another key'; Say $r 'close'; Hear $r "ended`t\d`tleft" 4 }
+ start_known={ param($r) Say $r "windows`t$([Front]::GetForegroundWindow())`t0"; $k="$($r.Dir)\keys.txt"; [IO.File]::AppendAllText($r.Game,'VirtuaPin Controller'); Play $r "exe=$($r.Game)" "args=keys 30 `"$k`""; Hear $r 'playing' 5; Start-Sleep 1; Same $([Front]::Name()) ([IO.Path]::GetFileNameWithoutExtension($r.Game)) 'the game is in front'; Say $r 'start'; Start-Sleep -Milliseconds 400; Same "$(Get-Content $k)" '' 'no key for a program that knows the controller'; Say $r 'close'; Hear $r "ended`t\d`tleft" 4 }
+}
+if($Screen){ $cases=$on_screen }
 $tools={
  function Say($r,$line){ $r.P.StandardInput.Write($line+"`n"); $r.P.StandardInput.Flush() }
  function Play($r){ Say $r ("play`t"+($args -join "`t")) }
@@ -58,6 +68,8 @@ $jobs=foreach($name in $cases.Keys){
   Get-Process -Name "il_${name}_*" -EA SilentlyContinue | Stop-Process -Force
   "done $name"
  }).AddArgument($name).AddArgument($d).AddArgument($tools.ToString()).AddArgument($cases[$name].ToString())
- @{Name=$name;Ps=$ps;Wait=$ps.BeginInvoke()}
+ $job=@{Name=$name;Ps=$ps;Wait=$ps.BeginInvoke()}
+ if($Screen){ [void]$job.Wait.AsyncWaitHandle.WaitOne(20000) }  # only one window can have the keys
+ $job
 }
 foreach($j in $jobs){ if($j.Wait.AsyncWaitHandle.WaitOne(60000)){ $j.Ps.EndInvoke($j.Wait); $j.Ps.Streams.Error | % { "FAIL $($j.Name): $_" } }else{ "FAIL $($j.Name): too slow" } }
