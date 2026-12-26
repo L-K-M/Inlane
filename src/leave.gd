@@ -2,7 +2,8 @@ extends Control
 ## The exit button also ends games. Both questions start on the safe choice.
 
 const Look := preload("res://src/look.gd")
-const MARGIN := 40.0
+const MARGIN := 28.0
+const DIP := 34.0
 const BUTTONS := Rect2(28, 204, 1024, 132)
 enum { STAY, GO, POWER, CANCEL, SHUT_DOWN }
 const LABELS := ["Stay here", "Go to PinballX", "Shut down PC", "Cancel", "Shut down PC"]
@@ -31,8 +32,7 @@ func step(by: int) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Look.BACK)
-	draw_rect(Rect2(0, 0, size.x, 3), Look.RAIL)
+	Look.apron(self, Rect2(Vector2.ZERO, size), DIP)
 	var room := size.x - MARGIN * 2
 	var confirming := choice >= CANCEL
 	var title := "Leave Inlane?"
@@ -47,11 +47,11 @@ func _draw() -> void:
 		text = "To come back, choose Inlane in PinballX."
 	elif choice == POWER:
 		text = "Inlane will ask you to confirm before the PC turns off."
-	Look.line(self, Look.BOLD, title, Vector2(MARGIN, 72), 76, Look.TEXT, HORIZONTAL_ALIGNMENT_LEFT, room)
+	Look.line(self, Look.BOLD, title, Vector2(MARGIN, 92), 82, Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
 	if problem and not waiting:
-		Look.problem(self, problem, Vector2(MARGIN, 146), room, 40)
+		Look.alarm(self, problem, Vector2(MARGIN, 128), room)
 	else:
-		Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 146), 40, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, room)
+		Look.line(self, Look.MEDIUM, text, Vector2(MARGIN, 156), 40, Look.faint, HORIZONTAL_ALIGNMENT_LEFT, room)
 	if waiting:
 		return
 	var first := CANCEL if confirming else STAY
@@ -59,4 +59,5 @@ func _draw() -> void:
 	var width := (BUTTONS.size.x - 16.0 * (count - 1)) / count
 	for i in count:
 		var box := Rect2(BUTTONS.position + Vector2(i * (width + 16.0), 0), Vector2(width, BUTTONS.size.y))
-		Look.button(self, box, [LABELS[first + i]], [48], first + i == choice)
+		Look.choice(self, box, first + i == choice)
+		Look.line(self, Look.SEMIBOLD, LABELS[first + i], Vector2(box.position.x, box.get_center().y), 48, Look.on_choice(first + i == choice), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)

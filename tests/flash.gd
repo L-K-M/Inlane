@@ -1,6 +1,7 @@
 extends SceneTree
 ## Runs along the wall with every control and measures how much of the wall flashes, after WCAG 2.2, 2.3.1.
 ## Needs a screen: godot --path . --fixed-fps 60 -s tests/flash.gd -- PINBALLX_FOLDER PICTURES
+## A list such as "held,tilt" after that runs only these parts, so that several can run side by side.
 ## This is a rough check with our own code and not a certified test such as Harding's.
 
 const App := preload("res://src/app.gd")
@@ -14,6 +15,9 @@ const GRID := Vector2i(1080 / CELL, 1552 / CELL)
 const FIELD := 18
 ## Seconds after the press, and what the flipper does then.
 const PARTS := [[0.37, 1.3, "slow"], [1.35, 2.8, "fast"], [2.85, 4.8, "fastest"]]
+## Frames between two steps: tapping a flipper, turning the spinner, spinning it hard, Launch.
+const RUNS := [["tapping", "right", 12], ["spinner", "spin_right", 7], ["fast spinner", "spin_right", 3], ["launch", "launch", 15]]
+const ALL := ["held", "tilt", "tapping", "spinner", "fast spinner", "launch"]
 
 
 func _initialize() -> void:
@@ -22,6 +26,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	var only: Array = Array(args[2].split(",")) if args.size() > 2 else ALL
+	if only.any(func(part): return part not in ALL):
+		printerr("FAIL unknown part, there are ", ALL)
+		quit(1)
+		return
 	var library := Library.new()
 	library.open(args[0])
 	var art := Art.new()
@@ -44,29 +53,30 @@ func _run() -> void:
 	while not (art._waiting.is_empty() and art._loading.is_empty() and art._loaded.is_empty()):
 		await process_frame
 	var frames: Array[PackedFloat32Array] = []
-	app.act("right")
-	app.hold(1)
-	for i in 290:
-		await process_frame
-		frames.append(_luminance(screen.get_texture().get_image()))
 	var failed := false
-	for part in PARTS:
-		failed = _judge(part[2], frames.slice(int(part[0] * 60), int(part[1] * 60))) or failed
-	app.let_go()
-	app.wall.select(0)
-	app.settle()
-	for i in 60:
-		await process_frame
-	frames.clear()
-	app.act("next")
-	app.hold(1, true)
-	for i in 150:
-		await process_frame
-		frames.append(_luminance(screen.get_texture().get_image()))
-	failed = _judge("tilt", frames) or failed
-	app.let_go()
-	# Frames between two steps: tapping a flipper, turning the spinner, spinning it hard.
-	for run in [["tapping", "right", 12], ["spinner", "spin_right", 7], ["fast spinner", "spin_right", 3], ["launch", "launch", 15]]:
+	if "held" in only:
+		app.act("right")
+		app.hold(1)
+		for i in 290:
+			await process_frame
+			frames.append(_luminance(screen.get_texture().get_image()))
+		for part in PARTS:
+			failed = _judge(part[2], frames.slice(int(part[0] * 60), int(part[1] * 60))) or failed
+		app.let_go()
+	if "tilt" in only:
+		app.wall.select(0)
+		app.settle()
+		for i in 60:
+			await process_frame
+		frames.clear()
+		app.act("next")
+		app.hold(1, true)
+		for i in 150:
+			await process_frame
+			frames.append(_luminance(screen.get_texture().get_image()))
+		failed = _judge("tilt", frames) or failed
+		app.let_go()
+	for run in RUNS.filter(func(run): return run[0] in only):
 		app.wall.select(0)
 		app.settle()
 		for i in 60:

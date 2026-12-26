@@ -64,6 +64,11 @@ func _run() -> void:
 			app.sheet.problem = action.substr(4).replace("_", " ")
 		elif action.begins_with("busy:"):
 			app.sheet.busy = action.substr(5)
+		elif action.begins_with("pull:"):
+			app.console.pull = action.substr(5).to_float()
+			app.console.queue_redraw()
+			app.wall.dusk = 0.45
+			app.wall.queue_redraw()
 		elif action == "rush":
 			# As if the flipper had been held for two seconds, without the next step.
 			app.hold(1)

@@ -1,22 +1,31 @@
 extends Control
-## The strip nearest to the player. Start opens the lit table, Tilt changes
-## section and Launch changes the way the whole wall is arranged.
+## The apron: the painted steel nearest to the player. Black plates are real
+## buttons, and red plates say where you are.
 
 const Game := preload("res://src/game.gd")
 const Look := preload("res://src/look.gd")
+const Plunger := preload("res://src/plunger.gd")
 const Views := preload("res://src/views.gd")
 const MARGIN := 28.0
-const TITLE_Y := 58.0
-const FACTS_Y := 123.0
+## How far the upper edge dips in the middle.
+const DIP := 34.0
+const TITLE_Y := 82.0
+const FACTS_Y := 143.0
+const RULE_Y := 173.0
 const STRIP_Y := 211.0
-const LANES_Y := 308.0
-const SECTION_SIZE := 38
+const LANES_Y := 278.0
+const HAND_Y := 338.0
+const SECTION_SIZE := 40
 const COMPACT_SIZE := 34
+const VIEW_SIZE := 36
 const TILT_GAP := 14.0
+const SHOTS := ["A FAVOURITE", "PLAYED BEFORE", "NEVER PLAYED"]
 
 var view := 0
 ## Work that goes on in the background. It takes the place of the count.
 var note := ""
+## How far the plunger is pulled, 0 to 1.
+var pull := 0.0
 var _game: Game
 var _place := Vector2i.ZERO
 var _names := PackedStringArray()
@@ -41,14 +50,13 @@ func show_sections(names: PackedStringArray) -> void:
 
 
 func _strip_margin() -> float:
-	return MARGIN + Look.cap_size("Tilt", 32, 1).x + TILT_GAP
+	return MARGIN + Look.key_width("TILT", 32, true) + TILT_GAP
 
 
 func _measure(points: int) -> PackedFloat32Array:
 	var widths := PackedFloat32Array()
 	for label in _names:
-		var padding := 12 if label.length() < 4 else 32
-		widths.append(Look.width(Look.SEMIBOLD, label, points) + padding)
+		widths.append(Look.width(Look.SEMIBOLD, label, points) + (10 if label.length() < 4 else 28))
 	return widths
 
 
@@ -67,29 +75,32 @@ func show_table(game: Game, section: int, place: Vector2i) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Look.BACK)
+	Look.apron(self, Rect2(Vector2.ZERO, size), DIP)
+	if pull > 0.0:
+		_draw_pull()
+		return
 	if _game:
 		_draw_table()
 	_draw_sections()
-	_draw_lanes()
+	_draw_views()
+	Look.hands(self, HAND_Y, "FLIPPER BUTTONS CHOOSE A TABLE", 34)
 
 
 func _draw_table() -> void:
 	var right := size.x - MARGIN
-	var room := right - MARGIN
 	var left := MARGIN
 	if _game.favourite:
-		Look.star(self, Vector2(left + 24, TITLE_Y - 2), 24)
-		left += 62
-	var edge := Look.start_hint(self, "Open", Vector2(right, TITLE_Y))
-	Look.title(self, _game.title, Vector2(left, TITLE_Y), edge - left - 24, 76)
+		Look.star(self, Vector2(left + 24, TITLE_Y - 2), 25, Look.red)
+		left += 60
+	var verb := Look.width(Look.SEMIBOLD, "opens", 38)
+	Look.line(self, Look.SEMIBOLD, "opens", Vector2(right - verb, TITLE_Y), 38, Look.letters)
+	var edge := right - verb - 14 - Look.key_width("START", 34)
+	Look.key(self, "START", Vector2(edge, TITLE_Y), 34)
+	var room := edge - 28 - left
+	Look.line(self, Look.BOLD, _game.title, Vector2(left, TITLE_Y), Look.fitted(Look.BOLD, _game.title, room, 82, 40), Look.letters, HORIZONTAL_ALIGNMENT_LEFT, room)
 	var aside := note if note else "%s of %s" % [Look.number(_place.x), Look.number(_place.y)]
-	var aside_size := 30 if note else 38
-	Look.line(self, Look.MEDIUM, aside, Vector2(MARGIN, FACTS_Y), aside_size, Look.QUIET, HORIZONTAL_ALIGNMENT_RIGHT, room)
-	room -= Look.width(Look.MEDIUM, aside, aside_size) + 32
-	var facts := _game.facts()
-	var points := Look.fitted(Look.MEDIUM, facts, room, 38, 28)
-	Look.line(self, Look.MEDIUM, facts, Vector2(MARGIN, FACTS_Y), points, Look.QUIET, HORIZONTAL_ALIGNMENT_LEFT, room)
+	Look.line(self, Look.MEDIUM, aside, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
+	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN - Look.width(Look.MEDIUM, aside, 38) - 24, 38)
 
 
 ## Keep as many whole sections as fit, expanding from the one in use.
@@ -119,47 +130,53 @@ func _visible_sections(room: float) -> Vector2i:
 func _draw_sections() -> void:
 	if _names.is_empty():
 		return
-	draw_rect(Rect2(0, STRIP_Y - 46, size.x, 92), Look.PANEL)
+	draw_rect(Rect2(MARGIN, RULE_Y, size.x - MARGIN * 2, 2), Color(Look.letters, 0.35))
 	var side := MARGIN
 	var shuffle := view == Views.SURPRISE
 	if _names.size() > 1 or shuffle:
-		var cap := Look.cap_size("Tilt", 32, 1).x
-		Look.cap(self, "Tilt", Vector2(side + cap / 2, STRIP_Y), 32, -1)
-		Look.cap(self, "Tilt", Vector2(size.x - side - cap / 2, STRIP_Y), 32, 1)
+		Look.key(self, "TILT", Vector2(MARGIN, STRIP_Y), 32, -1)
+		Look.key(self, "TILT", Vector2(size.x - MARGIN - Look.key_width("TILT", 32, true), STRIP_Y), 32, 1)
 		side = _strip_margin()
 	var room := size.x - side * 2
 	if _names.size() == 1:
 		var text := "Shuffle again" if shuffle else _names[0]
-		Look.line(self, Look.SEMIBOLD, text, Vector2(side, STRIP_Y), Look.fitted(Look.SEMIBOLD, text, room, 40, 28), Look.TEXT, HORIZONTAL_ALIGNMENT_CENTER, room)
+		Look.line(self, Look.SEMIBOLD, text, Vector2(side, STRIP_Y), Look.fitted(Look.SEMIBOLD, text, room, 40, 28), Look.letters, HORIZONTAL_ALIGNMENT_CENTER, room)
 		return
 	var span := _visible_sections(room)
 	var total := minf(room, _total(_widths.slice(span.x, span.y + 1)))
 	var count := span.y - span.x + 1
-	var gap := minf(40.0, (room - total) / count)
+	var gap := minf(26.0, (room - total) / count)
 	var x := (size.x - total - gap * (count - 1)) / 2
 	for i in range(span.x, span.y + 1):
 		var width := minf(room, _widths[i])
 		if i == _section:
-			Look.insert(self, Rect2(x, STRIP_Y - 29, width, 58), Look.LIT)
-		var points := Look.fitted(Look.SEMIBOLD, _names[i], width - 12, _section_size, 26)
-		Look.line(self, Look.SEMIBOLD, _names[i], Vector2(x, STRIP_Y), points,
-			Look.INK if i == _section else Look.QUIET, HORIZONTAL_ALIGNMENT_CENTER, width)
+			Look.plate(self, Rect2(x - 3, STRIP_Y - 28, width + 6, 56), Look.here)
+		Look.line(self, Look.SEMIBOLD, _names[i], Vector2(x, STRIP_Y), Look.fitted(Look.SEMIBOLD, _names[i], width - 8, _section_size, 26),
+			Color.WHITE if i == _section else Look.letters, HORIZONTAL_ALIGNMENT_CENTER, width)
 		x += width + gap
 
 
-func _draw_lanes() -> void:
-	const POINTS := 36
-	var cap := Look.cap_size("Launch", 32, 1).x
-	Look.cap(self, "Launch", Vector2(MARGIN + cap / 2, LANES_Y), 32, 1)
-	var x := MARGIN + cap + 34
+func _draw_views() -> void:
+	Look.key(self, "LAUNCH", Vector2(MARGIN, LANES_Y), 32, 1)
+	var x := MARGIN + Look.key_width("LAUNCH", 32, true) + 20
 	var spare := size.x - MARGIN - x
 	for label in Views.NAMES:
-		spare -= Look.width(Look.SEMIBOLD, label, POINTS)
-	var gap := spare / (Views.NAMES.size() - 1)
+		spare -= Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 28
+	var gap := minf(26.0, spare / (Views.NAMES.size() - 1))
 	for i in Views.NAMES.size():
 		var label: String = Views.NAMES[i]
-		var width := Look.width(Look.SEMIBOLD, label, POINTS)
-		Look.line(self, Look.SEMIBOLD, label, Vector2(x, LANES_Y), POINTS, Look.LIT if i == view else Look.QUIET)
+		var width := Look.width(Look.SEMIBOLD, label, VIEW_SIZE) + 28
 		if i == view:
-			Look.insert(self, Rect2(x, LANES_Y + 33, width, 7), Look.LIT)
+			Look.plate(self, Rect2(x, LANES_Y - 26, width, 52), Look.here)
+		Look.line(self, Look.SEMIBOLD, label, Vector2(x, LANES_Y), VIEW_SIZE, Color.WHITE if i == view else Look.letters, HORIZONTAL_ALIGNMENT_CENTER, width)
 		x += width + gap
+
+
+func _draw_pull() -> void:
+	Look.line(self, Look.BOLD, "Let go to shoot for a table", Vector2(MARGIN, 92), 82, Look.letters)
+	Look.line(self, Look.MEDIUM, "Pull a little for one you know, all the way for one you have never played.", Vector2(MARGIN, 158), 38, Look.faint)
+	var width := (size.x - MARGIN * 2 - 32) / 3
+	for i in 3:
+		var box := Rect2(MARGIN + i * (width + 16), 204, width, 132)
+		Look.choice(self, box, i == Plunger.zone(pull))
+		Look.line(self, Look.lamp(900), SHOTS[i], Vector2(box.position.x, box.get_center().y), Look.fitted(Look.lamp(900), SHOTS[i], width - 30, 66, 30), Look.on_choice(i == Plunger.zone(pull)), HORIZONTAL_ALIGNMENT_CENTER, width)

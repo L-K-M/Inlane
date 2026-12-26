@@ -26,7 +26,7 @@ const GLOOM := [0.0, 0.6, 1.0]
 const DARKEST := 0.33
 const HALO := 16.0
 ## The apron covers this much of the wall at the sides.
-const COVERED := 0.0
+const COVERED := 34.0
 
 var art: Art
 var sections: Array[Dictionary] = []

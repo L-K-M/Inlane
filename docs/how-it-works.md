@@ -58,6 +58,7 @@ Playfield and backglass pictures are of very different brightness. Inlane draws 
 
 ```sh
 godot --headless --path . -s tests/run.gd                          # tests
+godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
 godot --path . -- --desktop --pinballx FOLDER --pictures FOLDER    # two windows
 INLANE_TEST_LOG=/tmp/log godot --path . -s tests/keys.gd -- --desktop --pinballx FOLDER --pictures FOLDER --runner $PWD/tests/fake_runner.py
 godot --path . --fixed-fps 60 -s tests/flash.gd -- FOLDER PICTURES # how much of the wall flashes

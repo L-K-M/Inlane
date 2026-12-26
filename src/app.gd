@@ -64,7 +64,7 @@ func _ready() -> void:
 	wall.clip_contents = true
 	wall.art = art
 	sheet.art = art
-	wall.size = Vector2(SIZE.x, SIZE.y - CONSOLE)
+	wall.size = Vector2(SIZE.x, SIZE.y - CONSOLE + Console.DIP)
 	console.position = Vector2(0, SIZE.y - CONSOLE)
 	console.size = Vector2(SIZE.x, CONSOLE)
 	sheet.size = SIZE
