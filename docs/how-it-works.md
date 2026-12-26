@@ -142,6 +142,7 @@ Run the tests in a disposable checkout with a separate user directory. Change `c
 godot --headless --path . --import
 python3 tests/fixture.py "$LIB"
 godot --headless --path . -- --prepare --pinballx "$LIB" --pictures "$ART"
+tests/headless.sh                                                  # the six suites below at once, as on GitHub
 godot --headless --path . -s tests/run.gd                          # tests
 godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
 godot --headless --path . -s tests/idle.gd                         # when other tables are shown
