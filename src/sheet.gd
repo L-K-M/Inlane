@@ -151,6 +151,10 @@ func keep() -> void:
 	rebuild()
 
 
+func looks_idle() -> bool:
+	return idle and not _undisturbed
+
+
 ## The picture shrinks back to where the table is now.
 func close(to: Rect2) -> void:
 	reading = false
@@ -289,7 +293,7 @@ func _draw() -> void:
 	modulate.a = amount if still else 1.0
 	if large_print and not looks_idle():
 		Large.sheet(self)
-		_draw_veil()
+		draw_rect(Rect2(Vector2.ZERO, size), Color(Look.BACK, _veil))
 		return
 	var grown := 1.0 if still else amount
 	var ease_ := 1.0 - pow(1.0 - grown, 3.0)
@@ -314,16 +318,8 @@ func _draw() -> void:
 	var fade := clampf(grown * 3.0 - 2.0, 0.0, 1.0)
 	if fade > 0.0:
 		_draw_apron(fade, small != null or large != null)
-	_draw_veil()
-
-
-func _draw_veil() -> void:
 	if _veil > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(Look.BACK, _veil))
-
-
-func looks_idle() -> bool:
-	return idle and not _undisturbed
 
 
 func _draw_apron(fade: float, has_picture: bool) -> void:
