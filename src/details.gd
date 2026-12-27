@@ -34,10 +34,10 @@ func prepare(game: Game, section: String, program: String, engine: String, note:
 	_add_title(game)
 	_add_fact("Problem", message, RED)
 	_add_scores(game.scores.filter(func(score): return score.score or score.name))
-	_add_fact("Note", note)
+	_add_fact("Owner's note", note)
 	_add_fact("Played", game.play_time())
 	_add_fact("Last played", game.last_day())
-	_add_fact("Rating", game.rating_text())
+	_add_fact("Rating", game.rating_text() if game.rating > 0 else "Not rated")
 	_add_fact("Plays in", program)
 	_add_fact("Also in" if program else "Made for", ", ".join(Array(game.engines()).filter(func(name): return name != engine)))
 	_add_fact("On the wall", section)
@@ -97,13 +97,15 @@ func _add_label(text: String) -> void:
 func _add_fact(label: String, text: String, ink := LETTERS) -> void:
 	if text.strip_edges().is_empty():
 		return
+	var at := _lines.size()
 	if large:
 		_add_label(label)
 		_add_rows(text, Look.MEDIUM, 80, 0.0, ink, 0.0)
+		_lines[at].group_end = _lines.size()
 		return
-	var at := _lines.size()
 	var follows: bool = at > 0 and _lines[at - 1].get("column", false)
 	_add_rows(text, Look.MEDIUM, 46, COLUMN, ink, 14.0 if follows else 40.0)
+	_lines[at].group_end = _lines.size()
 	_lines[at].parts.push_front(_part(label, Look.MEDIUM, 42, 0.0, FAINT))
 	for i in range(at, _lines.size()):
 		_lines[i].column = true
@@ -129,6 +131,15 @@ func _share_out() -> void:
 		var needed: float = line.height
 		if line.get("keep", false) and i + 1 < _lines.size():
 			needed += _lines[i + 1].height
+		# Move a short fact as a unit. A long note can use the rest of this page.
+		if "group_end" in line:
+			var whole: float = line.height
+			for j in range(i + 1, line.group_end):
+				whole += _lines[j].height + _lines[j].gap
+				if whole > room:
+					break
+			if whole <= room:
+				needed = whole
 		if lines and y + line.gap + needed > room:
 			pages.append(lines)
 			lines = []

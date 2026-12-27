@@ -2125,6 +2125,7 @@ func _reading_and_saves() -> void:
 		check("Page 1 of" in sheet.details.position(), "says that there is more")
 		sheet.read_details("")
 		same([sheet.choice, sheet.version_at], [1, 3], "retains action and version")
+		check("Owner's note" in text, "names the owner's note")
 	_score_card(two)
 	sheet.ask = func(_version): return "Game starter stopped. Restart Inlane."
 	sheet.choice = 0
@@ -2145,7 +2146,7 @@ func _score_card(game: Game) -> void:
 	game.scores.clear()
 	game.versions.assign([{"system": "A", "engine": "Pinball FX3", "file": "x", "note": ""}])
 	card.prepare(game, "A to Z  ·  N", "Pinball FX3", "Pinball FX3", "", "", false)
-	same(card.spoken(), "Night Ferry\nAurora 1979 solid state\nPlayed Never\nPlays in Pinball FX3\nOn the wall A to Z · N", "only what is known, with labels")
+	same(card.spoken(), "Night Ferry\nAurora 1979 solid state\nPlayed Never\nRating Not rated\nPlays in Pinball FX3\nOn the wall A to Z · N", "only what is known, with labels")
 	same([card.position(), card.pages.size()], ["", 1], "one page needs no number")
 	var low := card.top()
 	check(low > 1200, "a short card leaves the playfield in sight")
@@ -2153,6 +2154,14 @@ func _score_card(game: Game) -> void:
 	card.prepare(game, "", "", "", "", "", false)
 	check("High score\nACE 2,100" in card.spoken(), "a single score in reading order")
 	check(card.pages[0].any(func(line): return line.parts[-1].right and line.parts[-1].text == "2,100"), "score right aligned")
+	for large in [false, true]:
+		card.prepare(game, "", "", "", "Ramp\nReturn", "Fault ".repeat(100), large)
+		var together := false
+		for i in card.pages.size():
+			card.page = i
+			if "Owner's note" in card.spoken():
+				together = "Ramp" in card.spoken() and "Return" in card.spoken()
+		check(together, "keep a short note together at a page boundary")
 	game.starts = 12
 	game.seconds = 12040
 	game.last_played = 1763150400
