@@ -49,6 +49,11 @@ func step(by: int, cycle := false) -> void:
 	queue_redraw()
 
 
+## Only the idle show can be off limits: it cannot run without the idle timer.
+func is_enabled(of: int) -> bool:
+	return of != SHOW or not timer_off
+
+
 func label(of: int) -> String:
 	match of:
 		SOUND: return "Turn sound off" if sound else "Turn sound on"
@@ -99,7 +104,7 @@ func choices() -> Array[Dictionary]:
 	for i in page.size():
 		var id: int = page[i]
 		var box := Rect2(BUTTONS.position + Vector2(i * (width + 16.0), 0), Vector2(width, BUTTONS.size.y))
-		list.append({"id": id, "label": label(id), "box": box, "enabled": id != SHOW or not timer_off})
+		list.append({"id": id, "label": label(id), "box": box, "enabled": is_enabled(id)})
 	return list
 
 
@@ -118,6 +123,7 @@ func _draw() -> void:
 	for item in choices():
 		var box: Rect2 = item.box
 		var lit: bool = item.id == choice
-		Look.choice(self, box, lit)
+		var fade := 1.0 if item.enabled else Look.DISABLED
+		Look.choice(self, box, lit, fade)
 		var points := Look.fitted(Look.SEMIBOLD, item.label, box.size.x - 24, 32 if page == CABINET else 40, 32)
-		Look.line(self, Look.SEMIBOLD, item.label, Vector2(box.position.x, box.get_center().y), points, Look.on_choice(lit), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+		Look.line(self, Look.SEMIBOLD, item.label, Vector2(box.position.x, box.get_center().y), points, Color(Look.on_choice(lit), fade), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)

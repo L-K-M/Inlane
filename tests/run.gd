@@ -67,6 +67,7 @@ func _run() -> void:
 	_controller()
 	_sparse()
 	_related()
+	_display_choices()
 	_reading_and_saves()
 	_neighbours()
 	await _app()
@@ -1785,6 +1786,16 @@ func _shutdown(app: App) -> void:
 	same([question.choice, question.problem, question.waiting], [Leave.STAY, "The PC is still on.", false], "a failure returns to Stay here")
 	app.act("start")
 	same([requests.size(), question.visible], [1, false], "back to the wall without retrying")
+
+
+## The idle show cannot run without the idle timer, and the choice says so.
+func _display_choices() -> void:
+	var question := Leave.new()
+	question.open(Leave.OPTIONS)
+	check(question.choices().all(func(item): return item.enabled), "every display choice can be used")
+	question.timer_off = true
+	same(question.choices().map(func(item): return item.enabled), [true, true, false, true], "only the idle show is off limits")
+	question.free()
 
 
 ## What the app reports, in the order in which it happens.
