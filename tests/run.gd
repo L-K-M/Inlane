@@ -639,6 +639,7 @@ func _preparing() -> void:
 	same(offline.plan(library.games), 0, "offline media schedules no preparation")
 	check(FileAccess.file_exists(base + ".tile.jpg"), "offline media keeps prepared artwork")
 	check(offline._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table") == "ready", "offline media keeps the cache index")
+	_pausing(library)
 
 
 func _many_stand_ins() -> void:
@@ -650,6 +651,34 @@ func _many_stand_ins() -> void:
 	check(media._own.get("system/table/film", {}).is_empty(), "many same-size stand-in films are discarded")
 	same(media._shared.size(), 300, "each stand-in still has a shared-media key")
 	check(media._shared.values().all(func(items): return items.is_empty()), "shared-media lists are filtered once")
+
+
+## A table has to start at once, also while films are being read.
+func _pausing(library: Library) -> void:
+	_write("slow-tool.sh", "#!/bin/sh\nsleep 0.3\n")
+	FileAccess.set_unix_permissions(folder.path_join("slow-tool.sh"), 448)
+	for i in range(3, 9):
+		_write("Media/Future Pinball/Table Videos/Table %d (Gottlieb %d).mp4" % [i, 1961 + i * 5], "film" + "!".repeat(i))
+	var prepare := Prepare.new(folder.path_join("paused"), Media.new(folder, library.titles))
+	prepare.film_tool = folder.path_join("slow-tool.sh")
+	var work := prepare.plan(library.games)
+	prepare.start()
+	while prepare._next < prepare._tasks.size():
+		OS.delay_msec(1)
+	var began := Time.get_ticks_msec()
+	prepare.pause()
+	var claimed := prepare._next
+	prepare.poll()
+	check(Time.get_ticks_msec() - began < 100, "pausing does not wait for a film")
+	while not prepare.poll():
+		OS.delay_msec(5)
+	check(prepare._done > 0 and prepare._done < work, "every worker finishes the picture it is at, and no more")
+	same([prepare._next, prepare._done], [claimed, claimed], "none begins after the pause")
+	var left := Prepare.new(folder.path_join("paused"), Media.new(folder, library.titles)).plan(library.games)
+	same(left, work - prepare._done, "the rest is still to do")
+	same(prepare.plan(library.games), left, "and the same object can go on")
+	for i in range(3, 9):
+		DirAccess.remove_absolute(folder.path_join("Media/Future Pinball/Table Videos/Table %d (Gottlieb %d).mp4" % [i, 1961 + i * 5]))
 
 
 func _other_pictures() -> void:
