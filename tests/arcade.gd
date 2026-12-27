@@ -77,7 +77,7 @@ func _on_the_wall(games: Array[Game]) -> void:
 	app.can_play = true
 	root.add_child(app)
 	await process_frame
-	_same(app.wall._headings.map(func(heading): return heading.word), ["table", "table"], "a mixed section has tables")
+	_same(app.wall._headings.map(func(heading): return heading.word), ["table", "table", "game"], "a mixed section has tables")
 	var seen := []
 	for i in 6:
 		app.act("launch")

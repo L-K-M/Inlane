@@ -8,6 +8,7 @@ const NAMES := ["My tables", "A to Z", "Decades", "Makers", "Ratings", "Arcade"]
 enum { MINE, LETTERS, DECADES, MAKERS, RATINGS, ARCADE }
 const FAVOURITES := "Favourites"
 const RECENTLY := "Recently played"
+const ARCADE_SHORTCUT := "Arcade games"
 const RECENT := 12
 ## A letter of the arcade games should fill a row of the wall, otherwise most of it is headings.
 const ROW := 4
@@ -103,6 +104,11 @@ static func _mine(games: Array[Game]) -> Array[Dictionary]:
 		_section("Played earlier", played.slice(RECENT)),
 		_section("Never played", games.filter(func(game): return game.last_played == 0)),
 	]
+	# Like Favourites, this is a shortcut to the very same machines. On a
+	# mixed cabinet one left Tilt from the first section wraps straight here.
+	var arcade := games.filter(func(game): return game.is_arcade())
+	if not arcade.is_empty() and arcade.size() < games.size():
+		sections.append(_section(ARCADE_SHORTCUT, arcade))
 	return sections.filter(func(section): return not section.games.is_empty())
 
 
