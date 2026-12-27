@@ -26,6 +26,8 @@ A short Details page leaves the playfield in view. A backglass, logo or printed 
 
 On an attached keyboard, use arrows for neighbouring choices, Tab to move forward and Backspace to reverse. Tab cycles on the table and in Display. It stops at the ends of the wall, Cabinet and the power question. Left and right step through large print in order. Enter or 1 selects, Space is Launch and Q or Escape goes back. Only Q leaves a game. With the Shift flippers enabled a Shift press moves immediately and Tab is suppressed while Shift is down. A left mouse click means Start anywhere. On the wall, typing letters jumps to the first table whose title matches the prefix in the current order; the apron shows the search for a moment and any other control ends it. If the prefix has no match, the last letter can start a new one. Escape clears a search first. Q stays Exit.
 
+Holding both Tilt buttons keeps the wall where it is. After a second the machine has had enough: the lamps go out and both screens say TILT until one of the buttons is let go. Any other button also ends it and does what it always does.
+
 ## How tables are put together
 
 - Only lists and entries that are switched on in PinballX appear.

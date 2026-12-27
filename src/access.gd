@@ -55,6 +55,8 @@ func _layer() -> String:
 		return "waiting" if app.leaving.waiting else app.leaving.title()
 	if app.problem:
 		return "empty"
+	if app.tilted:
+		return "tilt"
 	if app.is_pulled():
 		return "pull"
 	if app.sheet.reading:
@@ -120,6 +122,8 @@ func sync() -> void:
 			message = sheet.busy + " " + sheet.game.title + ". " + sheet.patience
 		"waiting":
 			message = menu.title()
+		"tilt":
+			message = "Tilt. Let go of a Tilt button to go on."
 		"empty":
 			single = "Exit"
 			description = "Check the PinballX folder, then restart Inlane." if app.library.settings.is_empty() else "Enable tables in PinballX, then restart Inlane."

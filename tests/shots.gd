@@ -45,6 +45,7 @@ func _run() -> void:
 	app.leaving.visibility_changed.connect(func(): glass.door(app.leaving.visible))
 	glass.count = func(): return Glass.Books.new(app.library.games)
 	app.lamps.connect(glass.light)
+	app.tilt.connect(glass.tilt)
 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
 	var area := Vector2i(1080, 1920)
 	var square := Vector2i(1920, 1920)
@@ -87,6 +88,9 @@ func _run() -> void:
 			app.show_view(app.view, target)
 		elif action == "large":
 			app.set_large(true)
+		elif action == "tilt":
+			app.hold(-1, true)
+			app.hold(1, true)
 		elif action == "display":
 			app.leaving.open(app.Leave.OPTIONS)
 		elif action == "timeroff":

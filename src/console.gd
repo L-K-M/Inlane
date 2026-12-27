@@ -23,6 +23,8 @@ const NEVER := "NEVER PLAYED"
 var large_print := false
 var covered := false
 var scanning := false
+## The machine does not play until somebody lets go of Tilt.
+var tilted := false
 var art: Art
 var preview: Game
 var view := 0
@@ -92,6 +94,14 @@ func _index() -> Dictionary:
 
 
 func _draw() -> void:
+	if tilted:
+		if large_print:
+			draw_rect(Rect2(Vector2.ZERO, size), Look.enamel)
+		else:
+			Look.apron(self, Rect2(Vector2.ZERO, size), DIP)
+		var room := Rect2(MARGIN, 60, size.x - MARGIN * 2, size.y - 90)
+		Look.block(self, Look.lamp(900), "TILT", room, 400 if large_print else 260, 200, 1, Look.letters)
+		return
 	if large_print:
 		Large.wall(self)
 		return

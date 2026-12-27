@@ -12,6 +12,8 @@ signal shutdown
 signal says(rows: PackedStringArray)
 ## The bulbs behind the backglass go out, or come on again.
 signal lamps(on: bool)
+## Somebody shook the machine too hard, or has let go of it.
+signal tilt(on: bool)
 ## Something happened that an old machine would let you hear, see EVENTS in sound.gd.
 signal heard(event: String)
 ## Somebody wants the sounds on or off.
@@ -56,6 +58,9 @@ const WILD := 0.04
 ## So many shots go by before the same table can come again.
 const SHOTS := 10
 ## The light of the wall while the plunger is pulled and while the ball flies.
+## Both Tilt buttons for this long are too much for the machine.
+const TOO_HARD := 1.0
+const TILTED := 0.12
 const AIMING := 0.45
 ## After a pull the light waits before it comes back. Otherwise moving the plunger to and fro
 ## would make the whole wall flash.
@@ -99,6 +104,8 @@ var _asked_at := 0
 ## Controls that are held, as direction and whether it is Tilt. The one pressed last counts.
 var _down: Array[Vector2i] = []
 var _held := 0
+var _shaken := 0.0
+var tilted := false
 var _held_for := 0.0
 var _by_section := false
 var _since_step := 1.0
@@ -307,6 +314,9 @@ func type_letter(letter: String) -> bool:
 	if problem or sheet.is_open() or leaving.visible or is_pulled() or ball.flying:
 		return false
 	cancel_show()
+	if tilted:
+		let_go()
+		_shake(0.0)
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _typed_at > TYPE_WAIT:
 		_typed = ""
@@ -339,6 +349,9 @@ func type_letter(letter: String) -> bool:
 func act(action: String) -> bool:
 	cancel_show()
 	_clear_find()
+	if tilted:
+		let_go()
+		_shake(0.0)
 	if ball.flying:
 		ball.stop()
 		_land()
@@ -419,6 +432,8 @@ func pull(at: float) -> void:
 	if at > 0.0 and not is_pulled():
 		_line_up_shots()
 		let_go()
+		# Ends a tilt, before the light goes where the pull needs it.
+		_shake(0.0)
 		dim(AIMING, 0.12)
 	elif at <= 0.0 and is_pulled():
 		dim(1.0, 0.24, AIMED)
@@ -918,6 +933,8 @@ func _process(delta: float) -> void:
 	if console.scanning != (wall.pace != Wall.Pace.REST):
 		console.scanning = wall.pace != Wall.Pace.REST
 		console.queue_redraw()
+	if _shake(delta):
+		return
 	if _held == 0 or problem or sheet.is_open() or leaving.visible:
 		return
 	_held_for += delta
@@ -939,6 +956,22 @@ func _process(delta: float) -> void:
 	wall.slides = true
 	if wall.step(_held * pace[2], false):
 		_moved()
+
+
+## Both Tilt buttons at once hold the wall still. Held for longer, the lamps go out until one of
+## them is let go, as on every machine that somebody shook. Each way takes too long to flash.
+func _shake(delta: float) -> bool:
+	var both := Vector2i(-1, 1) in _down and Vector2i(1, 1) in _down
+	_shaken = _shaken + delta if both and not (problem or sheet.is_open() or leaving.visible or is_pulled()) else 0.0
+	if tilted != (_shaken >= TOO_HARD):
+		tilted = not tilted
+		console.tilted = tilted
+		console.queue_redraw()
+		dim(TILTED if tilted else 1.0, 0.2)
+		tilt.emit(tilted)
+		if tilted:
+			heard.emit("tilt")
+	return both
 
 
 func settle() -> void:

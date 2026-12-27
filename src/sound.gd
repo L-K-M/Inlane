@@ -20,6 +20,7 @@ const EVENTS := {
 	"press": "relay",
 	"play": "start",
 	"over": "chime_mid",
+	"tilt": "relay",
 	"favourite": "chime_low",
 	"known": "chime_mid",
 	"new": "knocker",
