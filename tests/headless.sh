@@ -16,6 +16,10 @@ for file in $(grep -l 'checks, %d failures' tests/*.gd); do
 		exit 1
 	fi
 done
+if [ -z "${SUITES[*]-}" ]; then
+	echo "FAIL no suites found"
+	exit 1
+fi
 # These lines belong to tests that hand in something broken on purpose.
 EXPECTED='notes.cfg: the note for'
 logs=$(mktemp -d "${TMPDIR:-/tmp}/inlane-headless.XXXXXX")
@@ -25,8 +29,8 @@ limited() { # seconds, then the command. macOS has no timeout of its own.
 	perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!\n"' "$@"
 }
 
-limited "$LIMIT" "$GODOT" --headless --path . --import >"$logs/import" 2>&1
-if grep -E "SCRIPT ERROR|Parse Error" "$logs/import"; then
+if ! limited "$LIMIT" "$GODOT" --headless --path . --import >"$logs/import" 2>&1 || grep -qE "SCRIPT ERROR|Parse Error" "$logs/import"; then
+	tail -n 60 "$logs/import"
 	echo "FAIL the project does not load"
 	exit 1
 fi
@@ -37,7 +41,7 @@ wait
 failed=0
 for suite in "${SUITES[@]}"; do
 	code=$(cat "$logs/$suite.code")
-	result=$(grep -E "^[0-9]+ checks, [0-9]+ failures$" "$logs/$suite" || true)
+	result=$(grep -E "^[0-9]+ checks, 0 failures$" "$logs/$suite" || true)
 	if [ "$code" = 0 ] && [ -n "$result" ] && ! grep -v "$EXPECTED" "$logs/$suite" | grep -qE "^FAIL|SCRIPT ERROR"; then
 		echo "ok   $suite: $result"
 	else

@@ -3,3 +3,4 @@ build/
 *.import
 !icon.svg.import
 tests/cabinet.env
+__pycache__/

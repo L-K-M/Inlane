@@ -26,6 +26,20 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
           echo "GODOT=$RUNNER_TEMP/$name" >>"$GITHUB_ENV"
       - run: tests/headless.sh
+      - name: Prepare pictures without a window and read the lists
+        run: |
+          python3 -m pip install --break-system-packages pillow
+          python3 tests/fixture.py "$RUNNER_TEMP/library"
+          "$GODOT" --headless --path . -- --prepare --pinballx "$RUNNER_TEMP/library" --pictures "$RUNNER_TEMP/pictures" > prepare.log 2>&1
+          grep -vE '^(Godot Engine|$)' prepare.log
+          grep -q "Finished. 0 could not be read." prepare.log
+          "$GODOT" --headless --path . -s tests/dump.gd -- "$RUNNER_TEMP/library" > dump.log 2>&1
+          grep -q "416 entries, 416 games" dump.log
+          if grep -E "SCRIPT ERROR|Parse Error" prepare.log dump.log; then exit 1; fi
+      - name: Python and shell
+        run: |
+          python3 -m py_compile tools/*.py tests/*.py
+          shellcheck -S warning tools/build.sh tests/runner.sh
   runner:
     name: Windows runner compiles
     runs-on: ubuntu-latest
@@ -36,4 +50,4 @@ jobs:
       - name: Compile the runner and the stand-in game
         run: |
           x86_64-w64-mingw32-g++-posix -std=c++17 -Wall -Wextra -Werror -O2 -static -s -municode native/runner.cpp -o InlaneRunner.exe -lgdi32 -lwinmm
-          x86_64-w64-mingw32-g++-posix -std=c++17 -Wall -O2 -static -s -municode tests/fake_game.cpp -o fake_game.exe
+          x86_64-w64-mingw32-g++-posix -std=c++17 -Wall -Wextra -Werror -O2 -static -s -municode tests/fake_game.cpp -o fake_game.exe
