@@ -112,6 +112,9 @@ func _systems() -> Array[Dictionary]:
 func _read_list(system: Dictionary, played: Dictionary) -> void:
 	var name: String = system.name
 	var text := read_text(root.path_join("Databases/%s/%s.xml" % [name, name]))
+	var inside: Array[Dictionary] = []
+	if Tiltburst.runs(settings[system.section]):
+		inside = Tiltburst.tables(settings[system.section])
 	for found in _game.search_all(_comment.sub(text, "", true)):
 		var fields := {}
 		for tag in _tag.search_all(found.get_string(2)):
@@ -143,12 +146,10 @@ func _read_list(system: Dictionary, played: Dictionary) -> void:
 		version.merge(
 			titles.read(description, fields.get("manufacturer", ""), fields.get("year", ""))
 		)
-		if Tiltburst.runs(settings[system.section]):
-			var tables := Tiltburst.tables(settings[system.section])
-			for table in tables:
+		if not inside.is_empty():
+			for table in inside:
 				_add(version.merged(table, true))
-			if not tables.is_empty():
-				return
+			return
 		_add(version)
 
 
