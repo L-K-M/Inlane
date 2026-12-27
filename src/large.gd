@@ -63,9 +63,9 @@ static func wall(on) -> void:
 	_text(on, last, 1720, 140, 68, 64, 1, Look.red)
 
 
-static func _selected(on: Control, label: String, at: int, count: int, points := 80) -> void:
-	Look.choice(on, CHOICE, true)
-	Look.block(on, Look.lamp(900) if points > 100 else Look.SEMIBOLD, label, CHOICE.grow(-32), points, 64, 3, Look.INK)
+static func _selected(on: Control, label: String, at: int, count: int, points := 80, fade := 1.0) -> void:
+	Look.choice(on, CHOICE, true, fade)
+	Look.block(on, Look.lamp(900) if points > 100 else Look.SEMIBOLD, label, CHOICE.grow(-32), points, 64, 3, Color(Look.INK, fade))
 	for direction in [-1, 1]:
 		if at + direction >= 0 and at + direction < count:
 			var tip := Vector2(540 + 492 * direction, CHOICE.get_center().y)
@@ -79,7 +79,8 @@ static func menu(on) -> void:
 	_text(on, on.context(), 320, 374, 80, 64, 4, Look.red if on.problem else Look.letters)
 	if on.waiting:
 		return
-	_selected(on, on.label(on.choice), on.page.find(on.choice), on.page.size())
+	var item: Dictionary = on.choices()[on.page.find(on.choice)]
+	_selected(on, item.label, on.page.find(on.choice), on.page.size(), 80, 1.0 if item.enabled else Look.DISABLED)
 	_text(on, "Flippers choose", 1410, 130, 68, 64, 1, Look.letters)
 	_text(on, "Start selects", 1570, 130, 68, 64, 1, Look.letters)
 	_text(on, "Exit to Cabinet" if on.page == on.OPTIONS else "Exit to wall", 1730, 130, 68, 64, 1, Look.letters)

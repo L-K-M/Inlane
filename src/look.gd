@@ -16,6 +16,8 @@ const PAPER := Color("cfcabc")
 const BLUE := Color("1f4fa3")
 ## A lamp behind print. Beside enamel it needs an ink frame, because both are light.
 const FILL := Color("ffc94d")
+## How much of a choice is left when pressing Start on it does nothing.
+const DISABLED := 0.45
 const DRUM := Color("f2efe6")
 ## Condensed letters stay readable on a screen that lies almost flat, like
 ## the stretched letters painted on a road.

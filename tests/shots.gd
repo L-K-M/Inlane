@@ -87,6 +87,8 @@ func _run() -> void:
 			app.set_large(true)
 		elif action == "display":
 			app.leaving.open(app.Leave.OPTIONS)
+		elif action == "timeroff":
+			app.leaving.timer_off = true
 		elif action == "details":
 			app.act("launch")
 		elif action.begins_with("frame:"):
