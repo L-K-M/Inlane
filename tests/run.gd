@@ -558,6 +558,10 @@ func _contrast() -> void:
 
 ## Every message has to be read on the open table, above its buttons.
 func _problems_fit() -> void:
+	for room in [75, 180, 420, 900]:
+		var size := Look.fitted(Look.BOLD, "The Addams Family", room, 84, 18)
+		check(size == 18 or Look.width(Look.BOLD, "The Addams Family", size) <= room, "fitted text stays in bounds")
+		check(size == 84 or Look.width(Look.BOLD, "The Addams Family", size + 1) > room, "fitted text uses the room")
 	var long_name := "Farside Speedway and the Lost Machines of the Northern Coast Special Edition"
 	for bounds in [[Vector2(1740, 1080), 260, 90], [Vector2(960, 800), 144, 64]]:
 		var fit := Look.layout(Look.lamp(), long_name, bounds[0], bounds[1], bounds[2], 5)
