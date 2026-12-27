@@ -7,8 +7,8 @@ $cases=@{
  takeover={ param($r) Start-Sleep 2; Say $r 'takeover'; Hear $r 'took' 5; Same "$($r.Heard)" 'ready took' 'the menu that is replaced is not reported'; Gone $r.Menu; Start-Process $r.Menu 'window 20'; Hear $r "pinballx`there" 4 }
  ends={ param($r) Play $r "exe=$($r.Game)" 'args=window 3'; Hear $r 'starting' 2; Hear $r 'playing' 3; Hear $r "ended`t[23]`tended" 8 }
  closes={ param($r) Play $r "exe=$($r.Game)" 'args=window 50'; Hear $r 'playing' 5; Start-Sleep 1; Say $r 'close'; Hear $r 'closing' 1; Hear $r "ended`t\d`tleft" 4 }
- stubborn={ param($r) Play $r "exe=$($r.Game)" 'args=stubborn 50' 'polite=1500'; Hear $r 'playing' 5; Say $r 'close'; Hear $r "ended`t\d`tleft" 7; Gone $r.Game }
- patient={ param($r) Play $r "exe=$($r.Game)" 'args=window 5' 'own_exit=20000'; Hear $r 'playing' 5; Say $r 'close'; Hear $r "ended`t[345]`tleft" 8 }
+ stubborn={ param($r) Play $r "exe=$($r.Game)" 'args=stubborn 50' 'polite=1500'; Hear $r 'playing' 5; $wait=[Diagnostics.Stopwatch]::StartNew(); Say $r 'close'; Hear $r "ended`t[01]`tleft" 7; Gone $r.Game ; if ($wait.Elapsed.TotalSeconds -lt 1) { throw 'runner did not wait for the game to close' } }
+ patient={ param($r) Play $r "exe=$($r.Game)" 'args=window 5' 'own_exit=20000'; Hear $r 'playing' 5; $wait=[Diagnostics.Stopwatch]::StartNew(); Say $r 'close'; Hear $r "ended`t[01]`tleft" 8 ; if ($wait.Elapsed.TotalSeconds -lt 3) { throw 'runner did not wait for the game to close' } }
  other={ param($r) Play $r "exe=$($r.Game)" "args=start 2 `"$($r.Second)`"" "process=$(Split-Path -Leaf $r.Second)"; Hear $r 'playing' 8; Say $r 'close'; Hear $r "ended`t\d`tleft" 5; Gone $r.Second }
  cancel={ param($r) Play $r "exe=$($r.Game)" "args=start 30 `"$($r.Second)`"" "process=$(Split-Path -Leaf $r.Second)"; Hear $r 'starting' 3; Start-Sleep 1; Say $r 'close'; Hear $r 'closing' 1; Hear $r "ended`t0`tleft" 25; Gone $r.Game; Gone $r.Second }
  late={ param($r) Play $r "exe=$($r.Game)" "args=start 3 `"$($r.Second)`"" "process=$(Split-Path -Leaf $r.Second)"; Start-Sleep 5; Say $r 'close'; Hear $r "ended`t\d`tleft" 6; Gone $r.Second }

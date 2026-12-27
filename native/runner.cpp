@@ -624,7 +624,7 @@ static void run(const Play &play) {
     string how = game.ok ? "" : "missing " + std::to_string(game.error);
     bool steam = same(file_name(play.game.exe), L"steam.exe");
     ULONGLONG begun = GetTickCount64(), starter_gone = 0, seen = 0, asked = 0, looked = 0, focused = 0, gone = 0,
-              menu_looked = begun, fitted = begun;
+              play_ended = 0, menu_looked = begun, fitted = begun;
     bool found = !by_name, playing = false, told_windows = false, escaped = false, stopped = false;
     bool startup_failed = false;
     Pids pids;
@@ -640,6 +640,7 @@ static void run(const Play &play) {
         if (now - menu_looked > 1000) menu_looked = now, other_menu = menu_runs();
         if (!asked && (button.pressed() || other_menu)) {
             asked = now;
+            if (playing) play_ended = now;
             say("closing");
             if (!found && game.alive() && !steam) stop(GetProcessId(game.process));
         }
@@ -687,12 +688,16 @@ static void run(const Play &play) {
             if (!gone) gone = now;
             if (pids.empty() || playing || asked || now - gone > 20000) how = asked ? "left" : "ended";
         }
-        if (!how.empty()) break;
+        if (!how.empty()) {
+            if (playing && !play_ended) play_ended = now;
+            break;
+        }
         if (window && !seen) seen = now;
         if (!asked) walk.go(window, now);
         if (!asked && !playing && walk.over() && window && (large || now - seen > 20000)) {
             playing = true;
             begun = now;
+            if (asked) play_ended = now;
             step_back();
             say("playing");
         }
@@ -725,7 +730,8 @@ static void run(const Play &play) {
         if (stopped && now - asked > (ULONGLONG)(play.own_exit + play.polite + 5000))
             how = "stuck";
     }
-    ULONGLONG seconds = playing ? (GetTickCount64() - begun) / 1000 : 0;
+    ULONGLONG end_of_play = play_ended ? play_ended : GetTickCount64();
+    ULONGLONG seconds = playing ? (end_of_play - begun) / 1000 : 0;
     if (!playing && how == "ended") how = "early";
     if (by_name && !found) {
         late_name = play.process;
