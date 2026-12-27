@@ -48,6 +48,10 @@ func _run() -> void:
 		return
 	var library := Library.new()
 	library.open(args[0])
+	if library.games.is_empty():
+		printerr("FAIL no tables in ", args[0])
+		quit(1)
+		return
 	var art := Art.new()
 	art.folder = args[1]
 	root.add_child(art)

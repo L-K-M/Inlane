@@ -43,6 +43,10 @@ func _run() -> void:
 	var app := App.new()
 	app.library = Library.new()
 	app.library.open(args[0])
+	if app.library.games.is_empty():
+		printerr("FAIL no tables in ", args[0])
+		quit(1)
+		return
 	app.art = art
 	app.store = Store.new("user://screen-test.cfg")
 	var glass := Glass.new()

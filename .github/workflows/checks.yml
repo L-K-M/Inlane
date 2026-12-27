@@ -1,0 +1,39 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  headless:
+    name: Headless suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: 4.7.2-stable
+      SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get Godot
+        run: |
+          name="Godot_v${VERSION}_linux.x86_64"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/${VERSION}/${name}.zip"
+          echo "$SHA256  $RUNNER_TEMP/godot.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          echo "GODOT=$RUNNER_TEMP/$name" >>"$GITHUB_ENV"
+      - run: tests/headless.sh
+  runner:
+    name: Windows runner compiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -qy g++-mingw-w64-x86-64-posix
+      - name: Compile the runner and the stand-in game
+        run: |
+          x86_64-w64-mingw32-g++-posix -std=c++17 -Wall -Wextra -Werror -O2 -static -s -municode native/runner.cpp -o InlaneRunner.exe -lgdi32 -lwinmm
+          x86_64-w64-mingw32-g++-posix -std=c++17 -Wall -O2 -static -s -municode tests/fake_game.cpp -o fake_game.exe
