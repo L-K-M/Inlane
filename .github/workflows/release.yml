@@ -1,0 +1,247 @@
+name: Release packages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      zip: ${{ steps.check.outputs.zip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require a release tag on main before staging packages
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+      - name: Check the product version
+        id: check
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The release tag must match v$version"
+            exit 1
+          fi
+          echo "zip=Inlane-v$version-windows-x64.zip" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/checks.yml
+
+  build:
+    name: Windows package
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: 4.7.2-stable
+      SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
+      TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+      ZIP: ${{ needs.version.outputs.zip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the cross compiler and the archivers
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -qy g++-mingw-w64-x86-64-posix zip unzip
+          # tools/build.sh checks its downloads with shasum and this workflow with sha256sum.
+          for tool in curl unzip zip shasum sha256sum sha512sum python3; do
+            if ! command -v "$tool" >/dev/null; then
+              echo "::error::$tool is missing on this runner."
+              exit 1
+            fi
+          done
+      - name: Name the cross compiler the way tools/build.sh does
+        run: |
+          set -euo pipefail
+          # The package ships one compiler under two names; the wrapper picks the posix one that
+          # the checks workflow compiles the runner with.
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\nexec /usr/bin/x86_64-w64-mingw32-g++-posix "$@"\n' >"$RUNNER_TEMP/bin/x86_64-w64-mingw32-g++"
+          chmod +x "$RUNNER_TEMP/bin/x86_64-w64-mingw32-g++"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: Get Godot and the Windows export templates
+        run: |
+          set -euo pipefail
+          name="Godot_v${VERSION}_linux.x86_64"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/${VERSION}/${name}.zip"
+          echo "$SHA256  $RUNNER_TEMP/godot.zip" | sha256sum -c -
+          unzip -q -o "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/$name"
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -sf "$RUNNER_TEMP/$name" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          templates="$RUNNER_TEMP/templates.tpz"
+          curl -sSfL --retry 3 -o "$templates" "https://github.com/godotengine/godot/releases/download/${VERSION}/Godot_v${VERSION}_export_templates.tpz"
+          echo "$TEMPLATES_SHA512  $templates" | sha512sum -c -
+          # Only the Windows templates are needed, and version.txt names the folder Godot reads.
+          mkdir -p "$RUNNER_TEMP/templates"
+          unzip -q -j -o "$templates" \
+            'templates/version.txt' \
+            'templates/icudt_godot.dat' \
+            'templates/windows_release_x86_64.exe' \
+            'templates/windows_release_x86_64_console.exe' \
+            'templates/windows_debug_x86_64.exe' \
+            'templates/windows_debug_x86_64_console.exe' \
+            -d "$RUNNER_TEMP/templates"
+          want="${VERSION//-/.}"
+          have=$(tr -d '\r\n' <"$RUNNER_TEMP/templates/version.txt")
+          if [ "$have" != "$want" ]; then
+            echo "::error::The export templates are for $have, not $want."
+            exit 1
+          fi
+          folder="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/$have"
+          mkdir -p "$folder"
+          mv "$RUNNER_TEMP/templates"/* "$folder"/
+          rm -f "$templates" "$RUNNER_TEMP/godot.zip"
+      - name: Keep the Godot pin in step with the checks workflow
+        run: |
+          set -euo pipefail
+          grep -qF "VERSION: $VERSION" .github/workflows/checks.yml
+          grep -qF "SHA256: $SHA256" .github/workflows/checks.yml
+      - name: Build the Windows version
+        run: tools/build.sh
+      - name: Put the package together
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist/Inlane
+          cp -R build/windows/. dist/Inlane/
+          cp LICENSE dist/Inlane/LICENSE
+          required=(
+            Inlane.exe
+            Inlane.pck
+            InlaneRunner.exe
+            LICENSE
+            font-license.txt
+            ffmpeg/ffmpeg.exe
+            ffmpeg/LICENSE.txt
+          )
+          for file in "${required[@]}"; do
+            if [ ! -s "dist/Inlane/$file" ]; then
+              echo "::error::$file is missing from the package or empty."
+              exit 1
+            fi
+          done
+          if ! compgen -G 'dist/Inlane/ffmpeg/*.dll' >/dev/null; then
+            echo "::error::ffmpeg has no DLLs in the package."
+            exit 1
+          fi
+          folders=$(cd dist/Inlane && find . -mindepth 1 -type d -print | sed 's|^\./||')
+          if [ "$folders" != "ffmpeg" ]; then
+            echo "::error::The package has folders it should not have: $folders"
+            exit 1
+          fi
+          # Anything that is not on this list is a game file, a test or a tool and must not ship.
+          while IFS= read -r file; do
+            case "$file" in
+              Inlane.exe | Inlane.pck | InlaneRunner.exe | LICENSE | font-license.txt | \
+                ffmpeg/ffmpeg.exe | ffmpeg/LICENSE.txt | ffmpeg/*.dll) ;;
+              *)
+                echo "::error::The package must not contain $file."
+                exit 1
+                ;;
+            esac
+          done < <(cd dist/Inlane && find . -type f -print | sed 's|^\./||')
+          (cd dist && zip -q -r -X "$ZIP" Inlane)
+          (cd dist && sha256sum "$ZIP" >SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          unzip -t "dist/$ZIP" >/dev/null
+      - name: Keep the package for the next jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inlane-windows-x64
+          path: |
+            dist/${{ needs.version.outputs.zip }}
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Package on a Windows runner
+    needs: [version, build]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      VERSION: 4.7.2-stable
+      ZIP: ${{ needs.version.outputs.zip }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: inlane-windows-x64
+          path: package
+      - name: Check the package on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sums = (Get-Content package/SHA256SUMS.txt) -split '\s+'
+          if ($sums[1] -ne $env:ZIP) { throw "SHA256SUMS.txt names $($sums[1]), not $($env:ZIP)" }
+          $hash = (Get-FileHash "package/$($env:ZIP)" -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $sums[0]) { throw "The checksum of $($env:ZIP) is $hash, not $($sums[0])" }
+          Expand-Archive -Path "package/$($env:ZIP)" -DestinationPath unpacked -Force
+          $required = @('Inlane.exe', 'Inlane.pck', 'InlaneRunner.exe', 'LICENSE', 'font-license.txt', 'ffmpeg/ffmpeg.exe', 'ffmpeg/LICENSE.txt')
+          foreach ($file in $required) {
+            $path = Join-Path 'unpacked/Inlane' $file
+            if (-not (Test-Path $path)) { throw "$file is missing from the package" }
+            if ((Get-Item $path).Length -eq 0) { throw "$file is empty" }
+          }
+          function Get-Machine([string]$path) {
+            $bytes = [System.IO.File]::ReadAllBytes($path)
+            $pe = [System.BitConverter]::ToInt32($bytes, 0x3C)
+            if ([System.Text.Encoding]::ASCII.GetString($bytes, $pe, 2) -ne 'PE') { throw "$path is not a Windows program" }
+            return [System.BitConverter]::ToUInt16($bytes, $pe + 4)
+          }
+          foreach ($exe in @('Inlane.exe', 'InlaneRunner.exe')) {
+            $machine = Get-Machine (Join-Path 'unpacked/Inlane' $exe)
+            if ($machine -ne 0x8664) { throw "$exe is not x86-64 (machine type $machine)" }
+          }
+          # Inlane.exe only prints its version and stops; it starts no menu and no runner.
+          $out = & (Resolve-Path 'unpacked/Inlane/Inlane.exe') --headless --version | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "Inlane.exe ended with $LASTEXITCODE" }
+          $want = $env:VERSION.Replace('-', '.')
+          if ($out -notmatch [regex]::Escape($want)) { throw "Inlane.exe printed: $out" }
+          Write-Host "ok $want"
+
+  publish:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [version, checks, build, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ZIP: ${{ needs.version.outputs.zip }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: inlane-windows-x64
+          path: dist
+      - name: Create a new release with verified checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" "$ZIP" SHA256SUMS.txt \
+            --verify-tag --title "Inlane $GITHUB_REF_NAME" --generate-notes

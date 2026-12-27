@@ -180,3 +180,5 @@ Append `night` or `reduced` to the windows test for those modes. The shots scrip
 `tests/runner.sh` runs `tests/runner.ps1` on a cabinet that has an SSH server. It tests the runner on Windows with `tests/fake_game.cpp` in place of games, and it needs no screen. Only the tests of the Start button do: `runner.ps1 -Screen` runs them on the cabinet's desktop. The top of the script says how to give it the cabinet's address. Both native programs are built with mingw. The options are in `tools/build.sh` for the runner and in `tests/runner.sh` for the other one.
 
 Every push to main and every pull request runs the headless suites, the picture preparation without a window, the Python and shell scripts and the Windows runner build on GitHub (`.github/workflows/checks.yml`). The tests that need a screen still run on a Mac.
+
+A tag `vX.Y.Z` that equals `config/version` in `project.godot` runs the same checks on the tagged files and then publishes the Windows package as a release (`.github/workflows/release.yml`). It builds with `tools/build.sh` on Linux and checks the zip on a Windows runner. See the [README](../README.md) for what the zip holds.
