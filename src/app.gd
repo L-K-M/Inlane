@@ -576,6 +576,14 @@ func played(version: Dictionary, seconds: int, reason := "") -> void:
 	sheet.rebuild()
 
 
+## A running table covers the wall and needs the memory of the graphics card itself. The pictures of
+## this table stay, because the backglass may show one all the time.
+func step_aside(on: bool) -> void:
+	if on and sheet.game:
+		art.keep_only(sheet.game)
+	wall.visible = not on and not large_print and problem.is_empty()
+
+
 func _forget_game() -> void:
 	if sheet.after:
 		sheet.after = 0

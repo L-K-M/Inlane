@@ -132,6 +132,8 @@ Prepared pictures are in `%APPDATA%\Inlane\pictures`. Inlane compares them with 
 
 Inlane also checks alternate names in `data/corrections.json`, Visual Pinball's matching `.directb2s` files and the menu icons and backgrounds inside PSP disc images. If only the backglass is available, a crop of it appears on the wall. Missing or empty cached pictures are rebuilt. The preparation report lists tables with no artwork and counts ratings by source.
 
+Inlane keeps the small pictures of about 300 tables in memory and reads others again when they come into view. While a table runs, it gives back all of them except for the ones of this table.
+
 Playfield and backglass pictures are of very different brightness. Inlane draws the dark ones brighter, as far as their brightest parts allow, and leaves the files as they are. Behind a logo without a playfield picture is a panel in the logo's main colour.
 
 ## Development

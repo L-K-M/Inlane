@@ -35,11 +35,14 @@ var _loading := {}
 var _loaded := {}
 var _recent := {}
 var _small := {}
+var keep_small := KEEP_SMALL
+var _discard := {}
 var _lock := Mutex.new()
 
 
 func texture(game: Game, size: String) -> Texture2D:
 	var name: String = Prepare.file_id(game) + FILES[size]
+	_discard.erase(name)
 	var found: Texture2D = _ready_ones.get(name)
 	if found:
 		_touch(name, size)
@@ -76,6 +79,21 @@ func forget_missing() -> void:
 	_revision += 1
 
 
+func keep_only(game: Game) -> void:
+	_waiting.clear()
+	var kept := Prepare.file_id(game) + "."
+	for name: String in _loading:
+		if not name.begins_with(kept):
+			_discard[name] = true
+	for name: String in _ready_ones.keys():
+		if not name.begins_with(kept):
+			_ready_ones.erase(name)
+			_shadows.erase(name)
+			_traits.erase(name)
+			_small.erase(name)
+			_recent.erase(name)
+
+
 func _process(_delta: float) -> void:
 	# A completed worker still owns its slot until the image is delivered.
 	# This bounds decoded images waiting for upload and prevents duplicate reads.
@@ -88,7 +106,8 @@ func _process(_delta: float) -> void:
 			var item: Dictionary = _loaded[name]
 			_loaded.erase(name)
 			_lock.unlock()
-			_take(item)
+			if not _discard.erase(name):
+				_take(item)
 			left -= 1
 			if left == 0:
 				break
@@ -104,7 +123,7 @@ func _touch(name: String, size: String) -> void:
 	var recent := _recent if large else _small
 	recent.erase(name)
 	recent[name] = true
-	if recent.size() > (KEEP if large else KEEP_SMALL):
+	if recent.size() > (KEEP if large else keep_small):
 		var oldest: String = recent.keys()[0]
 		recent.erase(oldest)
 		_ready_ones.erase(oldest)

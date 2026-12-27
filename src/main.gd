@@ -580,6 +580,8 @@ func _on_runner(event: PackedStringArray) -> void:
 	match event[0]:
 		"playing":
 			_say_busy("Playing")
+			if _game_open:
+				app.step_aside(true)
 			OS.low_processor_usage_mode_sleep_usec = SLEEP_IN_GAME
 		"closing":
 			_say_busy("Closing")
@@ -639,6 +641,7 @@ func _over(seconds: int, reason: String) -> void:
 	_plunger.forget()
 	_exit_after = Time.get_ticks_msec() + EXIT_REST
 	OS.low_processor_usage_mode_sleep_usec = ProjectSettings.get_setting("application/run/low_processor_mode_sleep_usec")
+	app.step_aside(false)
 	app.played(_version, seconds, reason)
 	if app.sheet.refusal == reason:
 		app.sheet.problem = ""
