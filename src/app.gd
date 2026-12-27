@@ -527,6 +527,7 @@ func _choose(id: int) -> void:
 	var game := sheet.game
 	match id:
 		Sheet.BACK:
+			_forget_game()
 			sheet.close(wall.lit_rect())
 		Sheet.FAVOURITE:
 			if store.set_favourite(game, not game.favourite) != OK:
@@ -604,6 +605,9 @@ func show_off() -> void:
 	leaving.visible = false
 	let_go()
 	_next = null
+	# A program or a file can go missing after the line was made.
+	while not _parade.is_empty() and not _can_be_suggested(_parade[0]):
+		_parade.pop_front()
 	if _parade.is_empty():
 		_parade = _line_up()
 	if not _parade.is_empty():
@@ -651,6 +655,7 @@ func take() -> void:
 	_clear_return()
 	heard.emit("press")
 	_next = null
+	_forget_game()
 	sheet.keep()
 	show_view(view, sheet.game)
 
