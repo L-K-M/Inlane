@@ -62,7 +62,7 @@ func has(game: Game, kind: String) -> bool:
 
 ## Compares the artwork with what is there already. Returns the work left.
 func plan(games: Array[Game]) -> int:
-	var online := _media.scan()
+	var online := _media.scan(games)
 	_jobs.clear()
 	_next = 0
 	_done = 0

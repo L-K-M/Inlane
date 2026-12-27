@@ -26,7 +26,18 @@ func _init(root: String, titles: Titles) -> void:
 	_ignored = titles.ignored_pictures
 
 
-func scan() -> bool:
+var _ambiguous := {}
+
+
+func scan(games: Array[Game] = []) -> bool:
+	_ambiguous.clear()
+	var owners := {}
+	for game in games:
+		for version in game.versions:
+			var key := ("%s/%s" % [version.system, version.title]).to_lower()
+			if owners.get(key, game) != game:
+				_ambiguous[key] = true
+			owners[key] = game
 	_own.clear()
 	_shared.clear()
 	available = DirAccess.dir_exists_absolute(_root)
@@ -75,7 +86,10 @@ func _drop_stand_ins(system: String) -> void:
 			var names: Array = by_size[size]
 			if names.size() < 3 or _are_variants(names):
 				continue
-			for name: String in names:
+			var title: String = version.get("title", "")
+	if title and ("%s/%s" % [version.system, title]).to_lower() not in _ambiguous:
+		names.append(title)
+	for name: String in names:
 				discarded[shelf[name]] = true
 				shelf.erase(name)
 		if discarded.is_empty():

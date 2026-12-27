@@ -588,6 +588,7 @@ func _preparing() -> void:
 	DirAccess.remove_absolute(folder.path_join("Media/Pinball FX3/Table Videos/BALLY_Addams.mp4"))
 	DirAccess.remove_absolute(folder.path_join("Media/Pinball FX3/Table Images/BALLY_Addams.png"))
 	check(media._own["future pinball/table/film"].has("table 4 classic"), "variants may share a film")
+	check(media.find(_game(library, "Table 4"), "table").ends_with("Table 4.mp4"), "a film named by the table title")
 	_write_bytes("pictures/%s.tile.jpg" % Prepare.file_id(_game(library, "Table 1")), picture.save_jpg_to_buffer())
 	_write("pictures/0123456789abcdef.mark.webp", "left over")
 	var personal := ["family.full.jpg", "0123456789abcdef.copy.tile.jpg", "notacacheentry00.logo.webp",
@@ -595,7 +596,7 @@ func _preparing() -> void:
 	for file in personal:
 		_write("pictures/" + file, "keep me")
 	_write("pictures/notes.txt", "not ours")
-	same(prepare.plan(library.games), 4, "pictures to prepare")
+	same(prepare.plan(library.games), 5, "pictures to prepare")
 	check(not FileAccess.file_exists(target.path_join("0123456789abcdef.mark.webp")), "pictures of unknown tables go")
 	check(FileAccess.file_exists(target.path_join("notes.txt")), "other files stay")
 	for file in personal:
@@ -605,7 +606,7 @@ func _preparing() -> void:
 		OS.delay_msec(5)
 	check(prepare.has(_game(library, "Gold Strike"), "table"), "picture found by description")
 	check(prepare.has(_game(library, "The Addams Family"), "logo"), "logo borrowed, with a wrong file ending")
-	same(prepare.problems.size(), 1, "damaged picture reported")
+	same(prepare.problems.size(), 2, "damaged picture reported")
 	check(not prepare.has(_game(library, "Gold Strike"), "glass"), "a black picture is no picture")
 	check(not FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "Table 1")) + ".tile.jpg")), "old pictures are cleared away")
 	var base := target.path_join(Prepare.file_id(_game(library, "Gold Strike")))
@@ -626,7 +627,7 @@ func _preparing() -> void:
 	var cut := Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles))
 	cut.plan(library.games)
 	cut.start()
-	while cut._done < 4:
+	while cut._done < 5:
 		OS.delay_msec(5)
 	cut._saved_at = -Prepare.SAVE_EVERY * 2
 	cut.poll()
@@ -687,6 +688,15 @@ func _other_pictures() -> void:
 	check(media.find(game, "logo").ends_with("Gold Strike.png"), "Windows filename without the colon")
 	version.file = "Gold Strike"
 	check(media.find(game, "glass").ends_with("Gold Strike.png"), "PinballX picture wins over embedded one")
+	_write_bytes("more/Media/VPX/Table Images/Gold Strike.png", bytes)
+	version.description = "Gold: Strike (Gottlieb 1975)"
+	version.file = "cryptic"
+	media.scan()
+	check(media.find(game, "table").ends_with("Gold Strike.png"), "picture named by the table title")
+	_write_bytes("more/Media/VPX/Table Images/Explicit.png", bytes)
+	library.titles.picture_names["VPX/" + version.description] = ["Explicit"]
+	media.scan(library.games)
+	check(media.find(game, "table").ends_with("Explicit.png"), "explicit picture wins over the title")
 	var disc := PackedByteArray()
 	disc.resize(22 * Embedded.SECTOR)
 	var volume := 16 * Embedded.SECTOR
