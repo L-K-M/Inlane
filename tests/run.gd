@@ -111,7 +111,16 @@ func _dates() -> void:
 	same(american, european, "both ways to write a date")
 	same(Library.parse_date("12/24/2026 12:05:00 AM"), Library.parse_date("24/12/2026 00:05:00"), "midnight")
 	same(Library.parse_date("16/01/2021 21:02:40") > 0, true, "day above twelve")
-	for bad in ["", "x", "1/2 3", "99/99/2020 1:00", "1/2/2020", "1/2/2020 25:00", "1/2/2020 12:60", "1/2/2020 13:00 PM"]:
+	for text in ["25.12.2025 14:30:12", "25. 12. 2025 14:30", "25-12-2025 14:30:12", "2025-12-25 14:30:12", "2025/12/25 14:30",
+			"12/25/2025 14:30:12", "25/12/2025 2:30:12 PM", "12/25/2025 2:30:12\u202fPM", "25/12/2025 2:30 p.m.", "25.12.25 14:30"]:
+		same(Library.parse_date(text), Library.parse_date("12/25/2025 2:30:00 PM"), "the same moment as " + text)
+	check(Library.parse_date("29.02.2024 14:00") > 0 and Library.parse_date("29.02.2000 14:00") > 0, "leap days are real")
+	same(Library.parse_date("1/2/2025 12:00 AM"), Library.parse_date("02.01.2025 00:00"), "midnight")
+	same(Library.parse_date("1/2/2025 12:00 PM"), Library.parse_date("02.01.2025 12:00"), "noon")
+	same(Library.parse_date("3/4/2020 9:51:21 AM"), Library.parse_date("04.03.2020 09:51"), "AM and PM put the month first")
+	for bad in ["", "x", "1/2 3", "99/99/2020 1:00", "1/2/2020", "25.13.2025 14:30", "never",
+			"1/2/2020 25:00", "1/2/2020 12:60", "1/2/2020 13:00 PM", "1/2/2020 00:15 AM", "1/2/2020 11:00 PX",
+			"31/02/2025 14:00", "29.02.2025 14:00", "31.4.2025 10:00", "2/30/2025 1:00 PM", "12/13/2025 25:61", "1/2/2025 24:00"]:
 		same(Library.parse_date(bad), 0, "no date in '%s'" % bad)
 
 
