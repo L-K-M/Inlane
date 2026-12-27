@@ -15,6 +15,7 @@ const LABELS := ["Stay here", "Go to PinballX", "Turn sound off", "Display", "Sh
 
 var page := CABINET
 var choice := STAY
+var book_summary := ""
 var waiting := false
 var problem := ""
 var sound := true
@@ -79,6 +80,9 @@ func context() -> String:
 	if problem:
 		return problem
 	match choice:
+		STAY:
+			if book_summary:
+				return book_summary
 		GO: return "To come back, choose Inlane in PinballX."
 		SOUND:
 			if sound and quiet:

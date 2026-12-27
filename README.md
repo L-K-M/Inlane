@@ -52,7 +52,7 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 | Exit | Q. Escape works too, but not during a game | End the game, go back or open Cabinet |
 | Keyboard navigation | Arrows, Tab and Backspace | Move by position, step forward or step back. Flippers or up/down turn pages in Details |
 
-Press **Exit** on the wall to open **Cabinet**. If the wall offers to take you back to an earlier selection, Exit takes you there first.
+Press **Exit** on the wall to open **Cabinet**. If the wall offers to take you back to an earlier selection, Exit takes you there first. While Cabinet is open, the backglass shows the **bookkeeping**: how many games were played, for how long, how many of the tables somebody has tried and which five were played longest.
 
 - **Display** is three right flipper taps from **Stay here**. Press Start to open it. Choose 100% or 200% text, reduce motion or turn off the idle show. These controls and Details work with just the playfield.
 - **Shut down PC** is now four right taps from **Stay here**. Press Start to open the confirmation on **Cancel**. Start or Exit returns to the wall. To turn off the PC, move right once from Cancel and press Start again.

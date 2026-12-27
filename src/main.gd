@@ -124,6 +124,13 @@ func _ready() -> void:
 	app.shutdown.connect(_ask_for_shutdown)
 	glass.art = art
 	app.lit.connect(glass.show_table)
+	app.leaving.visibility_changed.connect(func(): glass.door(app.leaving.visible))
+	glass.count = func():
+		var books := Glass.Books.new(app.library.games)
+		app.leaving.book_summary = books.summary() if books.starts else ""
+		app.leaving.queue_redraw()
+		access.invalidate()
+		return books
 	app.changed.connect(glass.refresh)
 	app.says.connect(_say_lit)
 	app.lamps.connect(glass.light)

@@ -42,6 +42,8 @@ func _run() -> void:
 	# Tables with "broken" in the list show the reason, all others show Play.
 	app.sheet.ask = func(version): return version.broken
 	app.lit.connect(glass.show_table)
+	app.leaving.visibility_changed.connect(func(): glass.door(app.leaving.visible))
+	glass.count = func(): return Glass.Books.new(app.library.games)
 	app.lamps.connect(glass.light)
 	art.arrived.connect(func(_id, size): if size in Art.LARGE: glass.refresh())
 	var area := Vector2i(1080, 1920)
