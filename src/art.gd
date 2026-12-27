@@ -13,9 +13,11 @@ const FILES := {
 	"logo": ".logo.webp", "glass": ".glass.jpg",
 	"detail": ".detail.jpg",
 }
-## Small pictures stay in memory. Large ones are kept for a few tables.
+## Separate working sets so a wall of thumbnails cannot evict the open table.
 const LARGE := ["full", "logo", "glass"]
 const KEEP := 12
+## Several screens in either direction, even with a mark on every tile.
+const KEEP_SMALL := 256
 const AT_ONCE := 8
 const UPLOADS := 6
 ## How far a logo's shadow reaches beyond the logo.
@@ -30,8 +32,9 @@ var _missing := {}
 var _revision := 0
 var _waiting: Array[String] = []
 var _loading := {}
-var _loaded: Array[Dictionary] = []
-var _recent: Array[String] = []
+var _loaded := {}
+var _recent := {}
+var _small := {}
 var _lock := Mutex.new()
 
 
@@ -39,6 +42,7 @@ func texture(game: Game, size: String) -> Texture2D:
 	var name: String = Prepare.file_id(game) + FILES[size]
 	var found: Texture2D = _ready_ones.get(name)
 	if found:
+		_touch(name, size)
 		return found
 	if name not in _missing and name not in _loading:
 		_waiting.erase(name)
@@ -73,21 +77,39 @@ func forget_missing() -> void:
 
 
 func _process(_delta: float) -> void:
+	# A completed worker still owns its slot until the image is delivered.
+	# This bounds decoded images waiting for upload and prevents duplicate reads.
+	var left := UPLOADS
 	for name: String in _loading.keys():
 		if WorkerThreadPool.is_task_completed(_loading[name]):
 			WorkerThreadPool.wait_for_task_completion(_loading[name])
 			_loading.erase(name)
+			_lock.lock()
+			var item: Dictionary = _loaded[name]
+			_loaded.erase(name)
+			_lock.unlock()
+			_take(item)
+			left -= 1
+			if left == 0:
+				break
 	# The newest requests are for what is on the screen now.
 	while _loading.size() < AT_ONCE and not _waiting.is_empty():
 		var name: String = _waiting.pop_back()
 		_loading[name] = WorkerThreadPool.add_task(_read.bind(name, _revision), true, "Read picture")
-	for i in UPLOADS:
-		_lock.lock()
-		var item: Dictionary = _loaded.pop_front() if not _loaded.is_empty() else {}
-		_lock.unlock()
-		if item.is_empty():
-			return
-		_take(item)
+
+
+## Godot dictionaries keep insertion order. Move hits to the newest end.
+func _touch(name: String, size: String) -> void:
+	var large := size in LARGE
+	var recent := _recent if large else _small
+	recent.erase(name)
+	recent[name] = true
+	if recent.size() > (KEEP if large else KEEP_SMALL):
+		var oldest: String = recent.keys()[0]
+		recent.erase(oldest)
+		_ready_ones.erase(oldest)
+		_shadows.erase(oldest)
+		_traits.erase(oldest)
 
 
 func _take(item: Dictionary) -> void:
@@ -103,10 +125,7 @@ func _take(item: Dictionary) -> void:
 			_shadows[name] = ImageTexture.create_from_image(item.shadow)
 		if item.trait != null:
 			_traits[name] = item.trait
-		if size in LARGE:
-			_recent.append(name)
-			if _recent.size() > KEEP:
-				_ready_ones.erase(_recent.pop_front())
+		_touch(name, size)
 	arrived.emit(name.get_slice(".", 0), size)
 
 
@@ -133,7 +152,7 @@ func _read(name: String, revision: int) -> void:
 		trait_ = Pictures.panel(image)
 	var dark: Image = _shadow(image) if image and name.ends_with(FILES.mark) else null
 	_lock.lock()
-	_loaded.append({"name": name, "image": image, "trait": trait_, "revision": revision, "shadow": dark})
+	_loaded[name] = {"name": name, "image": image, "trait": trait_, "revision": revision, "shadow": dark}
 	_lock.unlock()
 
 

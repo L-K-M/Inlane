@@ -446,6 +446,7 @@ func _turning() -> void:
 
 
 func _pictures() -> void:
+	_art_cache()
 	var wide := Image.create_empty(192, 108, false, Image.FORMAT_RGBA8)
 	wide.fill(Color.RED)
 	wide.fill_rect(Rect2i(182, 0, 10, 108), Color.BLUE)
@@ -474,6 +475,45 @@ func _pictures() -> void:
 	_programs_fit()
 	_problems_fit()
 	_contrast()
+
+
+func _art_cache() -> void:
+	var art := Art.new()
+	var pixel := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
+	var first := Game.new()
+	first.id = "first"
+	var put := func(id: String, kind: String):
+		art._take({"name": id + Art.FILES[kind], "image": pixel, "trait": 1.2, "shadow": pixel})
+	put.call(Prepare.file_id(first), "tile")
+	put.call("old", "mark")
+	for i in Art.KEEP_SMALL - 2:
+		put.call(str(i), "tile")
+	check(art.texture(first, "tile") != null, "touch a tile before eviction")
+	put.call("extra", "detail")
+	check(art.texture(first, "tile") != null and art._small.size() == Art.KEEP_SMALL, "visible tile stays in the bounded cache")
+	for cache in [art._ready_ones, art._traits, art._shadows]:
+		check("old.mark.webp" not in cache, "evicted logo leaves no texture or metadata")
+	for i in Art.KEEP + 1:
+		put.call(str(i), "glass")
+	same(art._ready_ones.size(), Art.KEEP_SMALL + Art.KEEP, "separate cache for large artwork")
+	check("0.glass.jpg" not in art._ready_ones, "oldest large image drops out")
+	for i in Art.KEEP_SMALL:
+		put.call("new%d" % i, "tile")
+	check(art.texture(first, "tile") == null and art._waiting.size() == 1, "evicted tile can be requested again")
+	art.folder = folder.path_join("empty-cache")
+	for i in Art.AT_ONCE - 1:
+		var game := Game.new()
+		game.id = str(i)
+		art.texture(game, "tile")
+	art._process(0.0)
+	for task in art._loading.values():
+		while not WorkerThreadPool.is_task_completed(task):
+			OS.delay_msec(1)
+	art._process(0.0)
+	check(art.texture(first, "tile") == null and art._waiting.is_empty(), "a finished read awaiting delivery is never requeued")
+	art._process(0.0)
+	check(art._loading.is_empty() and art._loaded.is_empty(), "all decoded work drains")
+	art.free()
 
 
 func _brightness() -> void:
