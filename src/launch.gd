@@ -43,7 +43,7 @@ static func plan(version: Dictionary, settings: Dictionary, exists := _exists) -
 		# one. PinballX expects it in the same folder.
 		section = section.duplicate()
 		var usual: String = section.executable
-		section.executable = _join(usual.get_base_dir(), program) if "\\" in usual else program
+		section.executable = _join(usual.get_base_dir(), program) if "\\" in usual and not _rooted(program) else program
 	var fields := _command(section, "", folder, file)
 	fields.args = (fields.args + " " + version.get("arguments", "")).strip_edges()
 	for step in ["before", "after"]:
@@ -84,7 +84,7 @@ static func _command(section: Dictionary, part: String, folder: String, file: St
 	words = words.replacen("[TABLEPATH]", folder).replacen("[TABLEFILEWOEXT]", file.get_basename())
 	words = words.replacen("[TABLEFILE]", file)
 	return {
-		prefix + "exe": program if ":" in program else _join(place, program),
+		prefix + "exe": program if _rooted(program) else _join(place, program),
 		prefix + "args": words,
 		prefix + "dir": place,
 	}
@@ -120,6 +120,11 @@ static func _grid_number(text: String) -> int:
 		if text.unicode_at(at) < 48 or text.unicode_at(at) > 57:
 			return 0
 	return text.to_int()
+
+
+static func _rooted(path: String) -> bool:
+	# A drive or a leading separator (including a UNC share) must not be joined to the working path.
+	return ":" in path or path.begins_with("/") or path.begins_with("\\")
 
 
 static func _flag(section: Dictionary, name: String) -> String:
