@@ -569,7 +569,7 @@ func played(version: Dictionary, seconds: int, reason := "") -> void:
 	if reason.is_empty() and seconds >= History.SHORTEST:
 		sheet.after = maxi(1, roundi(seconds / 60.0))
 		says.emit(PackedStringArray(["GAME", "OVER"]))
-	if history and reason.is_empty():
+	if history and seconds >= History.SHORTEST:
 		if not history.add(game, version, seconds):
 			sheet.problem = "This visit could not be saved in the play history."
 		_refill()
