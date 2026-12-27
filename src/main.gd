@@ -458,6 +458,7 @@ func _plunge(what: int) -> void:
 		return
 	app.cancel_show()
 	_idle.touch(Time.get_ticks_msec() / 1000.0)
+	app.cancel_show()
 	if app.is_resting() or glass.asleep:
 		_end_rest(false)
 		_plunger.ignore()
@@ -488,6 +489,7 @@ func _launch(pressed: bool) -> void:
 	if pressed:
 		app.cancel_show()
 		_idle.touch(Time.get_ticks_msec() / 1000.0)
+		app.cancel_show()
 		if app.is_resting() or glass.asleep:
 			_end_rest(false)
 		elif app.ball.flying:

@@ -45,6 +45,16 @@ func _run() -> void:
 	await process_frame
 	var app: Control = main.app
 	var wall: Control = app.wall
+	app.show_off()
+	same(app._next != null, true, "a table waits to be shown")
+	main._launch(true)
+	same(app._next, null, "holding Launch cancels the pending idle table")
+	main._forget_launch()
+	app.show_off()
+	main._plunger.pull = 0.6
+	main._plunge(main.Plunger.PULL)
+	same([app._next, app.is_pulled()], [null, true], "a plunger pull cancels it too")
+	main._stop_pull()
 	same(wall.index, 0, "start")
 	tap(KEY_SHIFT, KEY_LOCATION_RIGHT)
 	same(wall.index, 1, "right flipper")

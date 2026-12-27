@@ -227,6 +227,10 @@ func _moved() -> void:
 	changed.emit()
 
 
+func cancel_show() -> void:
+	_next = null
+
+
 ## Returns false if the press only ended a shot.
 func act(action: String) -> bool:
 	cancel_show()
@@ -302,6 +306,8 @@ func act(action: String) -> bool:
 
 ## The plunger or a held Launch, from 0 at rest to 1 all the way back.
 func pull(at: float) -> void:
+	if at > 0.0:
+		cancel_show()
 	if at > 0.0 and (problem or sheet.is_open() or leaving.visible or ball.flying):
 		return
 	if at > 0.0 and not is_pulled():
@@ -326,6 +332,7 @@ func is_pulled() -> bool:
 ## Lets the ball go. It lands on a table of the plate that was lit, and does not open it.
 ## Without a lit plate nobody was shown a choice, and nothing happens.
 func shoot(at: float) -> void:
+	cancel_show()
 	if problem or sheet.is_open() or leaving.visible or ball.flying or not is_pulled():
 		return
 	if _pools.is_empty():
