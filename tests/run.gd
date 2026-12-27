@@ -209,8 +209,10 @@ func _twins() -> void:
 		["MAME", "パロディウス", "Konami", 1990], ["MAME", "グラディウス", "Konami", 1990],
 		["MAME", "Парад 2", "", 1988], ["MAME", "Танк 2", "", 1988], ["MAME", "!", "", 1988], ["MAME", "?", "", 1988],
 	]
+	var versions: Array[Dictionary] = []
 	for entry in all:
-		library._add({"system": entry[0], "title": entry[1], "maker": entry[2], "year": entry[3], "engine": entry[0]})
+		versions.append({"system": entry[0], "title": entry[1], "maker": entry[2], "year": entry[3], "engine": entry[0]})
+	library._assemble(versions)
 	var made := library.games.map(func(game): return [game.id, game.versions.size()])
 	same(made.slice(0, 4), [
 		["terminator2judgmentday-1991", 2], ["arcade-terminator2judgmentday-1991-williams", 2],
@@ -220,33 +222,43 @@ func _twins() -> void:
 	for game in library.games:
 		ids[game.id] = true
 	same(ids.size(), 10, "no id twice")
-	library._add({"system": "MAME", "title": "Xevious", "maker": "Namco", "year": 1982, "engine": "MAME"})
-	library._add({"system": "VPX", "title": "Xevious", "maker": "Namco", "year": 1982, "engine": "VPX"})
-	library._add({"system": "MAME", "title": "Solo", "maker": "Sega", "year": 1981, "engine": "MAME"})
-	library._add({"system": "MAME", "title": "Solo", "maker": "Atari", "year": 1981, "engine": "MAME"})
-	library._add({"system": "VPX", "title": "Solo", "maker": "Atari", "year": 1981, "engine": "VPX"})
+	library._assemble([{"system": "MAME", "title": "Xevious", "maker": "Namco", "year": 1982, "engine": "MAME"}])
+	library._assemble([{"system": "VPX", "title": "Xevious", "maker": "Namco", "year": 1982, "engine": "VPX"}])
+	library._assemble([{"system": "MAME", "title": "Solo", "maker": "Sega", "year": 1981, "engine": "MAME"}])
+	library._assemble([{"system": "MAME", "title": "Solo", "maker": "Atari", "year": 1981, "engine": "MAME"}])
+	library._assemble([{"system": "VPX", "title": "Solo", "maker": "Atari", "year": 1981, "engine": "VPX"}])
 	same(library.games.slice(-5).map(func(game): return game.id), ["arcade-xevious-1982-namco", "xevious-1982", "arcade-solo-1981-stern", "arcade-solo-1981-atari", "solo-1981"], "three of one name")
-	library._add({"system": "Mame", "title": "Pole Position", "maker": "Williams", "year": 1982, "engine": "MAME"})
-	library._add({"system": "VPX", "title": "Pole Position", "maker": "Williams", "year": 1982, "engine": "VPX"})
-	library._add({"system": "Arcade", "title": "Tapper", "maker": "Bally", "year": 1983, "engine": "MAME"})
-	library._add({"system": "VPX", "title": "Tapper", "maker": "Bally", "year": 1983, "engine": "VPX"})
+	library._assemble([{"system": "Mame", "title": "Pole Position", "maker": "Williams", "year": 1982, "engine": "MAME"}])
+	library._assemble([{"system": "VPX", "title": "Pole Position", "maker": "Williams", "year": 1982, "engine": "VPX"}])
+	library._assemble([{"system": "Arcade", "title": "Tapper", "maker": "Bally", "year": 1983, "engine": "MAME"}])
+	library._assemble([{"system": "VPX", "title": "Tapper", "maker": "Bally", "year": 1983, "engine": "VPX"}])
 	same(library.games.slice(-4).map(func(game): return game.versions.size()), [1, 1, 1, 1], "the name of the system may be written in any case")
 	var titles := Titles.new()
 	same([titles.key("Fish Tales"), titles.key("Pokémon & The Ball"), titles.key("Žižkov")], ["fishtales", "pokemonball", "ikov"], "Latin titles keep their keys, and with them favourites and pictures")
 	var pair := Library.new()
 	var old := {"system": "MAME", "title": "Xevious", "maker": "Namco", "year": 1982}
 	var table := old.merged({"system": "VPX"}, true)
-	pair._add(old)
+	for makers in [["", "Namco", "Sega"], ["Sega", "Namco", ""]]:
+		var mixed := Library.new()
+		mixed._assemble([old.merged({"maker": makers[0]}, true), old.merged({"maker": makers[1]}, true), old.merged({"maker": makers[2]}, true)])
+		same(mixed.games.size(), 3, "an unknown maker never joins two different makers")
+		var unique_ids := mixed.games.map(func(game): return game.favourite_id)
+		unique_ids.sort()
+		same(unique_ids, ["arcade-xevious-1982-", "arcade-xevious-1982-namco", "arcade-xevious-1982-stern"], "names and order are independent")
+	var first := Library.new()
+	first._assemble([old.merged({"maker": ""}, true), old])
+	same([first.games.size(), first.games[0].favourite_id], [1, "arcade-xevious-1982-namco"], "one possible maker keeps the known identity")
+	pair._assemble([old])
 	var path := folder.path_join("legacy.cfg")
 	_write("legacy.cfg", "[favourites]\nxevious-1982=true\n")
 	Store.new(path).apply(pair.games)
 	check(pair.games[0].favourite, "migrate unambiguous arcade favourite")
 	var reversed := Library.new()
-	reversed._add(table)
-	reversed._add(old)
+	reversed._assemble([table])
+	reversed._assemble([old])
 	Store.new(path).apply(reversed.games)
 	same([reversed.games[0].favourite, reversed.games[1].favourite], [false, true], "adding pinball cannot transfer arcade favourite")
-	pair._add(table)
+	pair._assemble([table])
 	same([pair.games[0].id, pair.games[1].id], [reversed.games[1].id, reversed.games[0].id], "order independent identities")
 	_write("ambiguous.cfg", "[favourites]\nxevious-1982=true\n")
 	pair.games[0].favourite = false

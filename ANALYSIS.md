@@ -205,17 +205,11 @@ Keep real games and other people's processes out of the test.
 
 ### Identify title collisions before changing persistent IDs
 
-PR #28 separates video games from tables and gives titles that used to have an empty key
-(Japanese names, `A`, `The`, `&`) a key of their own, without changing any other id. Three cases
-remain. `Library._add` uses a missing maker as a wildcard, so an unnamed record can join two
-real makers, depending on the order of the lists. `Titles.key` also strips standalone articles
-in the middle of a title. And the first of two machines with one name and year gets the short
-id, so adding a system later can hand an id, with its favourite and pictures, to the other
-machine. Try two real makers preceded by an unnamed record, and a video game that is joined by a
-table of its name. Inspect membership, scores, notes, favourites and picture IDs with the input
-order reversed. Define a migration for existing favourite keys before changing grouping.
-Preserve intentional Bally/Midway/Williams matches and avoid silently copying a favourite to two
-machines.
+PR #28 separates arcade games from pinball tables and gives formerly empty keys
+a stable value. A missing maker joins an identified family only if there is one candidate.
+Ambiguous old favourites stay in the file until they can be assigned safely. Check real
+collections for titles that differ only by an article, and for a changed maker on a later
+import. Preserve intentional Bally, Midway and Williams matches.
 
 ### Keep damaged local data recoverable
 

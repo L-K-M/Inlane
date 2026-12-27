@@ -579,7 +579,6 @@ func _refusal(version: Dictionary) -> String:
 		return ""
 	# Keep the diagnostic for the opened machine, without logging every idle candidate.
 	if app.sheet.game and version in app.sheet.game.versions:
-		app.forget_refusals()
 		print("Launch refused: ", reason)
 	return refusal_text(version, reason)
 
@@ -588,6 +587,7 @@ func _play(_game: Game, version: Dictionary) -> void:
 	# Recheck right before sending. A file or the helper can disappear on the sheet.
 	var plan := Launch.plan(version, library.settings)
 	if "problem" in plan or not runner.is_open():
+		app.forget_refusals()
 		print("Launch refused: ", plan.get("problem", "Runner unavailable"))
 		if not runner.is_open():
 			_cannot("Game starter stopped. Restart Inlane.")

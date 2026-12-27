@@ -127,6 +127,7 @@ func sync() -> void:
 		"empty":
 			single = "Exit"
 			description = "Check the PinballX folder, then restart Inlane." if app.library.settings.is_empty() else "Enable tables in PinballX, then restart Inlane."
+			description = "Inlane looked in %s. " % app.library.root + description
 			message = description
 			urgent = true
 		"pull":

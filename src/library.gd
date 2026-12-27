@@ -68,8 +68,10 @@ func open(folder: String, extra_ratings := Ratings.EXTRA) -> bool:
 		played[section.to_lower()] = statistics[section]
 	var systems := _systems()
 	systems.sort_custom(func(a, b): return _rank(a.name) < _rank(b.name))
+	var versions: Array[Dictionary] = []
 	for system in systems:
-		_read_list(system, played)
+		_read_list(system, played, versions)
+	_assemble(versions)
 	var ratings := Ratings.new(titles)
 	ratings.read(read_text(root.path_join("Databases/IPDB List.txt")))
 	if extra_ratings and FileAccess.file_exists(extra_ratings):
@@ -109,7 +111,7 @@ func _systems() -> Array[Dictionary]:
 	return found
 
 
-func _read_list(system: Dictionary, played: Dictionary) -> void:
+func _read_list(system: Dictionary, played: Dictionary, versions: Array[Dictionary]) -> void:
 	var name: String = system.name
 	var text := read_text(root.path_join("Databases/%s/%s.xml" % [name, name]))
 	var inside: Array[Dictionary] = []
@@ -148,9 +150,9 @@ func _read_list(system: Dictionary, played: Dictionary) -> void:
 		)
 		if not inside.is_empty():
 			for table in inside:
-				_add(version.merged(table, true))
+				versions.append(version.merged(table, true))
 			return
-		_add(version)
+		versions.append(version)
 
 
 ## PinballX writes names into its play history without spaces and symbols.
@@ -158,28 +160,47 @@ func safe(file: String) -> String:
 	return _unsafe.sub(file.replace(" ", "_"), "", true)
 
 
-func _add(version: Dictionary) -> void:
-	var key := "%s-%d" % [titles.key(version.title), version.year]
+## An unnamed version can belong to a known maker only when there is one
+## candidate in its system family. Resolve this before input order can decide it.
+func _assemble(versions: Array[Dictionary]) -> void:
+	var groups := {}
+	for version in versions:
+		var key := "%s-%d" % [titles.key(version.title), version.year]
+		var bucket: Array = groups.get_or_add([key, is_arcade(version.system)], [])
+		bucket.append(version)
+	for id: Array in groups:
+		var makers := {}
+		for version: Dictionary in groups[id]:
+			var family := titles._family(version.maker, version.year)
+			if family:
+				makers[family] = version.maker
+		var only: String = makers.values()[0] if makers.size() == 1 else ""
+		for version: Dictionary in groups[id]:
+			var maker: String = version.maker if titles._family(version.maker, version.year) else only
+			_add(version, id[0], maker)
+
+
+func _add(version: Dictionary, key: String, maker: String) -> void:
 	var arcade := is_arcade(version.system)
 	var twins: Array = _by_key.get_or_add(key, [])
 	for game: Game in twins:
 		# One film could become a pinball table and a video game in the same year, and Midway
 		# made both. They only share the name.
-		if is_arcade(game.versions[0].system) == arcade and titles.same_maker(game.maker, version.maker, version.year):
+		if is_arcade(game.versions[0].system) == arcade and titles._family(game.maker, version.year) == titles._family(maker, version.year):
 			game.versions.append(version)
 			return
 	var game := Game.new()
 	# The arcade namespace never depends on which list was read first.
 	var legacy := "%s-%d" % [titles.legacy_key(version.title), version.year]
 	game.legacy_ids = PackedStringArray([legacy, legacy + "-" + titles.legacy_key(version.maker)])
-	game.favourite_id = _machine_id(key, version.maker, version.year, arcade)
+	game.favourite_id = _machine_id(key, maker, version.year, arcade)
 	game.id = game.favourite_id if arcade else key
 	for twin: Game in twins:
 		if not arcade and not is_arcade(twin.versions[0].system):
 			twin.id = _machine_id(key, twin.maker, twin.year, false)
-			game.id = _machine_id(key, version.maker, version.year, false)
+			game.id = _machine_id(key, maker, version.year, false)
 	game.title = version.title
-	game.maker = version.maker
+	game.maker = maker if maker else version.maker
 	game.year = version.year
 	game.versions.append(version)
 	twins.append(game)
