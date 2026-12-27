@@ -572,9 +572,15 @@ static func refusal_text(version: Dictionary, reason: String) -> String:
 func _refusal(version: Dictionary) -> String:
 	if _no_play:
 		return _no_play
-	if History.name_of(version) in _missing:
-		return "Program missing. Choose another table."
-	var reason: String = Launch.plan(version, library.settings).get("problem", "")
+	var plan := Launch.plan(version, library.settings)
+	var name_in_history := History.name_of(version)
+	if name_in_history in _missing:
+		# A drive or a program can return without the cabinet restarting.
+		var program: String = plan.get("exe", "")
+		if program.is_empty() or not FileAccess.file_exists(program):
+			return "Program missing. Choose another table."
+		_missing.erase(name_in_history)
+	var reason: String = plan.get("problem", "")
 	if not reason:
 		return ""
 	# Keep the diagnostic for the opened machine, without logging every idle candidate.
