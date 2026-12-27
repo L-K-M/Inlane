@@ -80,6 +80,9 @@ var problem := ""
 ## What the plunger can shoot for right now, as lists of tables in the order of the plates.
 var _pools: Array[Array] = []
 var _shots: Array[Game] = []
+## For each table, whether each of its versions can start, as far as it was looked at.
+var _refused := {}
+var _refused_by: Callable
 ## Tables the cabinet can dress up as, in the order in which they come.
 var _parade: Array[Game] = []
 ## The next one while its pictures are being read, and since when.
@@ -199,6 +202,8 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 		sheet.peers = Views.peers(library.games)
 		console.views = Views.offered(library.games)
 		_catalogue = library
+		forget_refusals()
+		_parade.clear()
 		_revision = library.revision
 	view = new_view
 	console.view = view
@@ -344,7 +349,13 @@ func shoot(at: float) -> void:
 		return
 	console.pull = 0.0
 	console.queue_redraw()
-	var game: Game = _pools[Plunger.zone(at, _pools.size())].pick_random()
+	var pool := _pools[Plunger.zone(at, _pools.size())]
+	var game: Game = pool.pick_random()
+	while not _can_start(game, true):
+		pool.erase(game)
+		if pool.is_empty():
+			return
+		game = pool.pick_random()
 	_shots.append(game)
 	if _shots.size() > SHOTS:
 		_shots.pop_front()
@@ -394,13 +405,32 @@ func pools() -> Array[Array]:
 	return lists
 
 
-## Tables that nobody asked for have to be real ones that can be played.
+## Tables that nobody asked for have to be real ones that can be played. Why a version cannot start is
+## remembered, because the answer looks for files, and it is looked for on every pull.
 func _can_be_suggested(game: Game) -> bool:
-	return not game.is_arcade() and _can_start(game)
+	return not game.is_arcade() and _can_start(game, true)
 
 
-func _can_start(game: Game) -> bool:
-	return not game.versions.all(func(version): return sheet.ask.call(version) != "")
+func _can_start(game: Game, fresh := false) -> bool:
+	if fresh:
+		_refused.erase(game)
+	if _refused_by != sheet.ask:
+		forget_refusals()
+		_refused_by = sheet.ask
+	var known: Array = _refused.get_or_add(game, [])
+	while known.size() < game.versions.size():
+		known.append(null)
+	for i in game.versions.size():
+		if known[i] == null:
+			known[i] = sheet.ask.call(game.versions[i]) != ""
+		if not known[i]:
+			return true
+	return false
+
+
+## After a game, or when the runner is lost, files may have changed.
+func forget_refusals() -> void:
+	_refused.clear()
 
 
 ## One step back: out of a question, out of a table, out of Inlane.
@@ -577,6 +607,7 @@ func _by_id(id: String) -> Game:
 
 ## The table is over, or did not start and there is a reason to show.
 func played(version: Dictionary, seconds: int, reason := "") -> void:
+	forget_refusals()
 	var game := sheet.game
 	sheet.busy = ""
 	sheet.problem = reason
@@ -623,10 +654,10 @@ func show_off() -> void:
 	let_go()
 	_next = null
 	# A program or a file can go missing after the line was made.
-	while not _parade.is_empty() and not _can_be_suggested(_parade[0]):
-		_parade.pop_front()
 	if _parade.is_empty():
 		_parade = _line_up()
+	while not _parade.is_empty() and not _can_be_suggested(_parade[0]):
+		_parade.pop_front()
 	if not _parade.is_empty():
 		_next = _parade.pop_front()
 		_asked_at = Time.get_ticks_msec()
@@ -637,7 +668,7 @@ func _line_up() -> Array[Game]:
 	var fresh: Array[Game] = []
 	var known: Array[Game] = []
 	for game in library.games:
-		if not art.may_have(game, "full") or not art.may_have(game, "glass") or not _can_be_suggested(game):
+		if not art.may_have(game, "full") or not art.may_have(game, "glass") or game.is_arcade() or not _can_start(game):
 			continue
 		(fresh if game.last_played == 0 else known).append(game)
 	fresh.shuffle()

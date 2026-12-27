@@ -551,6 +551,7 @@ func _refusal(version: Dictionary) -> String:
 		return ""
 	# Keep the diagnostic for the opened machine, without logging every idle candidate.
 	if app.sheet.game and version in app.sheet.game.versions:
+		app.forget_refusals()
 		print("Launch refused: ", reason)
 	return refusal_text(version, reason)
 
@@ -617,6 +618,7 @@ func _cannot(reason: String) -> void:
 	_no_play = reason
 	app.can_play = false
 	app.queue_redraw()
+	app.forget_refusals()
 	if app.sheet.is_open():
 		app.sheet.revalidate()
 

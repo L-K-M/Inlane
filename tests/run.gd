@@ -1526,6 +1526,15 @@ func _shooting() -> void:
 	for part: Node in [app, app.wall, app.ball]:
 		part.set_process(false)
 	app.show_view(Views.LETTERS, games[1])
+	var asked := [0]
+	app.sheet.ask = func(version): asked[0] += 1; return "No." if version.engine == "Pinball FX3" else ""
+	app.pools()
+	same(asked[0], games.size() - 1, "every version is checked once, and the arcade game not at all")
+	app.pools()
+	same(asked[0], games.size() - 1, "and the answer is remembered for the next pull")
+	app.forget_refusals()
+	app.pools()
+	same(asked[0], games.size() * 2 - 2, "until a game is over")
 	var lists := app.pools()
 	same(lists[0], [games[2], games[3]], "favourites without the arcade game and the current table")
 	same(lists[1], [games[4], games[5]], "played before, and no favourites")
