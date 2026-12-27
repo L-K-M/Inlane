@@ -117,6 +117,8 @@ func _ready() -> void:
 	# Kept here, because a Callable does not keep its object.
 	notes = Notes.new(library.titles)
 	app.sheet.advise = notes.about
+	for game in library.games:
+		game.has_note = notes.has(game)
 	app.play.connect(_play)
 	app.leave.connect(_ask_for_pinballx)
 	app.shutdown.connect(_ask_for_shutdown)

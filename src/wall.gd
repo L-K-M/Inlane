@@ -64,6 +64,7 @@ var _heading_y := PackedFloat64Array()
 var _length := 0.0
 var _glow := {}
 var _show_ratings := false
+var _arcade := false
 var _calm := ShaderMaterial.new()
 ## The headings, the frame and the sign are lamps and lie over the pictures, so they keep their light.
 ## A frame that fades lies under the picture that is lit now.
@@ -81,7 +82,8 @@ func _init() -> void:
 	add_child(_lights)
 
 
-func fill(new_sections: Array[Dictionary], show_ratings := false) -> void:
+func fill(new_sections: Array[Dictionary], show_ratings := false, arcade := false) -> void:
+	_arcade = arcade
 	sections = new_sections
 	_show_ratings = show_ratings
 	cells.clear()
@@ -363,7 +365,16 @@ func _draw_tile(at: int, glow: float) -> void:
 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
 		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65 * lamps))
 		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale, Color(Look.STAR, lamps))
-	if game.kind == "arcade game" and not (_show_ratings and game.rating > 0):
+	# A small paper card marks a table with an owner's note, like the card on the glass.
+	if game.has_note:
+		var note_at := box.position + Vector2(68 if game.favourite else 20, 20) * scale
+		var note_box := Rect2(note_at, Vector2(28, 36) * scale)
+		Look.plate(self, note_box, Color(0, 0, 0, 0.5 * lamps), 3 * scale)
+		Look.plate(self, note_box.grow(-2 * scale), Color(Look.note_paper, lamps), 2 * scale)
+		Look.plate(self, note_box.grow(-2 * scale), Color.TRANSPARENT, 2 * scale, maxf(1.0, 2 * scale), Color(Look.note_ink, lamps))
+		for line in 3:
+			draw_rect(Rect2(note_at + Vector2(6, 10 + line * 8) * scale, Vector2(16, 2) * scale), Color(Look.note_ink, 0.7 * lamps))
+	if game.is_arcade() and not _arcade and sections[cells[at].section].name != Views.ARCADE_SHORTCUT and not (_show_ratings and game.rating > 0):
 		_draw_tag(box, scale)
 
 
