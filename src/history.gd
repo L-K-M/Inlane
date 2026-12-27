@@ -8,6 +8,7 @@ const SHORTEST := 45
 
 var _path := ""
 var _plays := {}
+var _blocked := false
 
 
 func _init(path := "user://history.json") -> void:
@@ -17,7 +18,10 @@ func _init(path := "user://history.json") -> void:
 		if json.parse(FileAccess.get_file_as_string(_path)) == OK and json.data is Dictionary:
 			_plays = json.data
 		else:
-			DirAccess.rename_absolute(_path, _path + ".damaged")
+			var damaged := _path + ".damaged"
+			if FileAccess.file_exists(damaged):
+				damaged += "." + str(Time.get_unix_time_from_system())
+			_blocked = DirAccess.rename_absolute(_path, damaged) != OK
 
 
 static func name_of(version: Dictionary) -> String:
@@ -62,10 +66,12 @@ func add(game: Game, version: Dictionary, seconds: int, now := now_here()) -> bo
 	if seconds < SHORTEST:
 		return true
 	_add(game, version, 1, seconds, now)
+	if _blocked:
+		return false
 	var play := _record(version)
 	play.starts = int(play.get("starts", 0)) + 1
 	play.seconds = int(play.get("seconds", 0)) + seconds
-	play.last = now
+	play.last = maxi(int(play.get("last", 0)), now)
 	_plays[name_of(version)] = play
 	return write_safely(_path, JSON.stringify(_plays, "\t")) == OK
 

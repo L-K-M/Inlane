@@ -17,7 +17,9 @@ func _init(path := "user://favourites.cfg") -> void:
 func apply(games: Array[Game]) -> void:
 	for game in games:
 		if _file.has_section_key("favourites", game.id):
-			game.favourite = _file.get_value("favourites", game.id)
+			var value: Variant = _file.get_value("favourites", game.id)
+			if value is bool:
+				game.favourite = value
 
 
 func set_favourite(game: Game, on: bool) -> Error:
