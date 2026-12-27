@@ -511,10 +511,16 @@ func _preparing() -> void:
 	check(media._own["future pinball/table/film"].has("table 4 classic"), "variants may share a film")
 	_write_bytes("pictures/%s.tile.jpg" % Prepare.file_id(_game(library, "Table 1")), picture.save_jpg_to_buffer())
 	_write("pictures/0123456789abcdef.mark.webp", "left over")
+	var personal := ["family.full.jpg", "0123456789abcdef.copy.tile.jpg", "notacacheentry00.logo.webp",
+		"0123456789abcde.glass.jpg", "0123456789abcdef.jpg"]
+	for file in personal:
+		_write("pictures/" + file, "keep me")
 	_write("pictures/notes.txt", "not ours")
 	same(prepare.plan(library.games), 4, "pictures to prepare")
 	check(not FileAccess.file_exists(target.path_join("0123456789abcdef.mark.webp")), "pictures of unknown tables go")
 	check(FileAccess.file_exists(target.path_join("notes.txt")), "other files stay")
+	for file in personal:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "keep me", "unrelated picture survives cleanup")
 	prepare.start()
 	while not prepare.poll():
 		OS.delay_msec(5)
