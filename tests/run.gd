@@ -843,6 +843,9 @@ Name=Empty
 	check("start" not in plan.call("System_1", "1942"), "everywhere else it is 1")
 	check("before_exe" not in plan.call("System_1", "1942"), "a command without a program is left out")
 	same(plan.call("System_1", "1942").args, "1942", "names stay as they are")
+	var network := settings.duplicate(true)
+	network["System_1"]["executable"] = "\\\\server\\share\\mame64.exe"
+	same(Launch.plan({"section": "System_1", "file": "1942", "engine": "E"}, network, exists).exe, "\\\\server\\share\\mame64.exe", "a UNC program path stays absolute")
 	fields = plan.call("System_3", "mm.zip")
 	same([fields.exe, fields.args], ["D:\\else\\advmame.exe", "mm"], "full path, and a name without its ending")
 	check("does not say" in plan.call("PinballArcade", "x").problem, "Pinball Arcade without a place in its menu")

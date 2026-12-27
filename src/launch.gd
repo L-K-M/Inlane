@@ -83,7 +83,7 @@ static func _command(section: Dictionary, part: String, folder: String, file: St
 	words = words.replacen("[TABLEPATH]", folder).replacen("[TABLEFILEWOEXT]", file.get_basename())
 	words = words.replacen("[TABLEFILE]", file)
 	return {
-		prefix + "exe": program if ":" in program else _join(place, program),
+		prefix + "exe": program if _rooted(program) else _join(place, program),
 		prefix + "args": words,
 		prefix + "dir": place,
 	}
@@ -106,6 +106,11 @@ static func walk(grid: String, seconds: int) -> String:
 	steps.append("1200 %d" % ENTER)
 	steps.append("4000 0")
 	return " ".join(steps)
+
+
+static func _rooted(path: String) -> bool:
+	# A drive or a leading separator (including a UNC share) must not be joined to the working path.
+	return ":" in path or path.begins_with("/") or path.begins_with("\\")
 
 
 static func _flag(section: Dictionary, name: String) -> String:
