@@ -86,14 +86,15 @@ var _shown := ""
 var _planning := -1
 
 
+static func _option(args: PackedStringArray, name: String, fallback: String) -> String:
+	var at := args.find(name)
+	return args[at + 1] if at >= 0 and at + 1 < args.size() else fallback
+
+
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var folder := PINBALLX
-	if "--pinballx" in args:
-		folder = args[args.find("--pinballx") + 1]
-	var pictures := ProjectSettings.globalize_path(PICTURES)
-	if "--pictures" in args:
-		pictures = args[args.find("--pictures") + 1]
+	var folder := _option(args, "--pinballx", PINBALLX)
+	var pictures := _option(args, "--pictures", ProjectSettings.globalize_path(PICTURES))
 	library.open(folder)
 	prepare = Prepare.new(pictures, Media.new(folder, library.titles))
 	if "--prepare" in args:
@@ -132,8 +133,9 @@ func _ready() -> void:
 	_cabinet = "--desktop" not in args
 	runner.said.connect(_on_runner)
 	_menu = [folder.replace("/", "\\") + "\\PinballX.exe"]
-	if "--runner" in args:
-		runner.open(args[args.find("--runner") + 1], _menu)
+	var test_runner := _option(args, "--runner", "")
+	if test_runner:
+		runner.open(test_runner, _menu)
 	elif _cabinet:
 		runner.open("", _menu)
 	app.can_play = runner.is_open()
