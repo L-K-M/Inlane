@@ -522,6 +522,16 @@ func _finish_planning() -> void:
 		_planning = -1
 
 
+static func refusal_text(version: Dictionary, reason: String) -> String:
+	if version.get("broken", ""):
+		return version.broken
+	if reason.begins_with("The table file is missing"):
+		return "Table file missing. Choose another table."
+	if "no program" in reason:
+		return "No program set in PinballX. Choose another table."
+	return "Table unavailable. Choose another table."
+
+
 ## Why this version of a table cannot be started, or "".
 func _refusal(version: Dictionary) -> String:
 	if _no_play:
@@ -534,11 +544,7 @@ func _refusal(version: Dictionary) -> String:
 	# Keep the diagnostic for the opened machine, without logging every idle candidate.
 	if app.sheet.game and version in app.sheet.game.versions:
 		print("Launch refused: ", reason)
-	if reason.begins_with("The table file is missing"):
-		return "Table file missing. Choose another table."
-	if "no program" in reason:
-		return "No program set in PinballX. Choose another table."
-	return "Table unavailable. Choose another table."
+	return refusal_text(version, reason)
 
 
 func _play(_game: Game, version: Dictionary) -> void:
