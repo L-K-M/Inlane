@@ -22,6 +22,8 @@ const AT_ONCE := 8
 const UPLOADS := 6
 ## How far a logo's shadow reaches beyond the logo.
 const SHADOW := 24
+## Inks for tables without artwork. A maker always has the same one.
+const INKS := [0.0, 0.05, 0.1, 0.36, 0.47, 0.57, 0.67, 0.86]
 
 var folder := ""
 var _ready_ones := {}
@@ -29,6 +31,9 @@ var _ready_ones := {}
 var _traits := {}
 var _shadows := {}
 var _missing := {}
+## What was missing at the last look. Unlike _missing it stays while pictures are being prepared,
+## so that tiles do not change to and fro.
+var _absent := {}
 var _revision := 0
 var _waiting: Array[String] = []
 var _loading := {}
@@ -63,9 +68,20 @@ func exposure(game: Game, size := "tile") -> float:
 	return _traits.get(Prepare.file_id(game) + FILES[size], 1.0)
 
 
-## What lies behind a logo when there is no playfield picture.
+## True once it is known that the wall has no picture for this table.
+func is_bare(game: Game) -> bool:
+	var id := Prepare.file_id(game)
+	return id + FILES.tile in _absent and id + FILES.mark in _absent and id + FILES.detail in _absent
+
+
+## What lies behind a logo when there is no playfield picture, or behind the name alone.
 func panel(game: Game) -> Color:
-	return _traits.get(Prepare.file_id(game) + FILES.mark, Look.PANEL)
+	var none := Color.from_hsv(ink(game), 0.5, 0.2) if is_bare(game) else Look.PANEL
+	return _traits.get(Prepare.file_id(game) + FILES.mark, none)
+
+
+static func ink(game: Game) -> float:
+	return INKS[game.maker.md5_text().left(6).hex_to_int() % INKS.size()]
 
 
 ## Lies under the logo, so that it stands out from any playfield.
@@ -138,7 +154,11 @@ func _take(item: Dictionary) -> void:
 		# A worker may have checked just before preparation finished.
 		if item.revision == _revision:
 			_missing[name] = true
+			_absent[name] = true
+			# The colour of a logo goes with the logo.
+			_traits.erase(name)
 	else:
+		_absent.erase(name)
 		_ready_ones[name] = ImageTexture.create_from_image(item.image)
 		if item.shadow:
 			_shadows[name] = ImageTexture.create_from_image(item.shadow)
