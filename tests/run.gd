@@ -1847,6 +1847,31 @@ func _sparse() -> void:
 	app._dress_up()
 	check(app.is_resting() and app.sheet.game == b, "only a complete current pair is shown")
 	app.wake()
+	app.show_view(Views.LETTERS, a)
+	app.act("start")
+	app.sheet.settle()
+	var shown := []
+	app.lit.connect(func(game): shown.append(game))
+	app._next = b
+	app._dress_up()
+	app.sheet._process(0.1)
+	check(shown.is_empty(), "backglass stays on the open table during the fade")
+	app.act("start")
+	app.sheet._process(0.4)
+	same([app.sheet.game, app.sheet.busy, app.sheet.idle], [a, "Starting", false], "Start cancels the incoming idle table")
+	app.sheet.busy = ""
+	app._next = b
+	app._dress_up()
+	app.sheet._process(0.4)
+	same([app.sheet.game, app.sheet.idle, shown], [b, true, [b]], "backglass changes at the actual swap")
+	app.take()
+	same(app.wall.current(), b, "Start keeps the visible idle machine")
+	app._next = a
+	app._dress_up()
+	app.sleep()
+	app.sheet._process(0.4)
+	same(app.sheet.game, b, "sleep cancels a pending fade")
+	app.wake()
 	for game in app.library.games:
 		art._missing[Prepare.file_id(game) + Art.FILES.full] = true
 	app._next = fit[2]

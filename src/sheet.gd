@@ -8,6 +8,9 @@ const Game := preload("res://src/game.gd")
 const Art := preload("res://src/art.gd")
 const Look := preload("res://src/look.gd")
 const Views := preload("res://src/views.gd")
+
+signal idle_started(game: Game)
+
 const MARGIN := 28.0
 const APRON := 1440.0
 const DIP := 44.0
@@ -139,8 +142,17 @@ func swap(new_game: Game, from: Rect2) -> void:
 		# that is about to be exchanged.
 		idle = true
 	else:
-		open(new_game, from)
-		idle = true
+		_show_idle(new_game, from)
+
+
+func _show_idle(new_game: Game, from: Rect2) -> void:
+	open(new_game, from)
+	idle = true
+	idle_started.emit(game)
+
+
+func cancel_swap() -> void:
+	_coming = null
 
 
 ## Somebody wants the table that is shown.
@@ -274,8 +286,7 @@ func _process(delta: float) -> void:
 	if _coming:
 		_veil = move_toward(_veil, 1.0, delta / (0.3 if still else 0.25))
 		if _veil == 1.0:
-			open(_coming, _from)
-			idle = true
+			_show_idle(_coming, _from)
 			amount = 1.0
 		queue_redraw()
 	elif _veil > 0.0:

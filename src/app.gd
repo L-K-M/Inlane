@@ -113,6 +113,7 @@ func _ready() -> void:
 	console.position = Vector2(0, SIZE.y - CONSOLE)
 	console.size = Vector2(SIZE.x, CONSOLE)
 	sheet.size = SIZE
+	sheet.idle_started.connect(lit.emit)
 	ball.size = SIZE
 	ball.landed.connect(_land)
 	add_child(wall)
@@ -228,7 +229,7 @@ func _moved() -> void:
 
 ## Returns false if the press only ended a shot.
 func act(action: String) -> bool:
-	_next = null
+	cancel_show()
 	if ball.flying:
 		ball.stop()
 		_land()
@@ -639,14 +640,20 @@ func _dress_up() -> void:
 	var glass := art.texture(_next, "glass")
 	if full and glass:
 		sheet.swap(_next, wall.lit_rect())
-		lit.emit(_next)
 		_next = null
 	elif not art.may_have(_next, "full") or not art.may_have(_next, "glass") or Time.get_ticks_msec() - _asked_at > 5000:
 		show_off()
 
 
-func sleep() -> void:
+## A player can return while the next pair is loading or while the
+## current sheet is fading out. The visible table still owns Start.
+func cancel_show() -> void:
 	_next = null
+	sheet.cancel_swap()
+
+
+func sleep() -> void:
+	cancel_show()
 	modulate = Color.BLACK
 
 
