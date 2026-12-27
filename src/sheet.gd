@@ -377,10 +377,10 @@ func _draw_advice(fade: float, up: float) -> void:
 	for row in rows:
 		width = maxf(width, Look.width(Look.SEMIBOLD, row, points))
 	var box := Rect2(MARGIN, APRON - up - 34 - rows.size() * 50 - 36, width + 64, rows.size() * 50 + 36)
-	Look.plate(self, box, Color(Look.PAPER, fade), 4)
-	Look.plate(self, box.grow(-8), Color.TRANSPARENT, 4, 3, Color(Look.BLUE, fade))
+	Look.plate(self, box, Color(Look.note_paper, fade), 4)
+	Look.plate(self, box.grow(-8), Color.TRANSPARENT, 4, 3, Color(Look.note_ink, fade))
 	for i in rows.size():
-		Look.line(self, Look.SEMIBOLD, rows[i], Vector2(box.position.x + 32, box.position.y + 43 + i * 50), points, Color(Look.BLUE, fade))
+		Look.line(self, Look.SEMIBOLD, rows[i], Vector2(box.position.x + 32, box.position.y + 43 + i * 50), points, Color(Look.note_ink, fade))
 
 
 static func _fits(text: String, points: int) -> bool:

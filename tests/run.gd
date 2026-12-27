@@ -570,7 +570,8 @@ func _contrast() -> void:
 			["facts on enamel", Look.faint, Look.enamel, 4.5], ["arrows on enamel", Look.red, Look.enamel, 4.5],
 			["a button's name", Look.key_letters, Look.key_fill, 7.0], ["a button on enamel", Look.key_fill, Look.enamel, 3.0],
 			["you are here", Color.WHITE, Look.here, 4.5], ["its plate on enamel", Look.here, Look.enamel, 3.0],
-			["what Start will do", Look.INK, Look.FILL, 7.0], ["a note", Look.BLUE, Look.PAPER, 4.5],
+			["what Start will do", Look.INK, Look.FILL, 7.0], ["a note", Look.note_ink, Look.note_paper, 4.5],
+			["a note card on enamel", Look.note_paper, Look.enamel, 1.3],
 			["lit words", Look.LIT, Look.BACK, 7.0], ["words beside them", Look.QUIET, Look.BACK, 7.0], ["reels", Look.INK, Look.DRUM, 7.0],
 		]:
 			var got: float = ratio.call(pair[1], pair[2])
