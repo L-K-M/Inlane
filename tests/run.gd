@@ -2104,13 +2104,18 @@ func _reading_and_saves() -> void:
 		sheet.read_details("Unabridged section")
 		var text := ""
 		for page in sheet.details.pages:
+			check(not page.is_empty() and not page[-1].get("keep", false), "a heading keeps its first line")
+			var spoken := PackedStringArray()
 			var last := 0.0
 			for line in page:
 				check(line.y - line.height / 2 >= last - 0.01, "a line starts below the one before it")
 				last = line.y + line.height / 2
+				spoken.append(" ".join(line.parts.map(func(part): return part.text)))
 				for part in line.parts:
 					text += part.text + " "
 					check(part.x + Look.width(part.face, part.text, part.size) <= sheet.details.width, "measured Details row")
+			same(sheet.details.spoken(), "\n".join(spoken), "spoken page follows the visible headings and scores")
+			sheet.details.step(1)
 			check(sheet.details.top() + last <= (1500 if large else 1790), "the buttons stay free")
 		check("Edition" in text and "Unabridged section" in text and "End of note." in text and "Program 2" in text and "987,654,321,012,345" in text, "all overflow text and scores")
 		sheet.details.step(1000)
@@ -2144,6 +2149,10 @@ func _score_card(game: Game) -> void:
 	same([card.position(), card.pages.size()], ["", 1], "one page needs no number")
 	var low := card.top()
 	check(low > 1200, "a short card leaves the playfield in sight")
+	game.scores.assign([{"name": "ACE", "score": 2100}, {"name": "", "score": 0}])
+	card.prepare(game, "", "", "", "", "", false)
+	check("High score\nACE 2,100" in card.spoken(), "a single score in reading order")
+	check(card.pages[0].any(func(line): return line.parts[-1].right and line.parts[-1].text == "2,100"), "score right aligned")
 	game.starts = 12
 	game.seconds = 12040
 	game.last_played = 1763150400
