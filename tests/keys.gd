@@ -531,6 +531,26 @@ func _access(app: Control) -> void:
 		access.sync()
 		same(access.buttons[0].get_rect().is_equal_approx(app.get_transform() * wall.lit_rect()), true, "rotated semantic bounds")
 	main._fit()
+	app.show_view(Views.LETTERS)
+	for code in [KEY_F, KEY_I, KEY_S, KEY_H]:
+		tap(code)
+	same(app.wall.current().title, "Fish Tales", "letters jump to a title prefix")
+	same(app.console.find, "FISH", "the prefix is visible while typing")
+	tap(KEY_ESCAPE)
+	same([app.console.find, app.leaving.visible], ["", false], "Escape clears the prefix before leaving")
+	tap(KEY_F)
+	tap(KEY_G)
+	same(app.console.find, "G", "an unmatched prefix retries the most recent letter")
+	app._typed_at -= 3.0
+	tap(KEY_G)
+	same(app.console.find, "G", "a new prefix starts after the timeout")
+	tap(KEY_E)
+	tap(KEY_T)
+	same(app.wall.current().title, "Getaway", "the prefix narrows to the matching title")
+	main._act("start")
+	tap(KEY_M)
+	same(app.sheet.game.title, "Getaway", "letters do not change the open table")
+	tap(KEY_Q)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true

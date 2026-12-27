@@ -281,6 +281,14 @@ func type_letter(letter: String) -> bool:
 	var at := _find_title(plain, key, false)
 	if at < 0:
 		at = _find_title(plain, key, true)
+	if at < 0 and _typed.length() > 1:
+		var last := letter.to_upper()
+		at = _find_title(library.titles.plain(last), library.titles.key(last), false)
+		if at < 0:
+			at = _find_title(library.titles.plain(last), library.titles.key(last), true)
+		if at >= 0:
+			_typed = last
+			console.find = last
 	if at >= 0 and at != wall.index:
 		wall.select(at)
 		_moved()

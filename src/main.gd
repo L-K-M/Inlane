@@ -760,6 +760,10 @@ func _key(event: InputEventKey) -> void:
 		KEY_SPACE:
 			_launch(event.pressed)
 		KEY_Q, KEY_ESCAPE:
+			if event.pressed and event.keycode == KEY_ESCAPE and app.console.find:
+				app._clear_find()
+				_idle.touch(Time.get_ticks_msec() / 1000.0)
+				return
 			if event.pressed and Time.get_ticks_msec() >= _exit_after:
 				_act("exit")
 
@@ -809,6 +813,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_leave(false)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and app:
+		app._clear_find()
 		app.cancel_show()
 		app.let_go()
 		app.pull(0.0)
