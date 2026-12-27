@@ -21,7 +21,7 @@ var _shown := 0.0
 
 
 ## "may" is false while a game runs or another program is in front.
-func tick(now: float, may: bool) -> int:
+func tick(now: float, may: bool, reading := false) -> int:
 	if not may or after <= 0.0:
 		_touched = now
 		if state == AWAKE:
@@ -38,7 +38,8 @@ func tick(now: float, may: bool) -> int:
 			state = AWAKE
 			return WAKE
 		return NOTHING
-	if state == AWAKE and now - _touched >= after or state == SHOWING and now - _shown >= maxf(each, LEAST):
+	var delay := maxf(after, 600.0) if reading else after
+	if state == AWAKE and now - _touched >= delay or state == SHOWING and now - _shown >= maxf(each, LEAST):
 		state = SHOWING
 		_shown = now
 		return SHOW

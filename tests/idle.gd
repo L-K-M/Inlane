@@ -15,6 +15,12 @@ func same(got: Variant, wanted: Variant, what: String) -> void:
 
 func _initialize() -> void:
 	_idle()
+	var reader := Idle.new()
+	same(reader.tick(599, true, true), Idle.NOTHING, "allow time to read")
+	same(reader.tick(600, true, true), Idle.SHOW, "unattended Details gives way")
+	reader.touch(600)
+	reader.sleep = 200
+	same(reader.tick(800, true, true), Idle.SLEEP, "sleep setting still applies")
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 

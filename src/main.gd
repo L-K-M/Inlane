@@ -383,7 +383,7 @@ func _process(_delta: float) -> void:
 ## Dresses up as other tables when nobody is there, and goes dark in the end.
 func _rest() -> void:
 	var may: bool = not _game_open and _launch_at < 0 and app.may_rest() and _in_front.call()
-	match _idle.tick(Time.get_ticks_msec() / 1000.0, may):
+	match _idle.tick(Time.get_ticks_msec() / 1000.0, may, app.sheet.reading):
 		Idle.SHOW:
 			app.show_off()
 		Idle.SLEEP:
@@ -616,6 +616,7 @@ func _on_runner(event: PackedStringArray) -> void:
 func _cannot(reason: String) -> void:
 	_no_play = reason
 	app.can_play = false
+	app.queue_redraw()
 	if app.sheet.is_open():
 		app.sheet.revalidate()
 

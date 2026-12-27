@@ -172,18 +172,25 @@ func _on_arrived(_id: String, size_: String) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SIZE), Look.BACK)
-	if problem:
-		var missing := library.settings.is_empty()
-		var title := "PinballX could not be found" if missing else "No tables enabled"
-		var remedy := "Check the PinballX folder, then restart Inlane." if missing else "Enable tables in PinballX, then restart Inlane."
-		if large_print:
-			Look.block(self, Look.BOLD, title, Rect2(60, 160, 960, 560), 168, 88, 3, Look.TEXT)
-			Look.block(self, Look.MEDIUM, remedy, Rect2(60, 760, 960, 640), 112, 72, 5, Look.QUIET)
-			Look.block(self, Look.SEMIBOLD, "Press Exit for Cabinet." if can_play else "Press Exit to leave.", Rect2(60, 1440, 960, 360), 96, 72, 2, Look.TEXT)
-			return
-		Look.block(self, Look.BOLD, title, Rect2(60, 560, 960, 260), 84, 44, 2, Look.TEXT)
-		Look.block(self, Look.MEDIUM, remedy, Rect2(60, 820, 960, 260), 56, 36, 3, Look.QUIET)
-		Look.block(self, Look.SEMIBOLD, "Press Exit for Cabinet." if can_play else "Press Exit to leave.", Rect2(60, 1120, 960, 180), 48, 36, 2, Look.TEXT)
+	if not problem:
+		return
+	var missing: bool = library.settings.is_empty()
+	var title := "PinballX could not be found" if missing else "No tables enabled"
+	var remedy := "Check the PinballX folder, then restart Inlane." if missing else "Enable tables in PinballX, then restart Inlane."
+	var where := "Inlane looked in %s." % library.root
+	if large_print:
+		Look.block(self, Look.BOLD, title, Rect2(60, 160, 960, 560), 168, 88, 3, Look.TEXT)
+		Look.block(self, Look.MEDIUM, where, Rect2(60, 760, 960, 360), 96, 64, 3, Look.QUIET)
+		Look.block(self, Look.MEDIUM, remedy, Rect2(60, 1140, 960, 360), 96, 64, 3, Look.QUIET)
+		Look.block(self, Look.SEMIBOLD, "Exit opens Cabinet" if can_play else "Exit leaves Inlane", Rect2(60, 1560, 960, 260), 96, 64, 2, Look.TEXT)
+		return
+	Look.block(self, Look.BOLD, title, Rect2(60, 460, 960, 260), 84, 44, 2, Look.TEXT)
+	Look.block(self, Look.MEDIUM, where, Rect2(60, 740, 960, 200), 56, 36, 3, Look.QUIET)
+	Look.block(self, Look.MEDIUM, remedy, Rect2(60, 960, 960, 200), 56, 36, 3, Look.QUIET)
+	Look.apron(self, Rect2(0, SIZE.y - CONSOLE, SIZE.x, CONSOLE), Console.DIP)
+	var y := SIZE.y - CONSOLE + Console.TITLE_Y
+	Look.key(self, "EXIT", Vector2(Console.MARGIN, y))
+	Look.line(self, Look.SEMIBOLD, "opens Cabinet" if can_play else "leaves Inlane", Vector2(Console.MARGIN + Look.key_width("EXIT") + 12, y), 38, Look.letters)
 
 
 ## Shows another arrangement and keeps the same table lit where it exists.
@@ -602,7 +609,7 @@ func is_resting() -> bool:
 
 ## A menu or a page of Details that somebody left open does not keep the cabinet awake.
 func may_rest() -> bool:
-	return problem.is_empty() and sheet.busy.is_empty() and not leaving.waiting and _held == 0 and not is_pulled() and not ball.flying
+	return sheet.busy.is_empty() and not leaving.waiting and _held == 0 and not is_pulled() and not ball.flying
 
 
 ## Nobody is there, and the cabinet becomes another table as soon as both pictures are read.

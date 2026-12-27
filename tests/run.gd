@@ -1844,6 +1844,12 @@ func _broken() -> void:
 	same(app.leaving.choice, Leave.CANCEL, "can still reach shutdown with an empty library")
 	app.act("exit")
 	check(not app.leaving.visible, "can cancel with an empty library")
+	same([app.may_rest(), app.is_resting()], [true, false], "an empty library may go dark")
+	app.show_off()
+	app.sleep()
+	same([app.modulate, app.is_resting(), app.may_rest()], [Color.BLACK, false, true], "it goes dark without a table to show")
+	app.wake()
+	same(app.modulate, Color.WHITE, "and a touch brings the message back")
 	app.free()
 	art.free()
 

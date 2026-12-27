@@ -67,7 +67,7 @@ After a visit of 45 seconds or more the backglass says GAME OVER, the table says
 
 After three minutes without a touch the cabinet dresses up: both screens become another table, life-size, with the time on the score reels, and every 45 seconds the next one. Two tables that nobody has played yet come for each one that somebody has. Arcade games and tables that cannot be started are left out. Start opens the table that is shown, also while one table fades into the next. Every other control gives the wall back as it was and does nothing else. After 45 minutes everything goes dark except the time. A running game, a held flipper or another program in front counts as somebody being there.
 
-A page of Details or a menu that was left open closes by itself first, without choosing anything.
+An unattended menu closes without choosing anything. Details allows at least ten minutes for reading before the show. The sleep timer still applies, even with an empty library. The first press wakes the cabinet.
 
 ## Settings
 
