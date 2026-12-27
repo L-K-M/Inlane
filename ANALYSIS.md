@@ -61,6 +61,15 @@ current state before treating them as available on `main`.
 | #47 | Set tables without artwork in type, one dark colour per maker | `src/wall.gd`, `src/art.gd` |
 | #48 | Holding both Tilt buttons for a second tilts the machine | `src/app.gd`, `src/glass.gd`, `src/console.gd` |
 | #49 | Tiltburst's folder read once per list; unused `Game.facts()` removed | `src/library.gd`, `src/game.gd` |
+| #51 | Count real play before a difficult shutdown: the clock stops when play first ends, and a stuck close no longer erases the visit | `native/runner.cpp`, `src/app.gd` |
+| #52 | Keep a corrupt arcade grid from freezing launch planning | `src/launch.gd` |
+| #53 | Keep trailing launch flags from crashing startup | `src/main.gd` |
+| #54 | Let keypad Enter start like the other Start keys | `src/main.gd` |
+| #55 | Say how to cancel an empty plunger pull | `src/console.gd`, `src/large.gd` |
+| #56 | Keep UNC program paths absolute in launch plans | `src/launch.gd` |
+| #57 | Remember the last view and table across restarts | `src/app.gd`, `src/resume.gd`, `src/main.gd` |
+| #58 | Show when a menu choice cannot be used | `src/leave.gd`, `src/large.gd`, `src/look.gd` |
+| #59 | Give unknown years a deliberate reel state | `src/glass.gd` |
 
 Several pull requests cover the same ground. Merge one per topic, or combine them by hand, and
 close the rest:
@@ -157,7 +166,9 @@ and kinds from planning and preparation. Invalidate derived crops, logo shadows 
 with their parents. Discard obsolete in-flight results and redraw only dependent surfaces.
 Test replacing a warm tile, deleting a backglass with no jobs left, and finishing an old
 read after a new one. The stationary selection should update without a restart and go quiet
-again.
+again. During preparation each percentage point also forgets every missing file and redraws
+the wall, the sheet and the glass; make that refresh per completed output, throttled, or
+restricted to the affected surfaces.
 
 ### Bound the small-art texture cache
 
@@ -167,7 +178,9 @@ nearly everything while a table runs. What is left after it: a limit in bytes in
 count (logos and their shadows weigh more than tiles, and tiles for 4K would weigh four times as
 much), and cache statistics for an owner diagnostics page. Accept when a 5,000-table synthetic
 library remains correct under a stated memory budget and rapid reversal does not thrash the
-visible set.
+visible set. While there, avoid reordering work: `Art._ask` erases and re-appends a queued
+name on every repeated request, a linear scan per visible tile that is quadratic in the queue
+during a large first run.
 
 ### Prepare tiles for the screen they are shown on
 
@@ -247,6 +260,10 @@ running. Capture the process tree for untracked launches, or require a `waitforp
 name for elevated launchers. Never report a clean end while untracked descendants remain.
 Test with a stand-in launcher that exits after spawning a long-lived child; Exit must close
 the child and Inlane must not return early.
+`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` is not a free safety net here: a kept program can sit
+inside the job (a direct `steam.exe` launch is assigned to it), and closing the job handle at
+a normal exit would kill it although `KEPT` says never. Any kill-on-close design first has to
+keep system and launcher processes out of the job.
 
 ### Verify process ownership before cleaning up a late launch
 
@@ -291,13 +308,6 @@ a parenthetical as `(maker year)`, and add tests for year-only parentheses and t
 case. A list entry written `"Bally"` misses the correction. Lower-case the lookup keys or
 try a case-insensitive match, and test upper, lower and mixed case makers.
 
-### Guard command-line arguments
-
-`Main._ready()` indexes `args[args.find("--pinballx") + 1]` (and the same for `--pictures`
-and `--runner`) without checking that a value follows. A trailing flag crashes before the
-window opens. Use a helper that returns the default when the flag is missing or last, and
-test the missing-value paths.
-
 ### Stop waiting after Windows has given up shutting down
 
 Low impact, small effort, needs the cabinet. In `native/runner.cpp`, `shut_down()` keeps
@@ -338,6 +348,44 @@ with a non-null check; library reload paths should clear the glass explicitly.
 `Prepare._frame` and `_busiest_frame` leave `frame%d.png` and `look%d-*.jpg` behind if the
 process ends mid-job. Remove those known temporary names at the start of `plan()` and never
 touch other files in the picture folder.
+
+### Close the hole in safe writes
+
+High impact when it happens, small effort, needs care on Windows. `History.write_safely`
+writes a `.new` file and renames it over the original with `DirAccess.rename_absolute`. On
+Windows that rename is a remove followed by a rename, so a power cut in between loses both
+files — and `history.json` and `favourites.cfg` are the owner's irreplaceable data. Godot's
+own `OS.set_use_file_access_save_and_swap` uses `ReplaceFileW` with retries instead, but at
+the time of review does not flush before replacing (upstream issue #98360), and it is a global
+switch, so scope its effect before enabling it. Compare that path with keeping one `.bak`
+generation, test pulling the plug mid-write, and never delete the evidence of a damaged file.
+
+### Rebuild cached artwork that cannot be decoded
+
+`Prepare.plan` treats an output with a current source stamp as done without checking that it
+decodes. A truncated JPEG or WebP — an interrupted write or a failing disk — stays indexed as
+complete while `Art` marks it missing at runtime forever. Invalidate the index entry once
+when decoding fails and schedule a rebuild, with a permanent-failure marker so a corrupt
+source cannot rebuild in a loop.
+
+### Cancel the idle changeover on any real input
+
+High impact, reproduced. PR #20 covers a plunger pull or held Launch, and PR #30 covers Start
+during the fade. The general case remains: input during the roughly 250 ms changeover is read
+as input for the table that is leaving, because `sheet.idle` is still false until `_coming`
+opens. In a harness, Start during the fade put the sheet into "Starting"; when the fade
+finished, the sheet opened the incoming idle table while the runner was already starting the
+table that was leaving, and history can be credited to the wrong machine. Cancel `_coming`
+before any control input is interpreted, and again defensively when Play is accepted. Test
+flipper, Tilt, Launch and Start during the fade on top of whichever of #20 or #30 merges.
+
+### Decide the trackball and spinner orientation on the cabinet
+
+Medium impact for affected cabinets, needs the hardware. The logical playfield is rotated
+inside a landscape window, but raw mouse motion is read in window coordinates. Whether the
+mapping is wrong depends on how the trackball is physically mounted, and sensitivity is a
+question of ball diameter and DPI, not of canvas scale. Test the real cabinet before changing
+anything, then document the correct mounting or add a configurable mapping.
 
 ### Settle a late failure and a bracket in a note
 
@@ -390,14 +438,6 @@ original position. Test a numeric title, accented spelling, a repeated title acr
 and a single remaining result. Measure presses and mistakes against the spinner and Tilt
 before choosing a binding.
 
-### Remember the last view and table across restarts
-
-There is no persistence of the selected order or machine; every start opens My tables on the
-first favourite. Store `view` and the selected game ID in a small write-safe profile file
-(debounced, never on idle or rest), restore by ID and section then by ID anywhere then the
-first cell, and default to current behaviour when absent or invalid. Test removed tables,
-renamed titles, a fresh profile and a failed write. Keep `--startup` and tests deterministic.
-
 ### Small keyboard and recovery conveniences
 
 Low impact, small effort. Map keypad Enter and `KP_1` to Start; let the empty-library screen
@@ -405,7 +445,8 @@ retry loading (Start) instead of requiring a restart; and name the `--pinballx F
 option and the folder that was checked on the error screen without exposing paths in public
 captures. Check that retry rebuilds views, peers and the picture plan exactly once.
 PR #43 names the folder that was checked on the empty screen, prints `EXIT` on its plate and
-lets the screen go dark after the idle time; keypad Enter, `KP_1` and a Start retry remain.
+lets the screen go dark after the idle time; keypad Enter is PR #54, so `KP_1` and a Start
+retry remain.
 
 ### Complete the Details page
 
@@ -443,6 +484,36 @@ with night and quiet hours, idle delay, interval and sleep. Show the active inte
 the focused value with left and right, confirm with Start and cancel with Exit. Make the
 meaning of equal endpoints, midnight crossing, zero timers and the minimum show interval
 visible. Test persistence, save failure, 200% text and returning to the original setting.
+
+### Let the owner set the menu volume
+
+Medium impact, small effort. Sound is on or off plus quiet hours, but cabinets differ widely
+in amplifier gain. Add a volume level to `settings.cfg` and the Cabinet or Display page,
+scale every menu sound by it, and keep quiet hours and the in-game silence intact. Test the
+extremes, the 200% layout and a save failure.
+
+### Power the screens down for sleep
+
+Medium impact, needs the cabinet. Sleep currently means black screens; the monitors stay on
+and lit rooms age the backbox. A native Windows monitor-power action would save energy and
+wear, but wake must be instant and certain on every input path, including the VirtuaPin
+Start button. Prototype with the real screens before committing.
+
+### Keep guests out of the owner controls
+
+Medium impact, product decision. Cabinet is two Exit presses away from any player and holds
+shutdown and PinballX. Consider a subtle owner-only hold sequence or a configurable lock on
+the power and system choices, without putting a PIN in front of guests. First count real
+accidents at the cabinet; a lock nobody needed is worse than the occasional shutdown.
+
+### Choose what desktop mode is
+
+Medium impact, product decision. `--desktop` is a half-scale cabinet: logical 32–40 px text
+becomes 16–20 physical px in the default window, and almost every click means Start, so
+nothing is independently clickable or hoverable. Either make it an honest cabinet remote
+control — a larger default window, keyboard-focused hints and no pretend pointer affordances —
+or a real desktop mode with a resizable layout, pointer hit targets, hover and keyboard help.
+Do not bolt accidental mouse hit-testing onto the rotated cabinet canvas.
 
 ### Report note and artwork health
 
@@ -539,22 +610,17 @@ dimmed behind as side panels (a flat modulated quad, no blur), or tint the sides
 panel colour from its logo, while keeping the sharp picture centred. Check contrast, bulb
 shader coverage, 200% text and the idle/sleep states.
 
-### Give unknown years a deliberate reel state
-
-Low impact, trivial. For `year == 0` all four drums are empty white rectangles. Show a dim
-`----` or dark empty drums so an undated table reads as unknown rather than broken.
-
 ### Keep picture progress visible when the title wraps
 
 Low impact, small effort. `Console._draw_table` returns after a two-row title, hiding the
 `note` ("Pictures 37%") and the facts row during first-run preparation. Show the preparation
 note in the section strip or beside the START plate when the facts row is suppressed.
 
-### Show when Idle show is disabled
+### Keep one digit on a turning drum
 
-Low impact, small effort. With `after=0` the SHOW choice is disabled in the model and the
-accessibility tree but drawn like an enabled choice (amber when focused), and Start does
-nothing. Draw disabled choices muted and keep the context explanation nearby.
+Low impact, trivial. In `Glass._draw_reel` both digit candidates fail the strict half-height
+test at exactly half a reel step, so a drum can be blank for a frame in the middle of a turn.
+Use `<=` so the half-step shows both digits half-way, and cover the boundary in a unit test.
 
 ### Decide where Exit goes from the power question
 
@@ -684,6 +750,19 @@ Low effort, exploratory; keep each quiet and driven by real data:
   permanently only for tall backglasses.
 - **Best score under SHOOT AGAIN:** "You played 14 minutes." followed by "Best: ACE 1,234,567"
   when the lists have one.
+- **Plunger pool filmstrip:** while the plunger is pulled, show a few eligible tables on the
+  backglass; the pool becomes tangible and the second screen earns its place. Nothing may
+  move once the ball flies.
+- **Post-game recap:** a brief backglass card with the duration, the version and whether the
+  visit counted, then back to GAME OVER. A card, not a dashboard.
+- **Rematch or next:** after a good game, one press offers the same machine again or a related
+  maker or decade machine; the ordinary two Starts stay untouched.
+- **Destination preview:** when "Next by maker" or "Next by decade" is focused, preview the
+  destination's year or artwork on the backglass after a debounce, so a jump is never blind.
+- **Breadcrumb lamp:** after jumping through a maker or decade chain, show the trail,
+  "A to Z · F · Fish Tales", so the player knows how to get back.
+- **First-guest lesson:** once after boot, sequence the Tilt, Launch and Start hints with lamp
+  emphasis, then stop forever. Never teach on every attract cycle.
 
 ## Build, release and documentation
 
@@ -823,6 +902,26 @@ A fourth review (PRs #28–#34, #36, #38–#40, #42, #44, #47, #48) used Godot 4
   #33, #36, #44, #47 and #48. GLM 5.4 gave no answer twice. No other feedback arrived on the pull requests.
 - A complete Windows build was made from PR #32. Nothing was installed or run on the cabinet.
 
+A fifth review (PRs #51–#59) used Godot 4.7.2 on macOS, an isolated profile and a synthetic
+416-machine library with 467 prepared pictures:
+
+- At the start of the pass `tests/run.gd` had 2,046 checks; plunger 124, idle 18, settings 87,
+  sound 34 and notes 17, all with zero failures. Every branch re-ran the core suite green,
+  2,046–2,060 checks depending on the branch and its base, and the interface branches were
+  verified with fresh captures in both layouts.
+- The input race during the idle changeover was reproduced in a harness: Start during the
+  fade opened "Starting" for the table that was leaving while the incoming idle table took
+  over the sheet.
+- Captured and inspected normal, sheet, Details, large-print, night, desktop, rotated and 4K
+  layouts, plus focused and unfocused disabled choices, the empty-plunger state and an
+  undated table's reels.
+- Checked closely, so a future review need not repeat it: `HWND_BOTTOM` does clear the
+  topmost state according to Microsoft's `SetWindowPos` documentation, so the Pinball Arcade
+  cover is not kept on top for that reason; and the apparent one-hour offset in history
+  timestamps is not a bug, because Godot's timezone-less `Time` representation is used for
+  both parsing PinballX's local times and displaying them.
+- No review feedback arrived on PRs #51–#59; they were left open.
+
 Physical controls, Narrator speech, real game launch/return and the lowest line from a
 standing player position still require a person at the cabinet.
 
@@ -835,6 +934,8 @@ standing player position still require a person at the cabinet.
   desktop library. A standing player has flippers and a plunger.
 - Preserve typed GDScript, named thresholds such as `HOLD_LAUNCH`, `ROLL` and `STRAIGHT`, file
   headers and explanations of subtle algorithms. Document changed behaviour alongside tests.
+- Keep the writing as it is: concise control hints, clear empty states, restrained terminology
+  and no settings sprawl in front of guests. The cabinet answers in as few words as a real one.
 - Follow [the cabinet design](docs/cabinet-index/README.md) and [test
   instructions](docs/how-it-works.md#development). Keep the dedicated plunger, idle, settings,
   sound, notes and native Windows tests. Use a disposable profile, generated art and a fake
