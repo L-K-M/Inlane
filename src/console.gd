@@ -55,7 +55,7 @@ func show_table(game: Game, section: int, place: Vector2i) -> void:
 	_place = place
 	_section = section
 	if game:
-		_title = Look.title(Look.BOLD, game.title, 812 - (88 if game.favourite else 28), 82, 40)
+		_title = Look.title(Look.BOLD, game.title, _open_x() - 24 - (88 if game.favourite else 28), 82, 40)
 	if not _names.is_empty():
 		index = _index()
 	queue_redraw()
@@ -121,9 +121,10 @@ func _draw_table() -> void:
 	if _game.favourite:
 		Look.star(self, Vector2(left + 24, TITLE_Y - 2), 25, Look.red)
 		left += 60
-	Look.key(self, "START", Vector2(836, TITLE_Y), 34)
-	Look.line(self, Look.SEMIBOLD, "Open", Vector2(848 + Look.key_width("START", 34), TITLE_Y), 38, Look.letters)
-	var title := Look.title(Look.SEMIBOLD, _game.title, 812 - left, 60, 40) if scanning else _title
+	var open := _open_x()
+	Look.key(self, "START", Vector2(open, TITLE_Y), 34)
+	Look.line(self, Look.SEMIBOLD, "Open", Vector2(open + Look.key_width("START", 34) + 12, TITLE_Y), 38, Look.letters)
+	var title := Look.title(Look.SEMIBOLD, _game.title, open - 24 - left, 60, 40) if scanning else _title
 	for i in title.rows.size():
 		var y: float = TITLE_Y if title.rows.size() == 1 else 74.0 + 48 * i
 		Look.line(self, Look.SEMIBOLD if scanning else Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
@@ -133,6 +134,11 @@ func _draw_table() -> void:
 		Look.line(self, Look.MEDIUM, note, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
 		right -= Look.width(Look.MEDIUM, note, 38) + 24
 	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN, 38)
+
+
+## Start and what it does end at the right margin. The title has the room before it.
+static func _open_x() -> float:
+	return 1052 - Look.key_width("START", 34) - 12 - Look.width(Look.SEMIBOLD, "Open", 38)
 
 
 func _draw_sections() -> void:
