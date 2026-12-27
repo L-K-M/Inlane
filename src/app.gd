@@ -197,6 +197,7 @@ func _draw() -> void:
 func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 	if _catalogue != library or _revision != library.revision:
 		sheet.peers = Views.peers(library.games)
+		console.views = Views.offered(library.games)
 		_catalogue = library
 		_revision = library.revision
 	view = new_view
@@ -294,7 +295,7 @@ func act(action: String) -> bool:
 			heard.emit("press")
 			let_go()
 			_clear_return()
-			var next := (view + 1) % Views.NAMES.size()
+			var next: int = console.views[(console.views.find(view) + 1) % console.views.size()]
 			show_view(next, null if next == Views.RATINGS else wall.current())
 			_pace(action)
 		"start":
@@ -381,7 +382,7 @@ func _line_up_shots() -> void:
 func pools() -> Array[Array]:
 	var lists: Array[Array] = [[], [], []]
 	for game in library.games:
-		if _can_be_suggested(game):
+		if game.is_arcade() == (view == Views.ARCADE) and _can_start(game):
 			lists[0 if game.favourite else 1 if game.last_played > 0 else 2].append(game)
 	for i in lists.size():
 		# A small list repeats a table rather than having none.
@@ -395,7 +396,11 @@ func pools() -> Array[Array]:
 
 ## Tables that nobody asked for have to be real ones that can be played.
 func _can_be_suggested(game: Game) -> bool:
-	return game.kind != "arcade game" and not game.versions.all(func(version): return sheet.ask.call(version) != "")
+	return not game.is_arcade() and _can_start(game)
+
+
+func _can_start(game: Game) -> bool:
+	return not game.versions.all(func(version): return sheet.ask.call(version) != "")
 
 
 ## One step back: out of a question, out of a table, out of Inlane.
@@ -684,7 +689,7 @@ func take() -> void:
 	_next = null
 	_forget_game()
 	sheet.keep()
-	show_view(view, sheet.game)
+	show_view(Views.MINE if view == Views.ARCADE and not sheet.game.is_arcade() else view, sheet.game)
 
 
 ## Any other button gives the wall back, at the same place.
@@ -697,9 +702,9 @@ func wake() -> void:
 	lit.emit(wall.current())
 
 
-## Favourites have their own section, so the wall behind the sheet changes.
+## Favourites and what was played last have their own sections, so the wall behind the sheet changes.
 func _refill() -> void:
-	if view != Views.MINE:
+	if view not in [Views.MINE, Views.ARCADE]:
 		_moved()
 		return
 	var game := wall.current()

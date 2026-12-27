@@ -43,6 +43,36 @@ def pattern(path, n, title, wide=False):
     image.save(path)
 
 
+def arcade(root):
+    """Sixty video games with square pictures, some of them played."""
+    names = "Comet Rider,Dust Devils,Gear Jam,Hyper Moth,Ink Raiders,Laser Loop,Mole Patrol,Neon Fists,Orbit Ace,Pixel Pike,Star Janitor,Turbo Snail".split(",")
+    media = root / "Media/MAME/Table Images"
+    media.mkdir(parents=True)
+    (root / "Databases/MAME").mkdir()
+    with (root / "Config/PinballX.ini").open("a") as config:
+        config.write("[System_1]\nName=MAME\nEnabled=True\nExecutable=mame.exe\nParameters=[TABLEFILE]\n")
+    games, history = [], []
+    for n in range(60):
+        title = names[n % 12] + ["", " II", " III", " Turbo", " Deluxe"][n // 12]
+        games.append(f'<game name="g{n}"><description>{title}</description><manufacturer>{["Nichibo", "Taiyo", "Gremlin Works"][n % 3]}'
+                     f'</manufacturer><year>{1979 + n % 16}</year></game>')
+        if n % 11 == 0:
+            history.append(f"[System_1_g{n}]\nLastPlayed={1 + n % 27}/11/2025 20:15\nSecondsPlayed=900\nTimesPlayed=2")
+        ink, paint, lit = PALETTES[n % len(PALETTES)]
+        image = Image.new("RGB", (480, 560), ink)
+        pen = ImageDraw.Draw(image)
+        for row in range(4):
+            for column in range(7):
+                x, y = 50 + column * 56, 120 + row * 48
+                pen.rectangle((x, y, x + 32, y + 22), [paint, lit][(row + n) % 2])
+        pen.polygon([(240, 460), (212, 510), (268, 510)], lit)
+        pen.text((240, 60), title.upper(), anchor="mm", font=ImageFont.truetype(FONT, 46), fill=lit)
+        image.save(media / f"g{n}.png")
+    (root / "Databases/MAME/MAME.xml").write_text("<menu>\n" + "\n".join(games) + "\n</menu>")
+    with (root / "Databases/Statistics.ini").open("a") as statistics:
+        statistics.write("\n" + "\n".join(history))
+
+
 def generate(root, sparse):
     root.mkdir()
     (root / "Config").mkdir()
@@ -79,3 +109,5 @@ def generate(root, sparse):
 
 if __name__ == "__main__":
     generate(Path(argv[1]), "--sparse" in argv)
+    if "--arcade" in argv:
+        arcade(Path(argv[1]))

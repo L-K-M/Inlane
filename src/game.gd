@@ -7,6 +7,9 @@ const MONTHS := [
 	"August", "September", "October", "November", "December",
 ]
 
+## What the lists call an entry that is no pinball table.
+const ARCADE := "arcade game"
+
 var id := ""
 ## Previous, unqualified PinballX title keys, for reading old favourites.
 var legacy_ids := PackedStringArray()
@@ -26,6 +29,10 @@ var seconds := 0
 var last_played := 0
 var scores: Array[Dictionary] = []
 var versions: Array[Dictionary] = []
+
+
+func is_arcade() -> bool:
+	return kind == ARCADE
 
 
 func decade() -> int:

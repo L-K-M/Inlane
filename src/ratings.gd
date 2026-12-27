@@ -33,7 +33,7 @@ func read(text: String) -> void:
 
 
 func apply(game: Game) -> void:
-	if game.maker and game.year and game.kind != "arcade game":
+	if game.maker and game.year and not game.is_arcade():
 		var at := "%s-%d" % [_titles.key(game.title), game.year]
 		var matches: Array = _machines.get(at, {}).values().filter(
 			func(item): return _titles.same_maker(item.maker, game.maker, game.year)
