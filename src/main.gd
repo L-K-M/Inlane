@@ -15,6 +15,7 @@ const Media := preload("res://src/media.gd")
 const Notes := preload("res://src/notes.gd")
 const Plunger := preload("res://src/plunger.gd")
 const Prepare := preload("res://src/prepare.gd")
+const Resume := preload("res://src/resume.gd")
 const Runner := preload("res://src/runner.gd")
 const Settings := preload("res://src/settings.gd")
 const Sound := preload("res://src/sound.gd")
@@ -111,6 +112,7 @@ func _ready() -> void:
 	app.library = library
 	app.art = art
 	app.store = Store.new()
+	app.resume = Resume.new()
 	app.history = History.new()
 	app.sheet.ask = _refusal
 	# Kept here, because a Callable does not keep its object.
