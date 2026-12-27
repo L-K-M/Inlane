@@ -61,6 +61,7 @@ func _run() -> void:
 	_many_stand_ins()
 	await _other_pictures()
 	_launching()
+	_arguments()
 	_history()
 	_tiltburst()
 	_controller()
@@ -978,6 +979,13 @@ Name=Empty
 	check("no program" in plan.call("System_9", "x").problem, "no section")
 	same(plan.call("System_1", "x", "Gone.").problem, "Gone.", "known to be broken")
 	same(Launch.line({"exe": "a\tb", "args": "x\ny"}), "play\texe=a b\targs=x y", "one line for the runner")
+
+
+func _arguments() -> void:
+	same(Main._option(PackedStringArray(["--pinballx"]), "--pinballx", "usual"), "usual", "a trailing folder flag keeps the default")
+	same(Main._option(PackedStringArray(["--pinballx", "mine"]), "--pinballx", "usual"), "mine", "a folder follows its flag")
+	same(Main._option(PackedStringArray(["--pinballx", "--desktop"]), "--pinballx", "usual"), "--desktop", "the next word still belongs to the flag")
+	same(Main._option(PackedStringArray(["--runner"]), "--runner", ""), "", "a trailing runner flag is absent")
 
 
 func _history() -> void:
