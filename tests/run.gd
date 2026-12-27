@@ -18,6 +18,7 @@ const Main := preload("res://src/main.gd")
 const Media := preload("res://src/media.gd")
 const Pictures := preload("res://src/pictures.gd")
 const Prepare := preload("res://src/prepare.gd")
+const Details := preload("res://src/details.gd")
 const Sheet := preload("res://src/sheet.gd")
 const Store := preload("res://src/store.gd")
 const Tiltburst := preload("res://src/tiltburst.gd")
@@ -2103,21 +2104,60 @@ func _reading_and_saves() -> void:
 		sheet.read_details("Unabridged section")
 		var text := ""
 		for page in sheet.details.pages:
-			for row in page:
-				text += row + " "
-				check(Look.width(Look.MEDIUM, row, sheet.details.scale * 42) <= 960, "measured Details row")
+			var last := 0.0
+			for line in page:
+				check(line.y - line.height / 2 >= last - 0.01, "a line starts below the one before it")
+				last = line.y + line.height / 2
+				for part in line.parts:
+					text += part.text + " "
+					check(part.x + Look.width(part.face, part.text, part.size) <= sheet.details.width, "measured Details row")
+			check(sheet.details.top() + last <= (1500 if large else 1790), "the buttons stay free")
 		check("Edition" in text and "Unabridged section" in text and "End of note." in text and "Program 2" in text and "987,654,321,012,345" in text, "all overflow text and scores")
 		sheet.details.step(1000)
 		check(sheet.details.page > 0 and sheet.details.page == sheet.details.pages.size() - 1, "last page clamps")
 		sheet.details.step(-1000)
 		same(sheet.details.page, 0, "first page clamps")
+		check("Page 1 of" in sheet.details.position(), "says that there is more")
 		sheet.read_details("")
 		same([sheet.choice, sheet.version_at], [1, 3], "retains action and version")
+	_score_card(two)
 	sheet.ask = func(_version): return "Game starter stopped. Restart Inlane."
 	sheet.choice = 0
 	sheet.revalidate()
 	same(sheet.choices()[sheet.choice].id, Sheet.BACK, "lost runner removes Play safely")
 	sheet.free()
+
+func _score_card(game: Game) -> void:
+	var card := Details.new()
+	game.title = "Night Ferry"
+	game.maker = "Aurora"
+	game.year = 1979
+	game.kind = "solid state"
+	game.rating = 0
+	game.starts = 0
+	game.seconds = 0
+	game.last_played = 0
+	game.scores.clear()
+	game.versions.assign([{"system": "A", "engine": "Pinball FX3", "file": "x", "note": ""}])
+	card.prepare(game, "A to Z  ·  N", "Pinball FX3", "Pinball FX3", "", "", false)
+	same(card.spoken(), "Night Ferry\nAurora 1979 solid state\nPlayed Never\nPlays in Pinball FX3\nOn the wall A to Z · N", "only what is known, with labels")
+	same([card.position(), card.pages.size()], ["", 1], "one page needs no number")
+	var low := card.top()
+	check(low > 1200, "a short card leaves the playfield in sight")
+	game.starts = 12
+	game.seconds = 12040
+	game.last_played = 1763150400
+	game.scores.assign([{"name": "ACE", "score": 184250300}, {"name": "", "score": 0}, {"name": "", "score": 830}])
+	game.versions.append({"system": "B", "engine": "Pinball FX", "file": "y", "note": ""})
+	card.prepare(game, "", "Pinball FX3  ·  Version 1 of 2", "Pinball FX3", "", "", false)
+	var text := card.spoken()
+	check("High scores\n1 ACE 184,250,300\n2 830\n" in text, "places, without the empty slot")
+	check("Played 12 times, 3 h 21 min in all\nLast played 14 November 2025" in text, "how often, how long and when")
+	check("Also in Pinball FX" in text and card.top() < low, "the other program, and the card comes up further")
+	card.prepare(game, "", "", "", "", "The file is missing.", false)
+	check("Problem The file is missing." in card.spoken() and "Made for Pinball FX3, Pinball FX" in card.spoken(), "a table that cannot start")
+	same([Game.duration(20), Game.duration(3540), Game.duration(3600), Game.duration(7260)], ["1 min", "59 min", "1 h", "2 h 1 min"], "lengths")
+
 
 func _late_glass() -> void:
 	var glass := Glass.new()

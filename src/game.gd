@@ -68,9 +68,34 @@ func history() -> String:
 func play_history() -> String:
 	if last_played == 0:
 		return "Never played"
-	var date := Time.get_date_dict_from_unix_time(last_played)
 	var times := history()
-	var day := "%d %s %d" % [date.day, MONTHS[date.month - 1], date.year]
 	if starts == 1:
-		return "Played once on " + day
-	return times.left(1).to_upper() + times.substr(1) + ", last on " + day
+		return "Played once on " + last_day()
+	return times.left(1).to_upper() + times.substr(1) + ", last on " + last_day()
+
+
+## "1 October 2024", or "" for a table that nobody has played.
+func last_day() -> String:
+	if last_played == 0:
+		return ""
+	var date := Time.get_date_dict_from_unix_time(last_played)
+	return "%d %s %d" % [date.day, MONTHS[date.month - 1], date.year]
+
+
+## "12 times, 3 h 20 min in all". Old lists count the starts without the time.
+func play_time() -> String:
+	if last_played == 0:
+		return "Never"
+	var times := "Once" if starts == 1 else "%d times" % starts
+	if seconds == 0:
+		return times
+	return "%s, %s%s" % [times, duration(seconds), "" if starts == 1 else " in all"]
+
+
+static func duration(length: int) -> String:
+	var minutes := maxi(1, roundi(length / 60.0))
+	if minutes < 60:
+		return "%d min" % minutes
+	@warning_ignore("integer_division")
+	var hours := "%d h" % (minutes / 60)
+	return hours + (" %d min" % (minutes % 60) if minutes % 60 else "")
