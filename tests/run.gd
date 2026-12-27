@@ -632,6 +632,10 @@ func _preparing() -> void:
 	same(Prepare.new(folder.path_join("cut-off"), Media.new(folder, library.titles)).plan(library.games), 0, "progress survives a sudden end")
 	cut.stop()
 	same(_fingerprint(), before, "PinballX's files are untouched")
+	var offline := Prepare.new(target, Media.new(folder.path_join("offline"), library.titles))
+	same(offline.plan(library.games), 0, "offline media schedules no preparation")
+	check(FileAccess.file_exists(base + ".tile.jpg"), "offline media keeps prepared artwork")
+	check(offline._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table") == "ready", "offline media keeps the cache index")
 
 
 func _other_pictures() -> void:
@@ -661,6 +665,8 @@ func _other_pictures() -> void:
 	var media := Media.new(cache, library.titles)
 	var path := media.find(game, "glass")
 	check(path.ends_with(".directb2s") and Embedded.backglass(path).get_size() == photo.get_size(), "embedded VPX backglass")
+	var local := Prepare.new(cache.path_join("embedded"), Media.new(cache, library.titles))
+	same(local.plan([game]), 1, "embedded artwork can be prepared without Media")
 	_write_bytes("more/Media/VPX/Wheel Images/Gold Strike.png", bytes)
 	_write_bytes("more/Media/VPX/Backglass Images/Gold Strike.png", bytes)
 	version.description = "Gold: Strike"

@@ -62,15 +62,20 @@ func has(game: Game, kind: String) -> bool:
 
 ## Compares the artwork with what is there already. Returns the work left.
 func plan(games: Array[Game]) -> int:
-	_media.scan()
+	var online := _media.scan()
 	_jobs.clear()
 	_next = 0
 	_done = 0
-	_clear_strangers(games)
+	if online:
+		_clear_strangers(games)
 	for game in games:
 		for kind: String in Media.KINDS:
 			var source := _media.find(game, kind)
 			var key := file_id(game) + "/" + kind
+			# Embedded artwork remains usable even if the Media drive is absent.
+			# Never prune or replace a working cached picture on an incomplete scan.
+			if not online and (source.is_empty() or not FileAccess.file_exists(source) or has(game, kind)):
+				continue
 			if source.is_empty():
 				if _index.get(key, "") != "none":
 					_remove(key)
