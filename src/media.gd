@@ -2,6 +2,7 @@ extends RefCounted
 ## Finds the pictures that belong to a table in PinballX's Media folder.
 
 const Game := preload("res://src/game.gd")
+const Library := preload("res://src/library.gd")
 const Titles := preload("res://src/titles.gd")
 const STILLS := ["png", "jpg", "jpeg", "webp", "jfif"]
 const FILMS := ["mp4", "f4v", "avi", "mkv", "flv"]
@@ -52,7 +53,7 @@ func _scan_folder(system: String, kind: String, folder: String) -> void:
 		if read.year > 0:
 			var key := "%s/%s-%d" % [kind, _titles.key(read.title), read.year]
 			_shared.get_or_add(key, []).append(
-				{"path": path.path_join(file), "maker": read.maker, "film": film}
+				{"path": path.path_join(file), "maker": read.maker, "film": film, "arcade": Library.is_arcade(system)}
 			)
 
 
@@ -126,16 +127,18 @@ func _find_own(version: Dictionary, kind: String, form: String) -> String:
 	return ""
 
 
-## Another program's folder may have the same machine under its full name.
+## Another program's folder may have the same machine under its full name. A video game does not
+## look like the pinball table of that name.
 func _find_shared(game: Game, kind: String) -> String:
 	var found := ""
+	var arcade := game.versions.any(func(version): return Library.is_arcade(version.system))
 	var names := [game.title]
 	if game.id in _titles.shared_pictures:
 		names.append(_titles.shared_pictures[game.id])
 	for name: String in names:
 		var key := "%s/%s-%d" % [kind, _titles.key(name), game.year]
 		for item: Dictionary in _shared.get(key, []):
-			if _titles.same_maker(game.maker, item.maker, game.year):
+			if item.arcade == arcade and _titles.same_maker(game.maker, item.maker, game.year):
 				if not item.film:
 					return item.path
 				if found.is_empty():

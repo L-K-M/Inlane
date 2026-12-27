@@ -8,6 +8,9 @@ const MONTHS := [
 ]
 
 var id := ""
+## Previous, unqualified PinballX title keys, for reading old favourites.
+var legacy_ids := PackedStringArray()
+var favourite_id := ""
 var title := ""
 var sort_key := ""
 var letter := ""
