@@ -58,6 +58,7 @@ func _run() -> void:
 	_turning()
 	_pictures()
 	_preparing()
+	_many_stand_ins()
 	await _other_pictures()
 	_launching()
 	_history()
@@ -636,6 +637,17 @@ func _preparing() -> void:
 	same(offline.plan(library.games), 0, "offline media schedules no preparation")
 	check(FileAccess.file_exists(base + ".tile.jpg"), "offline media keeps prepared artwork")
 	check(offline._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table") == "ready", "offline media keeps the cache index")
+
+
+func _many_stand_ins() -> void:
+	var library := _open()
+	for i in 300:
+		_write("bulk/Media/System/Table Videos/Bulk %03d (Gottlieb 1992).mp4" % i, "the same film")
+	var media := Media.new(folder.path_join("bulk"), library.titles)
+	media.scan()
+	check(media._own.get("system/table/film", {}).is_empty(), "many same-size stand-in films are discarded")
+	same(media._shared.size(), 300, "each stand-in still has a shared-media key")
+	check(media._shared.values().all(func(items): return items.is_empty()), "shared-media lists are filtered once")
 
 
 func _other_pictures() -> void:

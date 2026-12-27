@@ -70,14 +70,22 @@ func _drop_stand_ins(system: String) -> void:
 		var by_size := {}
 		for name: String in shelf:
 			by_size.get_or_add(FileAccess.get_size(shelf[name]), []).append(name)
+		var discarded := {}
 		for size: int in by_size:
 			var names: Array = by_size[size]
 			if names.size() < 3 or _are_variants(names):
 				continue
 			for name: String in names:
-				for key: String in _shared:
-					_shared[key] = _shared[key].filter(func(item): return item.path != shelf[name])
+				discarded[shelf[name]] = true
 				shelf.erase(name)
+		if discarded.is_empty():
+			continue
+		for key: String in _shared:
+			var kept := []
+			for item: Dictionary in _shared[key]:
+				if not discarded.has(item.path):
+					kept.append(item)
+			_shared[key] = kept
 
 
 ## "Spider-Man" and "Spider-Man Classic" may well share one picture.
