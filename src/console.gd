@@ -193,7 +193,8 @@ func _word() -> String:
 func _draw_pull() -> void:
 	var count := shots.size()
 	if not count:
-		Look.block(self, Look.BOLD, pull_text(), Rect2(28, 70, 1024, 216), 82, 44, 2, Look.letters)
+		Look.block(self, Look.BOLD, pull_text(), Rect2(28, 64, 1024, 164), 82, 44, 2, Look.letters)
+		Look.line(self, Look.SEMIBOLD, "Release to cancel", Vector2(MARGIN, 256), 48, Look.faint, HORIZONTAL_ALIGNMENT_CENTER, 1024)
 		return
 	Look.line(self, Look.BOLD, pull_text(), Vector2(MARGIN, 92), 82, Look.letters)
 	Look.key(self, "EXIT", Vector2(MARGIN, 158))

@@ -128,7 +128,7 @@ func sync() -> void:
 		"pull":
 			single = "Cancel"
 			var names := app.console.shots
-			description = app.console.pull_text()
+			description = app.console.pull_text() + ". Release to cancel."
 			if names:
 				var zone := Plunger.zone(app.console.pull, names.size())
 				description = "%s. %d eligible. %s." % [names[zone], app.console.counts[zone], app.console.pull_text()]
