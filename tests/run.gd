@@ -975,6 +975,7 @@ Name=Empty
 	check("does not say" in plan.call("PinballArcade", "x").problem, "Pinball Arcade without a place in its menu")
 	same(Launch.walk("3x2", 50), "50000 13 2500 40 700 13 2500 0 200 39 200 39 200 40 700 13 1200 13 4000 0", "a walk through its menu")
 	same([Launch.walk("1x1", 9), Launch.walk("0x4", 9), Launch.walk("x", 9)], ["9000 13 2500 40 700 13 2500 0 700 13 1200 13 4000 0", "", ""], "the first table, and nonsense")
+	same([Launch.walk("999999999x999999999", 9), Launch.walk("3x21", 9), Launch.walk("2ax3", 9), Launch.walk("-2x3", 9)], ["", "", "", ""], "impossible menu grids are rejected")
 	check("no program" in plan.call("System_4", "x").problem, "no program")
 	check("no program" in plan.call("System_9", "x").problem, "no section")
 	same(plan.call("System_1", "x", "Gone.").problem, "Gone.", "known to be broken")
