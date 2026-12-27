@@ -115,6 +115,7 @@ static func pull(on) -> void:
 	var count: int = on.shots.size()
 	if not count:
 		_text(on, "No playable pinball tables", 220, 620, 164, 90, 3, Look.letters)
+		_text(on, "Release to cancel", 1280, 160, 80, 64, 1, Look.faint)
 		return
 	var zone := Plunger.zone(on.pull, count)
 	_text(on, "Release to pick a table", 80, 360, 164, 96, 2, Look.letters)
