@@ -1861,10 +1861,10 @@ func _sparse() -> void:
 	app._dress_up()
 	app.sheet._process(0.1)
 	check(shown.is_empty(), "backglass stays on the open table during the fade")
-	app.act("start")
+	app.take()
 	app.sheet._process(0.4)
-	same([app.sheet.game, app.sheet.busy, app.sheet.idle], [a, "Starting", false], "Start cancels the incoming idle table")
-	app.sheet.busy = ""
+	same([app.sheet.game, app.sheet.busy, app.sheet.idle], [a, "", false], "Start cancels the incoming idle table")
+	shown.clear()
 	app._next = b
 	app._dress_up()
 	app.sheet._process(0.4)

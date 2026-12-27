@@ -456,7 +456,6 @@ func _pull_on() -> void:
 func _plunge(what: int) -> void:
 	if what == Plunger.NOTHING:
 		return
-	app.cancel_show()
 	_idle.touch(Time.get_ticks_msec() / 1000.0)
 	app.cancel_show()
 	if app.is_resting() or glass.asleep:
@@ -487,7 +486,6 @@ func _plunger_available(available: bool) -> void:
 ## A tap changes the order when it is let go. Holding Launch pulls like the plunger.
 func _launch(pressed: bool) -> void:
 	if pressed:
-		app.cancel_show()
 		_idle.touch(Time.get_ticks_msec() / 1000.0)
 		app.cancel_show()
 		if app.is_resting() or glass.asleep:

@@ -227,10 +227,6 @@ func _moved() -> void:
 	changed.emit()
 
 
-func cancel_show() -> void:
-	_next = null
-
-
 ## Returns false if the press only ended a shot.
 func act(action: String) -> bool:
 	cancel_show()
