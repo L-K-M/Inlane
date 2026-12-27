@@ -640,6 +640,35 @@ func _preparing() -> void:
 	check(FileAccess.file_exists(base + ".tile.jpg"), "offline media keeps prepared artwork")
 	check(offline._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table") == "ready", "offline media keeps the cache index")
 	_pausing(library)
+	same(Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles)).poll(), true, "nothing to wait for before any work")
+	for game in library.games:
+		var name_: String = game.versions[0].description
+		if name_ == "Inlane" or name_ == "Old":
+			continue
+		_write_bytes("Media/Future Pinball/Table Images/%s.png" % name_, picture.save_png_to_buffer())
+		_write_bytes("Media/Future Pinball/Backglass Images/%s.png" % name_, picture.save_png_to_buffer())
+	var busy := Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles))
+	var work := busy.plan(library.games)
+	check(work > 12, "%d pictures to prepare for the halt" % work)
+	busy.start()
+	while busy._done < 1:
+		OS.delay_msec(5)
+	busy.pause()
+	same(busy.is_running(), true, "a halt keeps the workers until each has finished its picture")
+	for i in 400:
+		if busy.poll():
+			break
+		OS.delay_msec(5)
+	check(not busy.is_running(), "then they are gone")
+	var slow := Prepare.new(folder.path_join("slow"), Media.new(folder, library.titles))
+	slow._tasks.append(WorkerThreadPool.add_task(func(): OS.delay_msec(80)))
+	slow.pause()
+	check(not slow.poll(), "a slow worker stays tracked after pausing")
+	while not slow.poll():
+		OS.delay_msec(5)
+	check(not slow.is_running(), "finished worker is released")
+	var left := busy._jobs.size() - busy._done
+	same(Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles)).plan(library.games), left, "the index keeps what was finished: %d of %d left" % [left, work])
 
 
 func _many_stand_ins() -> void:
