@@ -20,7 +20,7 @@ The red plate gives the current section and place within it. Tilt goes to the na
 
 Press Start to open a table. Use the flippers to select PLAY, a favourite change or a related table and Start to act. Tilt changes the version and puts focus back on PLAY. Tap Launch to read Details, the score card of the table: the full title, recorded scores, the owner's note, how often and how long it was played, rating, programs and its place on the wall. The card comes up from the apron as far as it needs to. If there is more than one page, flippers or up/down turn them. Exit or Launch returns to the selected action. Start does nothing on a reading page.
 
-Details shows recorded playing time when the cabinet has it. This adds the durations known to PinballX and Inlane across versions. Some older visits have a date without a duration.
+A short Details page leaves the playfield in view. A backglass, logo or printed title can stand in for a missing picture. A red line marks a launch problem. Details shows recorded playing time when the cabinet has it. This adds the durations known to PinballX and Inlane across versions. Some older visits have a date without a duration.
 
 **Next by** finds the next distinct machine with that maker, including small makers filed under Others. **Next from** does the same within a decade. Each appears only if there is a match. The first jump remembers the original order, section and machine. You can browse, follow another match or play. Close any open table, then press Exit to return. If you removed the favourite, Inlane finds another occurrence or the start of the list. A new sort, landing a random pick or taking an idle table replaces the search.
 

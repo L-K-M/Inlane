@@ -335,7 +335,18 @@ func _draw() -> void:
 		place.position.y = 0.0 if place.size.y < size.y else place.position.y
 		draw_texture_rect(large, place if ease_ == 1.0 else box, false, Color(light, light, light, ease_))
 	var fade := clampf(grown * 3.0 - 2.0, 0.0, 1.0)
-	if fade > 0.0:
+	if _rise == 1.0 and not large and not small and details.top() > 240:
+		var area := Rect2(48, 48, size.x - 96, details.top() - 96)
+		var picture: Texture2D
+		for kind in ["glass", "logo", "mark"]:
+			if art.may_have(game, kind):
+				picture = art.texture(game, kind)
+				break
+		if picture:
+			draw_texture_rect(picture, Look.placed(picture.get_size(), area, 3.0), false)
+		else:
+			Look.block(self, Look.lamp(), game.title, area, 160, 64, 4, Look.TEXT)
+	elif fade > 0.0 and _rise < 1.0:
 		_draw_apron(fade, small != null or large != null)
 	if _rise > 0.0:
 		draw_set_transform(Vector2(0, pow(1.0 - _rise, 3.0) * (size.y - details.top())))

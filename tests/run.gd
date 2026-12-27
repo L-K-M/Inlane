@@ -2174,6 +2174,7 @@ func _score_card(game: Game) -> void:
 	check("Also in Pinball FX" in text and card.top() < low, "the other program, and the card comes up further")
 	card.prepare(game, "", "", "", "", "The file is missing.", false)
 	check("Problem The file is missing." in card.spoken() and "Made for Pinball FX3, Pinball FX" in card.spoken(), "a table that cannot start")
+	check(card.pages[0].any(func(line): return line.get("fault", false) and line.parts[0].text == "Problem"), "flag availability before scores")
 	same([Game.duration(20), Game.duration(3540), Game.duration(3600), Game.duration(7260)], ["1 min", "59 min", "1 h", "2 h 1 min"], "lengths")
 
 

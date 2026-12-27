@@ -32,7 +32,11 @@ func prepare(game: Game, section: String, program: String, engine: String, note:
 	page = 0
 	_lines.clear()
 	_add_title(game)
+	var start := _lines.size()
 	_add_fact("Problem", message, RED)
+	for i in range(start, _lines.size()):
+		_lines[i].fault = true
+		_lines[i].parts[0].ink = RED
 	_add_scores(game.scores.filter(func(score): return score.score or score.name))
 	_add_fact("Owner's note", note)
 	_add_fact("Played", game.play_time())
@@ -210,6 +214,8 @@ func _draw_line(on: Control, line: Dictionary, y: float) -> void:
 	var inks := [Look.letters, Look.faint, Look.red]
 	var from := margin
 	var to := margin + width
+	if line.get("fault", false):
+		on.draw_rect(Rect2(margin - 18, y - line.height / 2, 8, line.height), Look.red)
 	if "star" in line:
 		Look.star(on, Vector2(margin + line.star, y - 2), line.star, Look.red)
 	for part in line.parts:
