@@ -30,6 +30,8 @@ var view := 0
 var views: Array[int] = [Views.MINE, Views.LETTERS, Views.DECADES, Views.MAKERS, Views.RATINGS]
 ## Work that goes on in the background. Displayed beside the origin.
 var note := ""
+## The title prefix being typed on a keyboard, or "".
+var find := ""
 ## How far the plunger is pulled, 0 to 1, and what a shot can choose from.
 var pull := 0.0
 var shots := PackedStringArray()
@@ -101,6 +103,9 @@ func _draw() -> void:
 		_draw_table()
 	_draw_sections()
 	_draw_views()
+	if find:
+		_draw_find(size.x - MARGIN * 2)
+		return
 	var arcade := _game and _game.is_arcade()
 	var choose := "FLIPPERS CHOOSE A GAME" if arcade else "FLIPPERS CHOOSE A TABLE"
 	var pick := "PULL TO PICK ONE" if has_plunger else "HOLD LAUNCH TO PICK ONE"
@@ -145,6 +150,12 @@ func _draw_table() -> void:
 ## Start and what it does end at the right margin. The title has the room before it.
 static func _open_x() -> float:
 	return 1052 - Look.key_width("START", 34) - 12 - Look.width(Look.SEMIBOLD, "Open", 38)
+
+
+func _draw_find(room: float) -> void:
+	var label := "FIND  " + find
+	var points := Look.fitted(Look.SEMIBOLD, label, room, 38, 32)
+	Look.line(self, Look.SEMIBOLD, label, Vector2(MARGIN, HAND_Y), points, Look.red, HORIZONTAL_ALIGNMENT_CENTER, room)
 
 
 func _draw_sections() -> void:

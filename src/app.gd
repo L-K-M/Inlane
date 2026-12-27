@@ -59,6 +59,9 @@ const AIMING := 0.45
 ## After a pull the light waits before it comes back. Otherwise moving the plunger to and fro
 ## would make the whole wall flash.
 const AIMED := 0.35
+## Seconds a typed title search stays open, and its longest prefix.
+const TYPE_WAIT := 1.2
+const TYPE_LONGEST := 24
 
 var library: Library
 var art: Art
@@ -96,6 +99,8 @@ var _by_section := false
 var _since_step := 1.0
 var _gap := PAUSE
 var _previous_step := ""
+var _typed := ""
+var _typed_at := 0.0
 var _row := 0
 var _due := 0.0
 ## The light of the wall on its way from one value to another.
@@ -198,6 +203,7 @@ func _draw() -> void:
 
 ## Shows another arrangement and keeps the same table lit where it exists.
 func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
+	_clear_find()
 	if _catalogue != library or _revision != library.revision:
 		sheet.peers = Views.peers(library.games)
 		console.views = Views.offered(library.games)
@@ -240,9 +246,52 @@ func _moved() -> void:
 	changed.emit()
 
 
+func _clear_find() -> void:
+	if _typed or console.find:
+		_typed = ""
+		console.find = ""
+		console.queue_redraw()
+
+
+func _find_title(plain: String, key: String, by_title: bool) -> int:
+	for at in wall.cells.size():
+		var game: Game = wall.cells[at].game
+		var name_: String = library.titles.plain(game.title) if by_title else (game.sort_key if game.sort_key else library.titles.sort_key(game.title))
+		if name_.begins_with(plain):
+			return at
+		if not key.is_empty() and library.titles.key(game.title).begins_with(key):
+			return at
+	return -1
+
+
+func type_letter(letter: String) -> bool:
+	if problem or sheet.is_open() or leaving.visible or is_pulled() or ball.flying:
+		return false
+	cancel_show()
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _typed_at > TYPE_WAIT:
+		_typed = ""
+	if _typed.length() < TYPE_LONGEST:
+		_typed += letter.to_upper()
+	_typed_at = now
+	console.find = _typed
+	console.queue_redraw()
+	var plain := library.titles.plain(_typed)
+	var key := library.titles.key(_typed)
+	var at := _find_title(plain, key, false)
+	if at < 0:
+		at = _find_title(plain, key, true)
+	if at >= 0 and at != wall.index:
+		wall.select(at)
+		_moved()
+		_pace("find")
+	return at >= 0
+
+
 ## Returns false if the press only ended a shot.
 func act(action: String) -> bool:
 	cancel_show()
+	_clear_find()
 	if ball.flying:
 		ball.stop()
 		_land()
@@ -317,6 +366,7 @@ func act(action: String) -> bool:
 func pull(at: float) -> void:
 	if at > 0.0:
 		cancel_show()
+		_clear_find()
 	if at > 0.0 and (problem or sheet.is_open() or leaving.visible or ball.flying):
 		return
 	if at > 0.0 and not is_pulled():
@@ -342,6 +392,7 @@ func is_pulled() -> bool:
 ## Without a lit plate nobody was shown a choice, and nothing happens.
 func shoot(at: float) -> void:
 	cancel_show()
+	_clear_find()
 	if problem or sheet.is_open() or leaving.visible or ball.flying or not is_pulled():
 		return
 	if _pools.is_empty():
@@ -716,6 +767,7 @@ func sleep() -> void:
 ## Start keeps the table that is shown. Another Start plays it.
 func take() -> void:
 	_clear_return()
+	_clear_find()
 	heard.emit("press")
 	_next = null
 	_forget_game()
@@ -726,6 +778,7 @@ func take() -> void:
 ## Any other button gives the wall back, at the same place.
 func wake() -> void:
 	_next = null
+	_clear_find()
 	modulate = Color.WHITE
 	_forget_game()
 	if sheet.is_open():
@@ -801,6 +854,8 @@ func release(direction: int, by_section := false) -> void:
 
 func _process(delta: float) -> void:
 	_dim(delta)
+	if _typed and Time.get_ticks_msec() / 1000.0 - _typed_at > TYPE_WAIT:
+		_clear_find()
 	if _next:
 		_dress_up()
 	_since_step += delta

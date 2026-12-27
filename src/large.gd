@@ -57,7 +57,10 @@ static func wall(on) -> void:
 		order += "   ·   Tilt changes section"
 	_text(on, order, 1060, 106, 72, 64, 1, Look.letters)
 	_text(on, "Flippers choose   ·   Start opens", 1180, 108, 68, 64, 1, Look.letters)
-	_text(on, "Launch changes order", 1300, 108, 68, 64, 1, Look.letters)
+	if on.find:
+		_text(on, "Find   " + on.find, 1300, 108, 68, 64, 1, Look.red)
+	else:
+		_text(on, "Launch changes order", 1300, 108, 68, 64, 1, Look.letters)
 	var last := "Pull to pick one" if on.has_plunger else "Hold Launch to pick one"
 	if on.back:
 		last = "Exit   Back to " + on.back
