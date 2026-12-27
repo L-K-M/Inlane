@@ -880,7 +880,7 @@ func _app() -> void:
 	check(app.sheet.is_open(), "start opens the table")
 	app.act("next")
 	app.act("launch")
-	same([app.view, app.sheet.reading, app.may_rest()], [Views.LETTERS, true, false], "Launch opens Details and blocks idle")
+	same([app.view, app.sheet.reading, app.may_rest()], [Views.LETTERS, true, true], "Launch opens Details, which may rest like the table under it")
 	app.act("start")
 	check(app.sheet.reading and not app.sheet.busy, "Start never passes through Details")
 	app.act("exit")
@@ -1335,6 +1335,38 @@ func _playing() -> void:
 	art.free()
 
 
+## Somebody walks away from an open menu. It must not stay on the screen all night.
+func _left_open(app: App) -> void:
+	var asked := []
+	app.shutdown.connect(func(): asked.append("shutdown"))
+	app.leave.connect(func(): asked.append("leave"))
+	app.act("launch")
+	same([app.sheet.reading, app.may_rest()], [true, true], "Details give way")
+	app.show_off()
+	check(not app.sheet.reading, "and close, so that the next table can be seen")
+	for i in 200:
+		await process_frame
+	check(app.is_resting(), "another table after Details")
+	app.wake()
+	for page in [Leave.CABINET, Leave.OPTIONS, Leave.CONFIRM]:
+		app.leaving.open(page)
+		check(app.may_rest(), "a menu gives way")
+		app.show_off()
+		check(not app.leaving.visible, "and closes")
+		app.wake()
+		app.leaving.open(page)
+		app.sleep()
+		check(not app.leaving.visible, "also when everything goes dark")
+		app.wake()
+	same(asked, [], "without doing anything")
+	app.leaving.open()
+	app.leaving.waiting = true
+	check(not app.may_rest(), "but PinballX or the shutdown is on its way")
+	app.leaving.visible = false
+	app.leaving.waiting = false
+	app.act("start")
+
+
 func _dressing_up() -> void:
 	var art := Art.new()
 	art.folder = folder.path_join("parade")
@@ -1383,6 +1415,7 @@ func _dressing_up() -> void:
 	var shown := app.sheet.game
 	app.take()
 	same([app.sheet.is_open(), app.sheet.idle, app.wall.current(), app.sheet.busy], [true, false, shown, ""], "Start keeps the table and does not play yet")
+	await _left_open(app)
 	app.act("exit")
 	app.show_off()
 	check(app._next != null, "a table waits to be shown")
@@ -1683,7 +1716,7 @@ func _shutdown(app: App) -> void:
 	var before := app.wall.current()
 	for action in ["exit", "right", "right", "right", "start"]:
 		app.act(action)
-	same([question.choice, requests.size(), app.may_rest()], [Leave.TEXT, 0, false], "three right opens Display, no shutdown")
+	same([question.choice, requests.size(), app.may_rest()], [Leave.TEXT, 0, true], "three right opens Display, no shutdown")
 	app.act("exit")
 	same(question.choice, Leave.DISPLAY, "back on Display")
 	app.act("exit")
