@@ -60,8 +60,8 @@ func _run() -> void:
 	tap(KEY_CTRL, KEY_LOCATION_LEFT)
 	key(KEY_1, true, KEY_LOCATION_UNSPECIFIED, true)
 	same(app.sheet.is_open(), false, "repeated key is ignored")
-	tap(KEY_1)
-	same(app.sheet.is_open(), true, "start")
+	tap(KEY_KP_ENTER)
+	same(app.sheet.is_open(), true, "keypad Enter starts")
 	key(KEY_SPACE, true)
 	main._launch_at -= 550
 	key(KEY_SPACE, false)

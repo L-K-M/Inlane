@@ -643,7 +643,7 @@ func _input(event: InputEvent) -> void:
 	if _game_open:
 		return
 	if event is InputEventKey:
-		if event.keycode not in [KEY_SHIFT, KEY_TAB, KEY_BACKSPACE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_CTRL, KEY_ALT, KEY_1, KEY_ENTER, KEY_SPACE, KEY_Q, KEY_ESCAPE]:
+		if event.keycode not in [KEY_SHIFT, KEY_TAB, KEY_BACKSPACE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_CTRL, KEY_ALT, KEY_1, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Q, KEY_ESCAPE]:
 			if event.is_action("ui_accept"):
 				get_viewport().set_input_as_handled()
 			return
@@ -707,7 +707,7 @@ func _key(event: InputEventKey) -> void:
 			_tilt(-1, event.pressed)
 		KEY_ALT:
 			_tilt(1, event.pressed)
-		KEY_1, KEY_ENTER:
+		KEY_1, KEY_ENTER, KEY_KP_ENTER:
 			_press("start", event.pressed)
 		KEY_SPACE:
 			_launch(event.pressed)
