@@ -24,13 +24,30 @@ static func name_of(version: Dictionary) -> String:
 	return "%s/%s" % [version.system, version.file]
 
 
+## A damaged entry must neither stop the import nor poison the next save.
+## Keep the original on disk until this particular version is played again.
+func _record(version: Dictionary) -> Dictionary:
+	var play: Variant = _plays.get(name_of(version))
+	if play is Dictionary:
+		for key in ["starts", "seconds", "last"]:
+			var value: Variant = play.get(key)
+			# JSON numbers arrive as floats. Bound counters and timestamps
+			# before conversion (the last second of year 9999).
+			if not (value is int or value is float) or not is_finite(value) \
+					or value < 0 or value > 253402300799 or value != floor(value):
+				return {}
+		if play.starts > 0 and play.last > 0:
+			return play
+	return {}
+
+
 ## Adds to what the games already know. Call it once after reading the lists.
 func apply(games: Array[Game]) -> void:
 	for game in games:
 		for version in game.versions:
-			var play: Variant = _plays.get(name_of(version))
-			if play is Dictionary:
-				_add(game, version, int(play.get("starts", 0)), int(play.get("seconds", 0)), int(play.get("last", 0)))
+			var play := _record(version)
+			if play:
+				_add(game, version, int(play.starts), int(play.seconds), int(play.last))
 
 
 func _add(game: Game, version: Dictionary, starts: int, seconds: int, last: int) -> void:
@@ -45,10 +62,11 @@ func add(game: Game, version: Dictionary, seconds: int, now := now_here()) -> bo
 	if seconds < SHORTEST:
 		return true
 	_add(game, version, 1, seconds, now)
-	var play: Dictionary = _plays.get_or_add(name_of(version), {})
+	var play := _record(version)
 	play.starts = int(play.get("starts", 0)) + 1
 	play.seconds = int(play.get("seconds", 0)) + seconds
 	play.last = now
+	_plays[name_of(version)] = play
 	return write_safely(_path, JSON.stringify(_plays, "\t")) == OK
 
 

@@ -896,6 +896,24 @@ func _history() -> void:
 	_write("odd.json", "{\"Future Pinball/Gold Strike\": 7}")
 	History.new(folder.path_join("odd.json")).apply(again.games)
 	same(game.starts, 2, "a damaged file adds nothing")
+	var odd_path := folder.path_join("odd.json")
+	for invalid in [7, null, {"starts": [], "last": 4000, "seconds": 60},
+			{"starts": 1, "last": 4000, "seconds": -2}, {"starts": 1, "last": 1e30, "seconds": 80}]:
+		var record := {History.name_of(game.versions[0]): invalid,
+			History.name_of(game.versions[1]): {"starts": 2, "last": 3000, "seconds": 160}}
+		_write("odd.json", JSON.stringify(record))
+		var repaired := History.new(odd_path)
+		var loaded := _open()
+		var pair := _game(loaded, "Gold Strike")
+		repaired.apply(loaded.games)
+		same([pair.starts, pair.seconds, pair.last_played], [2, 160, 3000], "only the healthy version counts")
+		check(repaired.add(pair, pair.versions[0], 5, 4000), "a glance is ignored")
+		same(FileAccess.get_file_as_string(odd_path), JSON.stringify(record), "no rewrite for a short visit")
+		check(repaired.add(pair, pair.versions[0], 90, 5000), "new visit replaces a malformed entry")
+		loaded = _open()
+		History.new(odd_path).apply(loaded.games)
+		pair = _game(loaded, "Gold Strike")
+		same([pair.starts, pair.seconds, pair.last_played], [3, 250, 5000], "both versions survive restart")
 	check(not History.new(folder.path_join("no/such/history.json")).add(game, game.versions[0], 99, 5), "says when it cannot save")
 
 
