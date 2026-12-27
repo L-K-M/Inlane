@@ -21,6 +21,7 @@ signal setting_wanted(section: String, key: String, value: bool)
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/library.gd")
 const Art := preload("res://src/art.gd")
+const Resume := preload("res://src/resume.gd")
 const Store := preload("res://src/store.gd")
 const Look := preload("res://src/look.gd")
 const Launch := preload("res://src/launch.gd")
@@ -62,10 +63,14 @@ const AIMED := 0.35
 ## Seconds a typed title search stays open, and its longest prefix.
 const TYPE_WAIT := 1.2
 const TYPE_LONGEST := 24
+## The wall must be still for this long before its place is written down.
+const REMEMBER_AFTER := 1.5
 
 var library: Library
 var art: Art
 var store: Store
+## Where the wall was when Inlane closed, or null in tests.
+var resume: Resume
 var history: History
 ## Without the runner, Inlane only browses, and the exit button closes it.
 var can_play := false
@@ -108,6 +113,10 @@ var _dusk_from := 1.0
 var _dusk_to := 1.0
 var _dusk_for := 0.0
 var _dusk_time := 0.0
+## Where the wall is, what is already written, and the countdown to writing it.
+var _position := {}
+var _position_written := {}
+var _position_wait := -1.0
 
 
 func _ready() -> void:
@@ -149,7 +158,13 @@ func _ready() -> void:
 	store.apply(library.games)
 	if history:
 		history.apply(library.games)
-	show_view(0)
+	var home := resume.read() if resume else {}
+	var start := Views.NAMES.find(home.get("view", ""))
+	if start not in Views.offered(library.games):
+		show_view(0)
+	else:
+		_position_written = home
+		show_view(start, _by_id(home.get("game", "")), home.get("section", ""))
 	wall.settle()
 
 
@@ -244,6 +259,30 @@ func _moved() -> void:
 		console.preview = wall.current()
 	lit.emit(wall.current())
 	changed.emit()
+	_remember()
+
+
+## Writes down where the wall is, once it settles. Dressing up for nobody does
+## not count: the place belongs to the last player who chose it.
+func _remember() -> void:
+	if not resume or is_resting() or not wall.current() or wall.sections.is_empty():
+		return
+	_position = {
+		"view": Views.NAMES[view],
+		"section": wall.sections[wall.section()].name,
+		"game": wall.current().id,
+	}
+	if _position != _position_written:
+		_position_wait = 0.0
+
+
+## The write is best-effort: a lost place is no reason to bother a player.
+func _write_position() -> void:
+	_position_wait = -1.0
+	if not resume or _position.is_empty() or _position == _position_written:
+		return
+	_position_written = _position
+	resume.write(_position["view"], _position["section"], _position["game"])
 
 
 func _clear_find() -> void:
@@ -864,6 +903,10 @@ func _process(delta: float) -> void:
 	_dim(delta)
 	if _typed and Time.get_ticks_msec() / 1000.0 - _typed_at > TYPE_WAIT:
 		_clear_find()
+	if _position_wait >= 0.0:
+		_position_wait += delta
+		if _position_wait >= REMEMBER_AFTER:
+			_write_position()
 	if _next:
 		_dress_up()
 	_since_step += delta

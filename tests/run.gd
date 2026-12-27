@@ -19,6 +19,7 @@ const Media := preload("res://src/media.gd")
 const Pictures := preload("res://src/pictures.gd")
 const Prepare := preload("res://src/prepare.gd")
 const Details := preload("res://src/details.gd")
+const Resume := preload("res://src/resume.gd")
 const Sheet := preload("res://src/sheet.gd")
 const Store := preload("res://src/store.gd")
 const Tiltburst := preload("res://src/tiltburst.gd")
@@ -79,6 +80,7 @@ func _run() -> void:
 	await _lamps()
 	await _shooting()
 	await _sounding()
+	await _resume()
 	_broken()
 	_remove(folder)
 	print("%d checks, %d failures" % [checks, failures])
@@ -1522,6 +1524,78 @@ func _handover(app: App) -> void:
 	app._choose(Sheet.BACK)
 	same([app.sheet.after, said], [0, [PackedStringArray()]], "Back to the wall clears GAME OVER")
 	app.says.disconnect(hear)
+
+
+## The wall remembers where the player was when Inlane closed.
+func _resume() -> void:
+	var art := Art.new()
+	art.folder = folder.path_join("pictures")
+	root.add_child(art)
+	var path := folder.path_join("resume.cfg")
+
+	var open := func() -> App:
+		var app := App.new()
+		app.library = _open()
+		app.art = art
+		app.store = Store.new(folder.path_join("fr.cfg"))
+		app.resume = Resume.new(path)
+		root.add_child(app)
+		return app
+
+	var app: App = open.call()
+	await process_frame
+	same([app.view, app.wall.current().title], [Views.MINE, "The Addams Family"], "without a memory everything opens as before")
+	app.act("launch")
+	app.act("right")
+	var chosen := app.wall.current()
+	var section: String = app.wall.sections[app.wall.section()].name
+	app._process(0.5)
+	check(not FileAccess.file_exists(path), "not written while the wall may still be moving")
+	for i in 8:
+		app._process(0.25)
+	check(FileAccess.file_exists(path), "written once the wall settles")
+	var saved := Resume.new(path).read()
+	same([saved.get("view"), saved.get("section"), saved.get("game")], ["A to Z", section, chosen.id], "arrangement, section and table")
+	app.free()
+
+	var again: App = open.call()
+	await process_frame
+	same([again.view, again.wall.current().id], [Views.LETTERS, chosen.id], "the player finds the table where it was left")
+	same(again.wall.sections[again.wall.section()].name, section, "in its section")
+	again.free()
+
+	Resume.new(path).write("A to Z", "No such section", chosen.id)
+	var anywhere: App = open.call()
+	await process_frame
+	same(anywhere.wall.current().id, chosen.id, "a section that is gone still finds the table")
+	anywhere.free()
+
+	Resume.new(path).write("Makers", "Gottlieb", "gone-1900")
+	var lost: App = open.call()
+	await process_frame
+	same([lost.view, lost.wall.index], [Views.MAKERS, 0], "the arrangement outlives a table that is gone")
+	lost.free()
+
+	Resume.new(path).write("Nowhere", "", chosen.id)
+	var odd: App = open.call()
+	await process_frame
+	same([odd.view, odd.wall.current().title], [Views.MINE, "The Addams Family"], "an unknown arrangement opens as before")
+	odd.free()
+
+	_write(path, "this is not a ConfigFile at all")
+	var corrupt: App = open.call()
+	await process_frame
+	same([corrupt.view, corrupt.wall.current().title], [Views.MINE, "The Addams Family"], "a damaged memory opens as before")
+	corrupt.free()
+
+	_write(path, "[position]\nview=3\nsection=4\ngame=5\n")
+	var wrong: App = open.call()
+	await process_frame
+	same([wrong.view, wrong.wall.current().title], [Views.MINE, "The Addams Family"], "wrong types open as before")
+	wrong.free()
+
+	root.remove_child(art)
+	art.free()
 
 
 ## The plunger picks a table: a favourite, one that was played before, or a new one.
