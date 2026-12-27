@@ -363,6 +363,17 @@ func _draw_tile(at: int, glow: float) -> void:
 	if game.favourite and sections[cells[at].section].name != Views.FAVOURITES:
 		Look.star(self, box.position + Vector2(34, 34) * scale, 24 * scale, Color(0, 0, 0, 0.65 * lamps))
 		Look.star(self, box.position + Vector2(34, 34) * scale, 18 * scale, Color(Look.STAR, lamps))
+	if game.kind == "arcade game" and not (_show_ratings and game.rating > 0):
+		_draw_tag(box, scale)
+
+
+## A videogame wears a plate where a rating would be, so that it can be told from a table at a glance.
+func _draw_tag(box: Rect2, scale: float) -> void:
+	var points := roundi(38 * scale)
+	var room := Look.width(Look.lamp(), "ARCADE", points) + 24 * scale
+	var plate := Rect2(box.end.x - room - 12 * scale, box.position.y + 14 * scale, room, 54 * scale)
+	draw_rect(plate, Color(Look.INK, 0.94 * _lamps()))
+	Look.line(self, Look.lamp(), "ARCADE", plate.position + Vector2(12 * scale, plate.size.y / 2), points, Color(Look.LIT, _lamps()))
 
 
 ## Without any artwork a tile is set in type, like the glass of an early machine. The name follows

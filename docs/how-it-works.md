@@ -29,6 +29,7 @@ On an attached keyboard, use arrows for neighbouring choices, Tab to move forwar
 - Only lists and entries that are switched on in PinballX appear.
 - The same machine in several programs is one table. Title, year and maker have to match. Bally, Midway and Williams count as one maker, and so do Data East, Sega and Stern. Zen Studios counts as the original maker for machines from before 2003. A video game from MAME never joins the pinball table of the same name. Inlane carries over old favourites when exactly one machine matches. Ambiguous entries stay in the old section of favourites.cfg until you choose the machines yourself.
 - The program that runs a table is a detail on the opened table and below a wide backglass, never a group.
+- A videogame, such as a MAME title, wears a small ARCADE plate in the corner of its tile, so that it can be told from a pinball table while scanning. Where a rating is shown instead, in Ratings, the rating takes the corner.
 - Tiltburst is one entry in PinballX, but each of its tables is a table here. Inlane reads them from the folder of the installed game at every start and opens them with `--table`. A table's painting, `cabinet.png`, is its picture. Its backglass and its logo come from PinballX's `Media/Tiltburst` folder, under the name of the table. Without a backglass there, a part of the painting stands in for it.
 - A start shorter than two minutes in PinballX's history does not count as played.
 - `data/corrections.json` replaces titles and makers that are wrong in the lists.
