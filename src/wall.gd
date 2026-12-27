@@ -222,7 +222,7 @@ func settle() -> void:
 
 
 func _wanted() -> float:
-	if cells.is_empty():
+	if cells.is_empty() or index < 0 or index >= cells.size():
 		return 0.0
 	var tile: Rect2 = cells[index].rect
 	return clampf(tile.get_center().y - size.y * 0.5, 0.0, maxf(0.0, _length + COVERED - size.y + GAP))
