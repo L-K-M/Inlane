@@ -20,6 +20,7 @@ const RIGHT := 39
 const DOWN := 40
 ## Milliseconds between two steps in the grid.
 const STEP := 200
+const MENU_LIMIT := 20
 
 
 ## The fields for the runner, or {"problem": text}.
@@ -94,18 +95,31 @@ static func _command(section: Dictionary, part: String, folder: String, file: St
 ## lit. Its card has a start button, which loads the table.
 static func walk(grid: String, seconds: int) -> String:
 	var place := grid.split("x")
-	if place.size() != 2 or place[0].to_int() < 1 or place[1].to_int() < 1:
+	if place.size() != 2:
+		return ""
+	var column := _grid_number(place[0])
+	var row := _grid_number(place[1])
+	if column < 1 or column > MENU_LIMIT or row < 1 or row > MENU_LIMIT:
 		return ""
 	var steps := PackedStringArray([
 		"%d %d" % [seconds * 1000, ENTER], "2500 %d" % DOWN, "700 %d" % ENTER, "2500 0"])
-	for i in place[0].to_int() - 1:
+	for i in column - 1:
 		steps.append("%d %d" % [STEP, RIGHT])
-	for i in place[1].to_int() - 1:
+	for i in row - 1:
 		steps.append("%d %d" % [STEP, DOWN])
 	steps.append("700 %d" % ENTER)
 	steps.append("1200 %d" % ENTER)
 	steps.append("4000 0")
 	return " ".join(steps)
+
+
+static func _grid_number(text: String) -> int:
+	if text.is_empty():
+		return 0
+	for at in text.length():
+		if text.unicode_at(at) < 48 or text.unicode_at(at) > 57:
+			return 0
+	return text.to_int()
 
 
 static func _flag(section: Dictionary, name: String) -> String:
