@@ -328,7 +328,10 @@ func _draw_word(rows: Array, at: Vector2) -> void:
 ## A drum seen from the front: light in the middle, dark where it turns away.
 func _draw_reel(box: Rect2, at: float) -> void:
 	draw_rect(box, Look.DRUM)
-	if at >= 0.0:
+	if at < 0.0:
+		# No year is on the list: a quiet dash, not a bright drum that looks broken.
+		Look.line(self, Look.lamp(), "–", Vector2(box.position.x, box.get_center().y + 8), 178, Color(Look.INK, 0.3), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	else:
 		var part := fposmod(at, 1.0)
 		for step in [0, 1]:
 			var shift: float = (step - part) * box.size.y
