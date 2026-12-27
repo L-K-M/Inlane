@@ -24,7 +24,7 @@ A short Details page leaves the playfield in view. A backglass, logo or printed 
 
 **Next by** finds the next distinct machine with that maker, including small makers filed under Others. **Next from** does the same within a decade. Each appears only if there is a match. The first jump remembers the original order, section and machine. You can browse, follow another match or play. Close any open table, then press Exit to return. If you removed the favourite, Inlane finds another occurrence or the start of the list. A new sort, landing a random pick or taking an idle table replaces the search.
 
-On an attached keyboard, use arrows for neighbouring choices, Tab to move forward and Backspace to reverse. Tab cycles on the table and in Display. It stops at the ends of the wall, Cabinet and the power question. Left and right step through large print in order. Enter or 1 selects, Space is Launch and Q or Escape goes back. Only Q leaves a game. With the Shift flippers enabled a Shift press moves immediately and Tab is suppressed while Shift is down. A left mouse click means Start anywhere. On the wall, typing letters jumps to the first table whose title matches the prefix in the current order; the apron shows the search for a moment and any other control ends it. If the prefix has no match, the last letter can start a new one. Escape clears a search first. Q stays Exit.
+On an attached keyboard, use arrows for neighbouring choices, Tab to move forward and Backspace to reverse. Tab cycles on the table and in Display. It stops at the ends of the wall, Cabinet and the power question. Left and right step through large print in order. Enter, keypad Enter or 1 selects, Space is Launch and Q or Escape goes back. Only Q leaves a game. With the Shift flippers enabled a Shift press moves immediately and Tab is suppressed while Shift is down. A left mouse click means Start anywhere. On the wall, typing letters jumps to the first table whose title matches the prefix in the current order; the apron shows the search for a moment and any other control ends it. If the prefix has no match, the last letter can start a new one. Escape clears a search first. Q stays Exit.
 
 Holding both Tilt buttons keeps the wall where it is. After a second the machine has had enough: the lamps go out and both screens say TILT until one of the buttons is let go. Any other button also ends it and does what it always does.
 
@@ -76,6 +76,8 @@ After three minutes without a touch the cabinet dresses up: both screens become 
 An unattended menu closes without choosing anything. Details allows at least ten minutes for reading before the show. The sleep timer still applies, even with an empty library. The first press wakes the cabinet.
 
 ## Settings
+
+Inlane remembers the last settled order, section and machine in `resume.cfg`. If an order is no longer available, it opens My tables.
 
 Open **Cabinet** with Exit on the wall. Go back from a related jump first. From **Stay here**, two right taps reach sound, three reach **Display** and four reach **Shut down PC**. Start opens the power question on **Cancel**. A further right tap and a fresh Start are required to shut down.
 
@@ -142,7 +144,7 @@ Prepared pictures are in `%APPDATA%\Inlane\pictures`. Inlane compares them with 
 
 Inlane also checks alternate names in `data/corrections.json`, Visual Pinball's matching `.directb2s` files and the menu icons and backgrounds inside PSP disc images. If only the backglass is available, a crop of it appears on the wall. A table without any artwork is set in type: its year, name and maker on a dark colour that all tables of this maker share. Missing or empty cached pictures are rebuilt. The preparation report lists tables with no artwork and counts ratings by source.
 
-Inlane keeps the small pictures of about 300 tables in memory and reads others again when they come into view. While a table runs, it gives back all of them except for the ones of this table.
+Inlane keeps up to 256 small pictures and 12 large ones in memory and reads others again when they come into view. While a table runs, it gives back all of them except for the ones of this table.
 
 Playfield and backglass pictures are of very different brightness. Inlane draws the dark ones brighter, as far as their brightest parts allow, and leaves the files as they are. Behind a logo without a playfield picture is a panel in the logo's main colour.
 
