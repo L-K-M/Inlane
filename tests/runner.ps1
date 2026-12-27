@@ -14,6 +14,7 @@ $cases=@{
  late={ param($r) Play $r "exe=$($r.Game)" "args=start 3 `"$($r.Second)`"" "process=$(Split-Path -Leaf $r.Second)"; Start-Sleep 5; Say $r 'close'; Hear $r "ended`t\d`tleft" 6; Gone $r.Second }
  missing={ param($r) Play $r 'exe=C:\none\none.exe'; Hear $r "ended`t0`tmissing \d" 5; Play $r "exe=$($r.Game)" 'args=window 1'; Hear $r "ended`t[01]`tended" 8 }
  early={ param($r) Play $r "exe=$($r.Game)" 'args=exit 1'; Hear $r "ended`t0`tearly" 6 }
+ startup_timeout={ param($r) Play $r "exe=$($r.Game)" 'args=exit 30' 'startup=1000' 'own_exit=100' 'polite=500'; Hear $r 'starting' 2; Hear $r 'closing' 4; Hear $r "ended`t0`tnever" 5; Gone $r.Game }
  leftover={ param($r) Play $r "exe=$($r.Game)" "args=leave 1 `"$($r.Second)`""; Hear $r "ended`t[01]`tended" 9; Gone $r.Second }
  around={ param($r) $a="$($r.Dir)\before.txt"; $b="$($r.Dir)\after.txt"; Remove-Item $a,$b -EA SilentlyContinue
    Play $r "exe=$($r.Game)" 'args=window 2' "before_exe=$($r.Second)" "before_args=write 1 `"$a`"" 'before_wait=1' 'before_hide=1' "after_exe=$($r.Second)" "after_args=write 1 `"$b`"" 'after_wait=1'

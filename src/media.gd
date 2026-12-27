@@ -86,10 +86,7 @@ func _drop_stand_ins(system: String) -> void:
 			var names: Array = by_size[size]
 			if names.size() < 3 or _are_variants(names):
 				continue
-			var title: String = version.get("title", "")
-	if title and ("%s/%s" % [version.system, title]).to_lower() not in _ambiguous:
-		names.append(title)
-	for name: String in names:
+			for name: String in names:
 				discarded[shelf[name]] = true
 				shelf.erase(name)
 		if discarded.is_empty():
@@ -148,6 +145,9 @@ func _find_own(version: Dictionary, kind: String, form: String) -> String:
 	var file: String = version.file.to_lower()
 	var names := [version.description, file, file.get_basename(), version.description.replace(":", "")]
 	names.append_array(_titles.picture_names.get(version.system + "/" + version.description, []))
+	var title: String = version.get("title", "")
+	if title and ("%s/%s" % [version.system, title]).to_lower() not in _ambiguous:
+		names.append(title)
 	for name: String in names:
 		if name.to_lower() in shelf:
 			return shelf[name.to_lower()]
