@@ -26,7 +26,11 @@ The red plate shows your place in the current section. Tilt jumps to the section
 
 ## Install
 
-There is no download yet, so you build Inlane yourself on a Mac (Linux should work too, but nobody has tried it). You need [Godot 4.7](https://godotengine.org) with its export templates, and mingw-w64.
+Every tag `vX.Y.Z` that matches `config/version` in `project.godot` publishes a release with `Inlane-vX.Y.Z-windows-x64.zip` and a `SHA256SUMS.txt` beside it on the [releases page](https://github.com/L-K-M/Inlane/releases). Unpack the zip, copy the folder `Inlane` to the cabinet and start `Inlane.exe`. The first start prepares the pictures, which takes a while with many tables.
+
+The zip holds `Inlane.exe`, `Inlane.pck`, `InlaneRunner.exe`, `ffmpeg` with its licence, the font licences and `LICENSE`. It holds no games, no cabinet artwork and nothing of your PinballX setup, because those stay on the cabinet and Inlane reads them there.
+
+Until the first tag, or to build a branch, you build Inlane yourself on a Mac (Linux should work too, but nobody has tried it). You need [Godot 4.7](https://godotengine.org) with its export templates, and mingw-w64.
 
 ```sh
 git clone https://github.com/L-K-M/Inlane.git
@@ -34,7 +38,15 @@ cd Inlane
 tools/build.sh
 ```
 
-Copy the folder `build/windows` to the cabinet and start `Inlane.exe`. The first start prepares the pictures, which takes a while with many tables.
+Copy the folder `build/windows` to the cabinet and start `Inlane.exe`.
+
+## Releases
+
+`.github/workflows/release.yml` publishes a release when a tag `v*` is pushed. The tag has to be `v` plus `config/version` in `project.godot`, which is the only place the version is written. A tag that says something else stops the workflow before anything is built.
+
+The workflow runs the checks of `.github/workflows/checks.yml` on the tagged files, builds the Windows package with `tools/build.sh`, checks the zip on a Windows runner and publishes it with its SHA-256 sums only when all of that passed. It uses no secrets and signs nothing, as `export_presets.cfg` does not sign the build either.
+
+To retry, run **Release packages** and select the existing tag. A manual branch run checks the build without publishing. Existing releases are never overwritten.
 
 To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the Startup folder and take PinballX's shortcut out. Keep PinballX installed so you can switch to it from Inlane.
 
