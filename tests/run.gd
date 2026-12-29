@@ -508,6 +508,16 @@ func _pictures() -> void:
 	same(Look.number(8000000), "8,000,000", "large number")
 	same(Look.number(12), "12", "small number")
 	same(Glass._joined(PackedStringArray(["A", "B", "C"])), "A, B and C", "list of names")
+	# Reel visibility: exactly one digit at all times, current digit wins at
+	# the half-step boundary. Height 176 mirrors the cabinet's reel strip.
+	var h := 176.0
+	same(Glass._visible_steps(0.0, h), [0], "zero shows only the current digit")
+	same(Glass._visible_steps(0.49, h), [0], "just before half shows only the current digit")
+	same(Glass._visible_steps(0.5, h), [0], "exactly half shows only the current digit")
+	same(Glass._visible_steps(0.51, h), [1], "just after half shows only the next digit")
+	same(Glass._visible_steps(0.99, h), [1], "near full shows only the next digit")
+	same(Glass._visible_steps(9.5, h), [0], "9 to 0 at half shows 9")
+	same(Glass._visible_steps(9.51, h), [1], "9 to 0 just after half shows 0")
 	_brightness()
 	_programs_fit()
 	_problems_fit()

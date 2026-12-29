@@ -340,6 +340,20 @@ func _draw_word(rows: Array, at: Vector2) -> void:
 		Look.line(self, Look.lamp(900), rows[i], Vector2(at.x - 400, at.y - 40 + i * 88), 92, Look.LIT, HORIZONTAL_ALIGNMENT_RIGHT, 400)
 
 
+## Which of the two digit candidates are visible on a drum at position `at`.
+## Returns the steps (0 = current digit, 1 = next digit) that should be drawn.
+## At exactly half a step the current digit wins, so the drum never shows
+## two digits overlapping.
+static func _visible_steps(at: float, height: float) -> Array[int]:
+	var part := fposmod(at, 1.0)
+	var visible: Array[int] = []
+	for step in [0, 1]:
+		var shift: float = (step - part) * height
+		if absf(shift) < height * 0.5 or step == 0 and absf(shift) == height * 0.5:
+			visible.append(step)
+	return visible
+
+
 ## A drum seen from the front: light in the middle, dark where it turns away.
 func _draw_reel(box: Rect2, at: float) -> void:
 	draw_rect(box, Look.DRUM)
@@ -348,11 +362,10 @@ func _draw_reel(box: Rect2, at: float) -> void:
 		Look.line(self, Look.lamp(), "–", Vector2(box.position.x, box.get_center().y + 8), 178, Color(Look.INK, 0.3), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	else:
 		var part := fposmod(at, 1.0)
-		for step in [0, 1]:
+		for step in _visible_steps(at, box.size.y):
 			var shift: float = (step - part) * box.size.y
-			if absf(shift) <= box.size.y * 0.5 or part == 0.0 and step == 0:
-				var digit := str(posmod(floori(at) + step, 10))
-				Look.line(self, Look.lamp(), digit, Vector2(box.position.x, box.get_center().y + 8 + shift * 0.42), 178, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+			var digit := str(posmod(floori(at) + step, 10))
+			Look.line(self, Look.lamp(), digit, Vector2(box.position.x, box.get_center().y + 8 + shift * 0.42), 178, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	var half := Vector2(box.size.x, box.size.y / 2)
 	draw_texture_rect(_above, Rect2(box.position, half), false)
 	draw_texture_rect(_below, Rect2(box.position + Vector2(0, half.y), half), false)
