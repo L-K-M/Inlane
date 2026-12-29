@@ -894,24 +894,43 @@ func _controller() -> void:
 func _launch_hold() -> void:
 	var main := Main.new()
 	var app := App.new()
+	var glass := Glass.new()
 	app.library = _open()
 	main.app = app
+	main.glass = glass
 	app.show_view(Views.LETTERS)
-	app.pull(0.7)
-	main._plunger._pulling = true
-	main._plunger.pull = 0.7
+	main._launch(true)
 	main._launch_at = Time.get_ticks_msec() - Main.FULL_LAUNCH
 	main._hold_launch()
-	same(app.console.pull, 0.7, "a Launch hold leaves the real pull alone")
+	same(app.console.pull, 1.0, "a held Launch pulls while the plunger is free")
+	var clock := 1000
+	main._plunge(main._plunger.move(0.7, clock))
+	same(main._launch_at, -1, "a real pull takes over and cancels the pending Launch")
+	same(app.console.pull, 0.7, "the real pull wins")
+	for step in range(1, 13):
+		clock += 100
+		main._plunge(main._plunger.move(maxf(0.0, 0.7 - step * 0.7 / 12.0), clock))
+	same(app.console.pull, 0.0, "easing the real plunger back ends the pull")
 	var shots := app._shots.size()
+	main._hold_launch()
+	same(app.console.pull, 0.0, "the canceled Launch does not pull again")
 	main._launch(false)
-	same([app.console.pull, app._shots.size()], [0.0, shots], "letting Launch go only ends the real pull")
-	main._plunger._rest()
-	app.pull(0.0)
+	same(app._shots.size(), shots, "letting the canceled Launch go does not shoot")
+	clock += 100
+	main._plunge(main._plunger.move(0.7, clock))
+	same(app.console.pull, 0.7, "a real pull is already there")
+	main._launch(true)
+	main._launch_at = Time.get_ticks_msec() - Main.FULL_LAUNCH
+	main._hold_launch()
+	same(app.console.pull, 0.7, "a later held Launch leaves the real pull alone")
+	main._launch(false)
+	same([app.console.pull, app._shots.size()], [0.0, shots], "releasing it deliberately cancels the real pull")
+	main._launch(true)
 	main._launch_at = Time.get_ticks_msec() - Main.FULL_LAUNCH
 	main._hold_launch()
 	same(app.console.pull, 1.0, "Launch pulls once the plunger is free")
 	main.sound.free()
+	glass.free()
 	for part: Control in [app.wall, app.console, app.sheet, app.leaving, app.ball]:
 		part.free()
 	app.free()

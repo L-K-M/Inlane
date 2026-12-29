@@ -490,6 +490,9 @@ func _plunge(what: int) -> void:
 		_end_rest(false)
 		_plunger.ignore()
 		return
+	# The physical plunger takes over. A held Launch must not come back afterwards.
+	if _launch_at >= 0:
+		_forget_launch()
 	match what:
 		Plunger.PULL:
 			app.pull(_plunger.pull)
