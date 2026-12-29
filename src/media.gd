@@ -19,7 +19,7 @@ var _shared := {}
 var _ignored: Array
 var available := false
 ## Characters no Windows file name can have, and runs of spaces they can leave behind.
-var _invalid := RegEx.create_from_string("[\\x00-\\x1f?*:\"<>|]")
+var _invalid := RegEx.create_from_string("[\\x00-\\x1f?*:\"<>|/\\\\]")
 var _twice := RegEx.create_from_string("\\s{2,}")
 
 
@@ -157,7 +157,7 @@ func _find_own(version: Dictionary, kind: String, form: String) -> String:
 	# A title can hold characters that no Windows file name can, so try the same
 	# names with those removed, after every exact match.
 	for name: String in names:
-		var sanitised := _twice.sub(_invalid.sub(name, "", true), " ", true)
+		var sanitised := _twice.sub(_invalid.sub(name, "", true), " ", true).strip_edges()
 		if sanitised != name and sanitised.to_lower() in shelf:
 			return shelf[sanitised.to_lower()]
 	return ""

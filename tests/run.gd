@@ -1103,6 +1103,16 @@ func _sanitised() -> void:
 	spaced.title = "A C ? D"
 	spaced.versions = [{"system": "VPX", "file": "acd.vpx", "description": "A C ? D", "title": "A C ? D"}]
 	same(media.find(spaced, "logo").get_file(), "A C D.png", "left-over double spaces are collapsed")
+	for pair in [["AC/DC", "ACDC"], ["Back\\Slash", "BackSlash"], ["Who Dunnit ?", "Who Dunnit"]]:
+		var file := "Media/VPX/Backglass Images/%s.png" % pair[1]
+		_write_bytes(file, bytes)
+		media.scan()
+		var game_with := Game.new()
+		game_with.id = "sanitised-" + pair[1]
+		game_with.title = pair[0]
+		game_with.versions = [{"system": "VPX", "file": "x.vpx", "description": pair[0], "title": pair[0]}]
+		same(media.find(game_with, "glass").get_file(), pair[1] + ".png", "%s finds %s" % pair)
+		DirAccess.remove_absolute(folder.path_join(file))
 	var none := Game.new()
 	none.id = "sanitised-2"
 	none.title = "Nowhere * At All"
