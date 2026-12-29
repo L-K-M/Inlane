@@ -456,7 +456,13 @@ func _stop_pull() -> void:
 	app.pull(0.0)
 	if _plunger.is_pulled():
 		_plunger.ignore()
+	_sync_plunger()
 	_forget_launch()
+
+
+## The app ignores a Launch hold while the real plunger is pulled.
+func _sync_plunger() -> void:
+	app.plunger_pulled = _plunger.is_pulled()
 
 
 func _type(letter: String) -> void:
@@ -478,12 +484,14 @@ func _type(letter: String) -> void:
 ## The next pull may begin while the ball still flies. It counts from the landing on.
 func _pull_on() -> void:
 	if _plunger.is_pulled():
+		_sync_plunger()
 		app.pull(_plunger.pull)
 
 
 func _plunge(what: int) -> void:
 	if what == Plunger.NOTHING:
 		return
+	_sync_plunger()
 	_idle.touch(Time.get_ticks_msec() / 1000.0)
 	app.cancel_show()
 	if app.is_resting() or glass.asleep:
@@ -533,12 +541,12 @@ func _launch(pressed: bool) -> void:
 			_act("launch")
 		elif app.is_pulled():
 			_idle.touch(Time.get_ticks_msec() / 1000.0)
-			app.shoot(_launch_pull(held))
+			app.shoot(_launch_pull(held), true)
 
 
 func _hold_launch() -> void:
 	if _launch_at >= 0 and not app.sheet.is_open() and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
-		app.pull(_launch_pull(Time.get_ticks_msec() - _launch_at))
+		app.pull(_launch_pull(Time.get_ticks_msec() - _launch_at), true)
 
 
 static func _launch_pull(held: int) -> float:

@@ -193,6 +193,19 @@ func _plunger(app: Control) -> void:
 	same(app.ball.flying, true, "and shoots")
 	tap(KEY_SPACE)
 	same([app.ball.flying, app.view], [false, view], "launch ends the flight and nothing else")
+	# A held Launch must not move a plunger that is pulled for real, nor shoot for it.
+	now += 3000
+	plunge(now, [[0.15, 0], [0.6, 100]])
+	same(app.console.pull, 0.6, "the plunger's pull is shown")
+	key(KEY_SPACE, true)
+	main._launch_at -= 600
+	main._hold_launch()
+	same(app.console.pull, 0.6, "a held Launch does not move it")
+	key(KEY_SPACE, false)
+	same([app.ball.flying, app.is_pulled()], [false, true], "and letting go of Launch does not shoot")
+	plunge(now, [[0.0, 916]])
+	same(app.ball.flying, true, "the plunger's own release still shoots")
+	tap(KEY_SPACE)
 	# Pulled while a table was open: the pull was not shown, so letting go must not shoot.
 	tap(KEY_1)
 	now += 3000

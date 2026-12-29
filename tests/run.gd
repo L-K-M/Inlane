@@ -1651,6 +1651,16 @@ func _shooting() -> void:
 	app.pull(0.2)
 	same(Array(app.console.counts), [lists[0].size(), lists[1].size(), lists[2].size()], "real counts after exclusions")
 	same([app.console.shots.size(), app.is_pulled(), app.may_rest()], [3, true, false], "a pull shows three plates")
+	app.plunger_pulled = true
+	app.pull(0.7)
+	same(app.console.pull, 0.7, "the plunger's own pull is shown")
+	app.pull(0.95, true)
+	same(app.console.pull, 0.7, "a held Launch does not move a pulled plunger")
+	app.shoot(1.0, true)
+	same([app.is_pulled(), app.ball.flying], [true, false], "and a Launch release does not shoot for it")
+	app.plunger_pulled = false
+	app.pull(0.95, true)
+	same(app.console.pull, 0.95, "a held Launch pulls when no plunger is pulled")
 	app.pull(0.0)
 	same([app.is_pulled(), app.wall.current(), app.may_rest()], [false, games[1], true], "eased back: nothing happens")
 	var before := lit.size()

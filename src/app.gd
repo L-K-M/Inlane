@@ -90,6 +90,8 @@ var sheet := Sheet.new()
 var leaving := Leave.new()
 var ball := Ball.new()
 var problem := ""
+## True while the real plunger is pulled. A held Launch then must not move the pull or shoot.
+var plunger_pulled := false
 ## What the plunger can shoot for right now, as lists of tables in the order of the plates.
 var _pools: Array[Array] = []
 var _shots: Array[Game] = []
@@ -422,8 +424,11 @@ func act(action: String) -> bool:
 	return true
 
 
-## The plunger or a held Launch, from 0 at rest to 1 all the way back.
-func pull(at: float) -> void:
+## The plunger or a held Launch, from 0 at rest to 1 all the way back. A Launch hold is
+## ignored while the real plunger is pulled, so the two cannot fight over the pull.
+func pull(at: float, from_launch := false) -> void:
+	if from_launch and plunger_pulled:
+		return
 	if at > 0.0:
 		cancel_show()
 		_clear_find()
@@ -451,8 +456,11 @@ func is_pulled() -> bool:
 
 
 ## Lets the ball go. It lands on a table of the plate that was lit, and does not open it.
-## Without a lit plate nobody was shown a choice, and nothing happens.
-func shoot(at: float) -> void:
+## Without a lit plate nobody was shown a choice, and nothing happens. A Launch release
+## does not shoot while the real plunger is pulled; its own release does.
+func shoot(at: float, from_launch := false) -> void:
+	if from_launch and plunger_pulled:
+		return
 	cancel_show()
 	_clear_find()
 	if problem or sheet.is_open() or leaving.visible or ball.flying or not is_pulled():
