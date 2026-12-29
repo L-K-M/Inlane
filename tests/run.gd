@@ -2277,6 +2277,19 @@ func _score_card(game: Game) -> void:
 	check("Problem The file is missing." in card.spoken() and "Made for Pinball FX3, Pinball FX" in card.spoken(), "a table that cannot start")
 	check(card.pages[0].any(func(line): return line.get("fault", false) and line.parts[0].text == "Problem"), "flag availability before scores")
 	same([Game.duration(20), Game.duration(3540), Game.duration(3600), Game.duration(7260)], ["1 min", "59 min", "1 h", "2 h 1 min"], "lengths")
+	# Cached strings update when the fields they derive from change.
+	var cached := Game.new()
+	cached.maker = "Williams"
+	cached.year = 1992
+	same(cached.origin(), "Williams 1992", "cached origin")
+	same(cached.origin(), "Williams 1992", "cached origin is stable")
+	cached.last_played = 1763150400
+	cached.starts = 3
+	same(cached.history(), "played 3 times", "cached history")
+	cached.starts = 5
+	same(cached.history(), "played 5 times", "history updates when starts changes")
+	cached.last_played = 0
+	same(cached.history(), "never played", "history updates when last_played changes")
 
 
 func _late_glass() -> void:
