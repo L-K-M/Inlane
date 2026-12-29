@@ -419,18 +419,7 @@ func _draw_rating(game: Game, box: Rect2, scale: float) -> void:
 
 func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void:
 	var size_ := int(38 * scale)
-	var key := "%s|%d|%d" % [title, size_, int(box.size.x)]
-	if key not in _paragraphs:
-		if _paragraphs.size() >= PARAGRAPHS_MAX:
-			_paragraphs.clear()
-		var paragraph := TextParagraph.new()
-		paragraph.width = box.size.x
-		paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		paragraph.max_lines_visible = 4
-		paragraph.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		paragraph.add_string(title, Look.BOLD, size_)
-		_paragraphs[key] = {"paragraph": paragraph, "height": paragraph.get_size().y}
-	var found: Dictionary = _paragraphs[key]
+	var found := _title_paragraph(title, box.size.x, size_)
 	var height: float = found.height
 	var y := box.end.y - height if at_foot else box.get_center().y - height / 2
 	if at_foot:
@@ -441,3 +430,20 @@ func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void
 		draw_texture_rect(_shade, Rect2(left, y - ramp, width, ramp), false, Color(1, 1, 1, _lamps()))
 		draw_rect(Rect2(left, y, width, height + 10 * scale), Color(0.03, 0.03, 0.04, 0.78 * _lamps()))
 	found.paragraph.draw(get_canvas_item(), Vector2(box.position.x, y), Color(Look.TEXT, _lamps()))
+
+
+## The wrapped title of a tile, shaped once per title, width and size. The key keeps the
+## exact width, so 228.1 and 228.9 do not share one paragraph.
+func _title_paragraph(title: String, width: float, size_: int) -> Dictionary:
+	var key := "%s|%d|%s" % [title, size_, width]
+	if key not in _paragraphs:
+		if _paragraphs.size() >= PARAGRAPHS_MAX:
+			_paragraphs.clear()
+		var paragraph := TextParagraph.new()
+		paragraph.width = width
+		paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		paragraph.max_lines_visible = 4
+		paragraph.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		paragraph.add_string(title, Look.BOLD, size_)
+		_paragraphs[key] = {"paragraph": paragraph, "height": paragraph.get_size().y, "width": width}
+	return _paragraphs[key]
