@@ -683,11 +683,19 @@ func _preparing() -> void:
 	for file in personal:
 		_write("pictures/" + file, "keep me")
 	_write("pictures/notes.txt", "not ours")
+	# Sentinel files matching ffmpeg temp patterns must survive plan().
+	# The folder is user-supplied; plan() must never delete loose files.
+	var sentinels := ["frame0.png", "frame1.png", "frame2.png", "frame3.png",
+		"look0-01.jpg", "look0-14.jpg", "look1-01.jpg", "look2-07.jpg", "look3-14.jpg"]
+	for file in sentinels:
+		_write("pictures/" + file, "sentinel")
 	same(prepare.plan(library.games), 5, "pictures to prepare")
 	check(not FileAccess.file_exists(target.path_join("0123456789abcdef.mark.webp")), "pictures of unknown tables go")
 	check(FileAccess.file_exists(target.path_join("notes.txt")), "other files stay")
 	for file in personal:
 		same(FileAccess.get_file_as_string(target.path_join(file)), "keep me", "unrelated picture survives cleanup")
+	for file in sentinels:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "sentinel", "ffmpeg temp pattern files survive plan()")
 	prepare.start()
 	while not prepare.poll():
 		OS.delay_msec(5)

@@ -62,7 +62,6 @@ func has(game: Game, kind: String) -> bool:
 
 ## Compares the artwork with what is there already. Returns the work left.
 func plan(games: Array[Game]) -> int:
-	_clear_temp_frames()
 	var online := _media.scan(games)
 	_jobs.clear()
 	_next = 0
@@ -264,18 +263,6 @@ func _remove(key: String) -> void:
 		var path := folder.path_join(key.get_slice("/", 0)) + ending
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
-
-
-## Temporary video frames left behind if the process ended mid-job.
-func _clear_temp_frames() -> void:
-	for worker in WORKERS:
-		var frame := folder.path_join("frame%d.png" % worker)
-		if FileAccess.file_exists(frame):
-			DirAccess.remove_absolute(frame)
-		for i in range(1, 15):
-			var look := folder.path_join("look%d-%02d.jpg" % [worker, i])
-			if FileAccess.file_exists(look):
-				DirAccess.remove_absolute(look)
 
 
 static func _flat(image: Image) -> Image:
