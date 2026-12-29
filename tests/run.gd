@@ -438,6 +438,18 @@ func _moving() -> void:
 	check(wall._cell_y.is_empty() and wall._heading_y.is_empty(), "empty wall clears both indexes")
 	same(wall.place(), Vector2i.ZERO, "no place on an empty wall")
 	check(wall.current() == null and not wall.step(1, true) and not wall.climb(1) and not wall.jump(1), "empty wall")
+	# find() uses the game-to-cells dictionary built by fill().
+	wall.fill([{"name": "a", "games": games.slice(0, 6)}, {"name": "b", "games": games.slice(6)}])
+	same(wall.find(games[0]), 0, "find finds the first cell of a game")
+	same(wall.find(games[9]), 9, "find finds the last cell of a game")
+	same(wall.find(games[3], 0), 3, "find within a section")
+	same(wall.find(games[3], 1), -1, "find in the wrong section misses")
+	same(wall.find(Game.new()), -1, "find misses a game not on the wall")
+	# A game in two sections is found in both.
+	var shared := Game.new()
+	wall.fill([{"name": "a", "games": [shared]}, {"name": "b", "games": [shared]}])
+	same(wall.find(shared), 0, "find returns the first occurrence")
+	same(wall.find(shared, 1), 1, "find returns the occurrence in the named section")
 	wall.free()
 
 

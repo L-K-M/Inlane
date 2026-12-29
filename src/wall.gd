@@ -63,6 +63,10 @@ var _cell_y := PackedFloat64Array()
 var _heading_y := PackedFloat64Array()
 var _length := 0.0
 var _glow := {}
+## Cell indices by game, so that find() does not scan every cell. A game can
+## appear in several sections (Favourites, Recently played, A to Z), so each
+## entry is a list of indices.
+var _cells_by_game := {}
 var _show_ratings := false
 var _arcade := false
 var _calm := ShaderMaterial.new()
@@ -92,6 +96,7 @@ func fill(new_sections: Array[Dictionary], show_ratings := false, arcade := fals
 	_cell_y.clear()
 	_heading_y.clear()
 	_glow.clear()
+	_cells_by_game.clear()
 	var y := TOP
 	var row := 0
 	for at in sections.size():
@@ -111,6 +116,7 @@ func fill(new_sections: Array[Dictionary], show_ratings := false, arcade := fals
 				"game": game, "section": at, "row": row, "column": column,
 				"rect": Rect2(MARGIN + column * (TILE.x + GAP), y, TILE.x, TILE.y),
 			})
+			_cells_by_game.get_or_add(game, []).append(cells.size() - 1)
 			column += 1
 		row += 1
 		y += TILE.y + BETWEEN
@@ -135,8 +141,8 @@ func place() -> Vector2i:
 
 
 func find(game: Game, in_section := -1) -> int:
-	for at in cells.size():
-		if cells[at].game == game and (in_section < 0 or cells[at].section == in_section):
+	for at in _cells_by_game.get(game, []):
+		if in_section < 0 or cells[at].section == in_section:
 			return at
 	return -1
 
