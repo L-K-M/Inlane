@@ -247,6 +247,8 @@ func _make(job: Dictionary) -> String:
 		return "failed"
 	var base := folder.path_join(String(job.key).get_slice("/", 0))
 	if job.kind != "logo" and Pictures.is_blank(_flat(image)):
+		# The source can be read and shows nothing, so the picture made from the one before goes.
+		_remove(job.key)
 		return "blank"
 	match job.kind:
 		"table":

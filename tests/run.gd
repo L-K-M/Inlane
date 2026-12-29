@@ -723,6 +723,15 @@ func _spoiled_rebuild() -> void:
 	check(Image.load_from_file(cache.path_join(tile)) != null, "the failed replacement keeps the last good tile")
 	same(prepare._index.get(key), "failed", "the failed replacement is still reported in the index")
 	same(prepare.plan([game]), 0, "and does not rebuild forever")
+	# A source that is whole but black is no damage: the table has no picture any more.
+	picture.fill(Color.BLACK)
+	_write_bytes(source_path, picture.save_png_to_buffer())
+	same(prepare.plan([game]), 1, "a source that turned black is read")
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	same([prepare._index.get(key), prepare.has(game, "table")], ["blank", false], "and is no picture")
+	check(not FileAccess.file_exists(cache.path_join(tile)) and not FileAccess.file_exists(cache.path_join(id + ".full.jpg")), "so the picture from before goes")
 	art.free()
 
 
