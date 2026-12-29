@@ -74,6 +74,10 @@ func _index() -> Dictionary:
 	var jump := _names.size() > 1
 	var before := _names[_section - 1] if jump else ""
 	var next := _names[(_section + 1) % _names.size()] if jump else ""
+	# With two sections both Tilt keys reach the same name; showing it on
+	# both sides reads as a mistake. Leave the left side empty.
+	if _names.size() == 2:
+		before = ""
 	var plate := Rect2(332, 182, 416, 60)
 	var count_room := 172.0
 	var face := Look.SEMIBOLD

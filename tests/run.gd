@@ -457,7 +457,8 @@ func _section_strip() -> void:
 			var panel := strip.index
 			same(panel.jump, names.size() > 1, "Tilt availability")
 			if panel.jump and panel.plate.size.x == 416:
-				same([panel.before, panel.next], [names[i - 1], names[(i + 1) % names.size()]], "Tilt destinations wrap")
+				var want_before: String = "" if names.size() == 2 else names[i - 1]
+				same([panel.before, panel.next], [want_before, names[(i + 1) % names.size()]], "Tilt destinations wrap")
 			same([panel.label, panel.count], [names[i], "1,000 of 5,000"], "position is local to the section")
 			check(Look.width(Look.SEMIBOLD, panel.label, panel.label_size) <= panel.label_room and Look.width(Look.SEMIBOLD, panel.count, panel.count_size) <= panel.count_room, "label and count clear one another")
 	strip.show_sections(PackedStringArray(["É".repeat(100), "Next"]))
