@@ -11,6 +11,7 @@ var _file := ConfigFile.new()
 
 func _init(path := "user://resume.cfg") -> void:
 	_path = path
+	History.recover(path, History.complete_settings)
 	_file.load(_path)
 
 

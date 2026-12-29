@@ -69,6 +69,8 @@ A table can ask for another program of the same folder with `<alternateexe>` in 
 
 After a visit of 45 seconds or more the backglass says GAME OVER, the table says how long the game took, and PLAY becomes SHOOT AGAIN. Loading does not count. Playing again, closing the table or following a related machine clears this. Shorter visits return to PLAY. These visits are kept in `%APPDATA%\Inlane\history.json`, and the wall counts them together with PinballX's history. Inlane never writes into PinballX's own.
 
+Every file Inlane writes keeps the save before beside it, as `history.json.old`, `favourites.cfg.old`, `settings.cfg.old` or `resume.cfg.old`, until the next save. If the cabinet loses power during a save or soon after it, the next start reads whichever of the two is whole. A file that was taken away on purpose does not come back.
+
 ## When nobody plays
 
 After three minutes without a touch the cabinet dresses up: both screens become another table, life-size, with the time on the score reels, and every 45 seconds the next one. Two tables that nobody has played yet come for each one that somebody has. Arcade games and tables that cannot be started are left out. Start opens the table that is shown, also while one table fades into the next. Every other control gives the wall back as it was and does nothing else. After 45 minutes everything goes dark except the time. A running game, a held flipper or another program in front counts as somebody being there.

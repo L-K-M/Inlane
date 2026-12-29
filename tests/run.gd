@@ -1225,6 +1225,65 @@ func _history() -> void:
 	History.new(folder.path_join("repair.json")).apply(restored.games)
 	same([_game(restored, "Gold Strike").starts, _game(restored, "Gold Strike").seconds], [1, 60], "the repaired history survives restart")
 	check(not History.new(folder.path_join("no/such/history.json")).add(game, game.versions[0], 99, 5), "says when it cannot save")
+	_power_cut(game.versions[1])
+
+
+## The cabinet loses power while the history is saved, or soon after. Nothing whole is lost, and
+## nothing that has lost comes back.
+func _power_cut(version: Dictionary) -> void:
+	var kept := folder.path_join("kept.json")
+	var table := _game(_open(), "Gold Strike")
+	var visits := func(total: int) -> String:
+		return JSON.stringify({History.name_of(version): {"starts": total, "last": 3000, "seconds": 60 * total}})
+	var count := func() -> int:
+		var saved := _open()
+		History.new(kept).apply(saved.games)
+		return _game(saved, "Gold Strike").starts
+	var beside := func() -> Array:
+		return [FileAccess.file_exists(kept + History.ASIDE), FileAccess.file_exists(kept + History.FRESH)].map(func(there): return int(there))
+	check(History.new(kept).add(table, version, 60, 4000), "a first save")
+	same([count.call(), beside.call()], [1, [0, 0]], "and nothing lies beside it")
+	check(History.new(kept).add(table, version, 60, 5000), "a second save")
+	same([count.call(), beside.call()], [2, [1, 0]], "with the first one put aside")
+	# Between the two names: the old file is aside, and the new text has no name yet.
+	DirAccess.remove_absolute(kept)
+	_write("kept.json.new", visits.call(7))
+	same([count.call(), beside.call()], [7, [1, 0]], "then the new text counts, and the old one stays aside")
+	DirAccess.remove_absolute(kept)
+	_write("kept.json.new", "{\"Future")
+	same([count.call(), beside.call()], [1, [0, 0]], "an unfinished text gives way to the whole one before, and goes")
+	# Soon after a save: the file is there, but what it held did not reach the disk.
+	_write("kept.json.old", visits.call(9))
+	_write("kept.json", "{\"nothing")
+	same(count.call(), 9, "a damaged file gives way to the save before")
+	check(FileAccess.file_exists(kept + ".damaged"), "and is kept as evidence")
+	var whole := History.new(kept)
+	check(whole.add(table, version, 60, 6000) and count.call() == 10, "and saving goes on")
+	# After the new text was written and before the old file was moved. The whole file wins, twice.
+	_write("kept.json.new", visits.call(7))
+	same([count.call(), beside.call()], [10, [1, 0]], "a finished text beside a whole file has lost")
+	same(count.call(), 10, "and stays lost at the next start")
+	_write("kept.json.new", "{\"Future")
+	same([count.call(), beside.call()], [10, [1, 0]], "so has an unfinished one")
+	check(History.new(kept).add(table, version, 60, 7000) and count.call() == 11, "the next save goes on from the whole file")
+	# Taken away on purpose: a new history begins, and the old one does not come back.
+	DirAccess.remove_absolute(kept)
+	same(count.call(), 0, "a file that was taken away stays away")
+	check(History.new(kept).add(table, version, 60, 8000) and count.call() == 1, "a new one begins")
+	same(beside.call(), [0, 0], "without the old one beside it")
+	# What a move that failed leaves: the text beside the file, or an old file that could not be put
+	# back at the last start. It is the last good save, not something taken away from.
+	DirAccess.remove_absolute(kept)
+	_write("kept.json.old", visits.call(9))
+	_write("kept.json.new", visits.call(7))
+	History.write_safely(kept, visits.call(1))
+	same([count.call(), beside.call()], [1, [1, 0]], "a text that waits keeps the save before")
+	DirAccess.remove_absolute(kept)
+	_write("kept.json.old", visits.call(9))
+	History._unsettled[kept] = true
+	History.write_safely(kept, visits.call(1))
+	same([count.call(), FileAccess.get_file_as_string(kept + History.ASIDE) == visits.call(9)], [1, true], "and so does an old file that could not be put back")
+	History._unsettled.clear()
 
 
 ## A cabinet of its own, so that the counts in the other tests stay simple.
@@ -2233,6 +2292,19 @@ func _reading_and_saves() -> void:
 	sheet.revalidate()
 	same(sheet.choices()[sheet.choice].id, Sheet.BACK, "lost runner removes Play safely")
 	sheet.free()
+	# The favourites survive a power cut in the same way.
+	var power := folder.path_join("power.cfg")
+	var fresh := _open()
+	var first := _game(fresh, "Table 1")
+	var second := _game(fresh, "Table 2")
+	var saves := Store.new(power)
+	check(saves.set_favourite(first, true) == OK and saves.set_favourite(second, true) == OK, "two saves of the favourites")
+	check(FileAccess.file_exists(power + History.ASIDE), "the first lies beside the second")
+	_write("power.cfg", "")
+	var reread := _open()
+	Store.new(power).apply(reread.games)
+	same([_game(reread, "Table 1").favourite, _game(reread, "Table 2").favourite], [true, false], "a damaged file gives way to the save before")
+	check(FileAccess.file_exists(power + ".damaged"), "and is kept")
 
 func _score_card(game: Game) -> void:
 	var card := Details.new()
