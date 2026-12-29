@@ -2525,6 +2525,15 @@ func _late_glass() -> void:
 	glass.show_table(null)
 	glass._process(0.6)
 	same(glass._game, null, "and again while nothing is pending")
+	for reel in [[2.49, "2"], [2.5, "3"], [2.51, "3"], [9.49, "9"], [9.5, "0"], [9.51, "0"]]:
+		var at: float = reel[0]
+		var visible: Array[String] = []
+		for step in [0, 1]:
+			if Glass._reel_shows(fposmod(at, 1.0), step):
+				visible.append(Glass._reel_digit(at, step))
+		same(visible.size(), 1, "exactly one reel digit at %.2f" % at)
+		if visible.size() == 1:
+			same(visible[0], reel[1], "reel digit at %.2f" % at)
 	glass.free()
 	art.free()
 
