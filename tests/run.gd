@@ -101,6 +101,8 @@ func _titles() -> void:
 	same(titles.read("Terminator 2: Judgment Day (Williams 1991)").title, "Terminator 2: Judgment Day", "colon")
 	same(titles.read("hpgf-052-DOF").title, "Harry Potter and the Goblet of Fire", "correction")
 	same(titles.read("x", "BALLY", "1997").maker, "Bally", "maker correction")
+	same(titles.read("x", "Bally", "1997").maker, "Bally", "maker correction ignores case")
+	same(titles.read("x", "bally", "1997").maker, "Bally", "maker correction ignores case")
 	same(titles.key("The Machine - Bride of Pin-Bot"), titles.key("The Machine Bride of Pinbot"), "spelling")
 	same(titles.key("Motörhead"), "motorhead", "accents")
 	same(titles.sort_key("The Addams Family"), "addams family", "article")

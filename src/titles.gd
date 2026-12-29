@@ -23,6 +23,7 @@ var shared_pictures := {}
 var broken := {}
 var _titles := {}
 var _makers := {}
+var _makers_lower := {}
 var _maker_year := RegEx.create_from_string("\\s*\\(([^()]*?)[ ,-]*((?:19|20)\\d\\d)\\)")
 var _brackets := RegEx.create_from_string("\\s*(\\([^()]*\\)|\\[[^\\]]*\\])")
 var _version := RegEx.create_from_string("(?i)[ _-]+v?\\d+([.-]\\d+)+\\w?$|[ _]v\\d+$")
@@ -39,6 +40,8 @@ func _init() -> void:
 	if data is Dictionary:
 		_titles = data.titles
 		_makers = data.makers
+		for key in _makers:
+			_makers_lower[key.to_lower()] = _makers[key]
 		ignored_pictures = data.ignored_pictures
 		picture_names = data.picture_names
 		shared_pictures = data.shared_pictures
@@ -84,7 +87,9 @@ func clean(raw: String) -> String:
 
 func fix_maker(raw: String) -> String:
 	var maker := raw.strip_edges()
-	return _makers.get(maker, maker)
+	if _makers.has(maker):
+		return _makers[maker]
+	return _makers_lower.get(maker.to_lower(), maker)
 
 
 ## Letters and digits only, so that small differences in spelling do not matter.
