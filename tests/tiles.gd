@@ -5,6 +5,7 @@ const Art := preload("res://src/art.gd")
 const Game := preload("res://src/game.gd")
 const Look := preload("res://src/look.gd")
 const Prepare := preload("res://src/prepare.gd")
+const Wall := preload("res://src/wall.gd")
 const KINDS := ["tile", "mark", "detail"]
 var checks := 0
 var failures := 0
@@ -68,6 +69,21 @@ func _run() -> void:
 		other.maker = maker
 		inks[Art.ink(other)] = true
 	_same(inks.size() >= 5, true, "makers side by side differ")
+	# A title on a tile without a picture is shaped once, not on every scroll frame.
+	# The lookup is tested on its own, without drawing.
+	var wall := Wall.new()
+	var first := wall._title_paragraph("A Very Long Table Name That Wraps", 228.0, 38)
+	_same(wall._title_paragraph("A Very Long Table Name That Wraps", 228.0, 38) == first, true, "a repeated title reuses its paragraph")
+	_same(wall._paragraphs.size(), 1, "one cache entry for it")
+	wall._title_paragraph("A Very Long Table Name That Wraps", 228.1, 38)
+	wall._title_paragraph("A Very Long Table Name That Wraps", 228.9, 38)
+	_same(wall._paragraphs.size(), 3, "fractional widths do not alias")
+	_same(wall._title_paragraph("A Very Long Table Name That Wraps", 228.1, 38).width, 228.1, "the paragraph keeps the exact width")
+	wall._title_paragraph("A Very Long Table Name That Wraps", 228.0, 30)
+	_same(wall._paragraphs.size(), 4, "another size shapes it again")
+	wall.fill([], false, false)
+	_same(wall._paragraphs.size(), 0, "a new wall forgets the old paragraphs")
+	wall.free()
 	art.queue_free()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
