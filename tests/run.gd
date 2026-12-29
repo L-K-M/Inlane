@@ -1257,6 +1257,7 @@ func _power_cut(version: Dictionary) -> void:
 	_write("kept.json", "{\"nothing")
 	same(count.call(), 9, "a damaged file gives way to the save before")
 	check(FileAccess.file_exists(kept + ".damaged"), "and is kept as evidence")
+	DirAccess.remove_absolute(kept + ".damaged")
 	var whole := History.new(kept)
 	check(whole.add(table, version, 60, 6000) and count.call() == 10, "and saving goes on")
 	# After the new text was written and before the old file was moved. The whole file wins, twice.
@@ -1271,19 +1272,40 @@ func _power_cut(version: Dictionary) -> void:
 	same(count.call(), 0, "a file that was taken away stays away")
 	check(History.new(kept).add(table, version, 60, 8000) and count.call() == 1, "a new one begins")
 	same(beside.call(), [0, 0], "without the old one beside it")
-	# What a move that failed leaves: the text beside the file, or an old file that could not be put
-	# back at the last start. It is the last good save, not something taken away from.
-	DirAccess.remove_absolute(kept)
+	# What a power cut leaves on disk can be zeros where text was.
+	var zeros := PackedByteArray()
+	zeros.resize(64)
 	_write("kept.json.old", visits.call(9))
+	_write_bytes("kept.json", zeros)
+	same(count.call(), 9, "a file of zeros gives way to the save before")
+	DirAccess.remove_absolute(kept + ".damaged")
+	# A move that fails, as when another program holds a name. Here a folder lies where the damaged
+	# file should go. Nothing may be written over the good save beside it.
+	_write("kept.json.old", visits.call(9))
+	_write("kept.json", "{\"damaged\":")
+	DirAccess.make_dir_absolute(kept + ".damaged")
+	History.recover(kept, History.complete_history)
+	same(History._unsettled.has(kept), true, "the file is remembered")
+	same(History.write_safely(kept, visits.call(1)), ERR_FILE_CANT_WRITE, "nothing is saved over a save that could not be put back")
+	same([FileAccess.get_file_as_string(kept), FileAccess.get_file_as_string(kept + History.ASIDE), FileAccess.file_exists(kept + History.FRESH)], ["{\"damaged\":", visits.call(9), false], "and every file is as it was")
+	DirAccess.remove_absolute(kept + ".damaged")
+	same(count.call(), 9, "the next start puts the old file back")
+	same(FileAccess.get_file_as_string(kept + ".damaged"), "{\"damaged\":", "and keeps the damaged one")
+	check(History.new(kept).add(table, version, 60, 9500) and count.call() == 10, "then saving goes on")
+	# A whole text that could not be given its name, here because the folder is read-only. It is
+	# the last whole save, and nothing is written over it either. (365 is r-x for everybody, which
+	# holds no rename in; 493 puts the folder back.)
+	DirAccess.remove_absolute(kept)
+	DirAccess.remove_absolute(kept + History.ASIDE)
+	DirAccess.remove_absolute(kept + ".damaged")
 	_write("kept.json.new", visits.call(7))
-	History.write_safely(kept, visits.call(1))
-	same([count.call(), beside.call()], [1, [1, 0]], "a text that waits keeps the save before")
-	DirAccess.remove_absolute(kept)
-	_write("kept.json.old", visits.call(9))
-	History._unsettled[kept] = true
-	History.write_safely(kept, visits.call(1))
-	same([count.call(), FileAccess.get_file_as_string(kept + History.ASIDE) == visits.call(9)], [1, true], "and so does an old file that could not be put back")
-	History._unsettled.clear()
+	FileAccess.set_unix_permissions(folder, 365)
+	History.recover(kept, History.complete_history)
+	FileAccess.set_unix_permissions(folder, 493)
+	same(History._unsettled.has(kept), true, "the file is remembered")
+	same(History.write_safely(kept, visits.call(1)), ERR_FILE_CANT_WRITE, "nothing is saved over a text that waits")
+	same(FileAccess.get_file_as_string(kept + History.FRESH), visits.call(7), "the whole text is as it was")
+	same([count.call(), beside.call()], [7, [0, 0]], "the next start gives it its name, with nothing left beside")
 
 
 ## A cabinet of its own, so that the counts in the other tests stay simple.
@@ -2292,19 +2314,39 @@ func _reading_and_saves() -> void:
 	sheet.revalidate()
 	same(sheet.choices()[sheet.choice].id, Sheet.BACK, "lost runner removes Play safely")
 	sheet.free()
-	# The favourites survive a power cut in the same way.
+	# The favourites survive a power cut in the same way. What it leaves on disk is an empty file,
+	# zeros, or text that stops and goes on with zeros. The last reads as whole, so its bytes are
+	# looked at.
 	var power := folder.path_join("power.cfg")
-	var fresh := _open()
-	var first := _game(fresh, "Table 1")
-	var second := _game(fresh, "Table 2")
-	var saves := Store.new(power)
-	check(saves.set_favourite(first, true) == OK and saves.set_favourite(second, true) == OK, "two saves of the favourites")
-	check(FileAccess.file_exists(power + History.ASIDE), "the first lies beside the second")
-	_write("power.cfg", "")
-	var reread := _open()
-	Store.new(power).apply(reread.games)
-	same([_game(reread, "Table 1").favourite, _game(reread, "Table 2").favourite], [true, false], "a damaged file gives way to the save before")
-	check(FileAccess.file_exists(power + ".damaged"), "and is kept")
+	var zeros := PackedByteArray()
+	zeros.resize(64)
+	var padded := "[machines]\n".to_utf8_buffer()
+	padded.append_array(zeros)
+	for damaged: PackedByteArray in [PackedByteArray(), zeros, padded]:
+		var saves := Store.new(power)
+		check(saves.set_favourite(one, true) == OK and saves.set_favourite(two, true) == OK, "two saves of the favourites")
+		check(FileAccess.file_exists(power + History.ASIDE), "with the first one put aside")
+		_write_bytes("power.cfg", damaged)
+		var reread := _open()
+		Store.new(power).apply(reread.games)
+		same([_game(reread, "Table 1").favourite, _game(reread, "Table 2").favourite], [true, false], "a damaged file gives way to the save before")
+		check(FileAccess.file_exists(power + ".damaged"), "and is kept")
+		DirAccess.remove_absolute(power + ".damaged")
+	# A move that fails, here because a folder lies where the damaged file should go. Nothing is
+	# saved over the good save beside it, and the favourite stays as it was.
+	var before := Store.new(power)
+	check(before.set_favourite(two, true) == OK, "one more save")
+	_write_bytes("power.cfg", zeros)
+	DirAccess.make_dir_absolute(power + ".damaged")
+	var aside := FileAccess.get_file_as_bytes(power + History.ASIDE)
+	var stuck := Store.new(power)
+	check(stuck.set_favourite(one, false) != OK and one.favourite, "nothing is saved over a save that could not be put back")
+	same([FileAccess.get_file_as_bytes(power + History.ASIDE), FileAccess.file_exists(power + History.FRESH)], [aside, false], "and the good file is as it was")
+	DirAccess.remove_absolute(power + ".damaged")
+	var freed := _open()
+	Store.new(power).apply(freed.games)
+	same([_game(freed, "Table 1").favourite, _game(freed, "Table 2").favourite], [true, false], "the next start puts the old file back")
+
 
 func _score_card(game: Game) -> void:
 	var card := Details.new()

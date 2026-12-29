@@ -50,11 +50,32 @@ func _settings() -> void:
 	unfinished.store_string("[night]\nfrom=18\nto=6\n")
 	unfinished.close()
 	same(Settings.new(path).read("night", "from"), 18, "the complete new text counts")
-	var damaged := FileAccess.open(path, FileAccess.WRITE)
-	damaged.store_string("")
-	damaged.close()
-	same(Settings.new(path).read("night", "from"), 21, "a damaged file gives way to the save before")
-	same(FileAccess.file_exists(path + ".damaged"), true, "and is kept")
+	# Soon after a save: the file is there, but it holds zeros. Text that stops and goes on with
+	# zeros reads as whole, so its bytes are looked at.
+	var zeros := PackedByteArray()
+	zeros.resize(64)
+	var padded := "[night]\n".to_utf8_buffer()
+	padded.append_array(zeros)
+	for damaged: PackedByteArray in [zeros, padded]:
+		var cut := FileAccess.open(path, FileAccess.WRITE)
+		cut.store_buffer(damaged)
+		cut.close()
+		same(Settings.new(path).read("night", "from"), 21, "a damaged file gives way to the save before")
+		same(FileAccess.file_exists(path + ".damaged"), true, "and is kept")
+		DirAccess.remove_absolute(path + ".damaged")
+		same(Settings.new(path).write("night", "from", 19), OK, "and another save puts the 21 aside again")
+	# A move that fails, here because a folder lies where the damaged file should go. Nothing is
+	# saved over the good save beside it.
+	var zeroed := FileAccess.open(path, FileAccess.WRITE)
+	zeroed.store_buffer(zeros)
+	zeroed.close()
+	DirAccess.make_dir_absolute(path + ".damaged")
+	var aside := FileAccess.get_file_as_bytes(path + ".old")
+	var stuck := Settings.new(path)
+	same(stuck.write("night", "from", 22), ERR_FILE_CANT_WRITE, "nothing is saved over a save that could not be put back")
+	same([FileAccess.get_file_as_bytes(path + ".old"), FileAccess.file_exists(path + ".new")], [aside, false], "and the good file is as it was")
+	DirAccess.remove_absolute(path + ".damaged")
+	same([Settings.new(path).read("night", "from"), FileAccess.file_exists(path + ".damaged")], [21, true], "the next start puts the old file back and keeps the damaged one")
 	# The power went after the new text was written and before the old file was moved.
 	var finished := FileAccess.open(path + ".new", FileAccess.WRITE)
 	finished.store_string("[night]\nfrom=17\nto=5\n")

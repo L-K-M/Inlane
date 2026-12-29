@@ -69,7 +69,7 @@ A table can ask for another program of the same folder with `<alternateexe>` in 
 
 After a visit of 45 seconds or more the backglass says GAME OVER, the table says how long the game took, and PLAY becomes SHOOT AGAIN. Loading does not count. Playing again, closing the table or following a related machine clears this. Shorter visits return to PLAY. These visits are kept in `%APPDATA%\Inlane\history.json`, and the wall counts them together with PinballX's history. Inlane never writes into PinballX's own.
 
-Every file Inlane writes keeps the save before beside it, as `history.json.old`, `favourites.cfg.old`, `settings.cfg.old` or `resume.cfg.old`, until the next save. If the cabinet loses power during a save or soon after it, the next start reads whichever of the two is whole. A file that was taken away on purpose does not come back.
+Every file Inlane writes keeps the save before beside it, as `history.json.old`, `favourites.cfg.old`, `settings.cfg.old` or `resume.cfg.old`, until the next save. If the cabinet loses power during a save or soon after it, the next start reads whichever of the two is whole. A file that was taken away on purpose does not come back. While a whole save cannot be put back, for instance because another program holds a name, nothing is saved over it until a start can put it back.
 
 ## When nobody plays
 

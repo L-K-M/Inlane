@@ -85,16 +85,25 @@ static func now_here() -> int:
 	return int(Time.get_unix_time_from_datetime_string(Time.get_datetime_string_from_system()))
 
 
-## Whether a text is a whole history, for recover().
-static func complete_history(text: String) -> bool:
+## Whether the bytes of a file hold a whole history, for recover().
+static func complete_history(bytes: PackedByteArray) -> bool:
 	var json := JSON.new()
-	return json.parse(text) == OK and json.data is Dictionary
+	return json.parse(bytes.get_string_from_utf8()) == OK and json.data is Dictionary
 
 
 ## Settings accept almost any text, so a line that was cut short cannot be told from a whole one.
-## What a power cut leaves is an empty file or one of zeros.
-static func complete_settings(text: String) -> bool:
-	return not text.is_empty() and "\u0000" not in text and ConfigFile.new().parse(text) == OK
+## recover() looks for what a power cut leaves, which no file of ours has: no bytes at all, or
+## zeros. Text that stops and goes on with zeros reads as whole, so the bytes are looked at.
+static func complete_settings(bytes: PackedByteArray) -> bool:
+	return ConfigFile.new().parse(bytes.get_string_from_utf8()) == OK
+
+
+## Whole is what a file of ours holds: not empty, no zeros, and readable to its end.
+static func _whole(file: String, complete: Callable) -> bool:
+	if not FileAccess.file_exists(file):
+		return false
+	var bytes := FileAccess.get_file_as_bytes(file)
+	return not bytes.is_empty() and not bytes.has(0) and complete.call(bytes)
 
 
 ## Moves a damaged file out of the way, beside the good one, under a name that is free.
@@ -118,14 +127,14 @@ static func _remove(file: String) -> void:
 ## A text left beside a whole file has lost and goes: else it would come back when the file is
 ## taken away on purpose later. A file that is there but damaged gives way to the old one, and is
 ## kept beside it. When a whole save cannot be put back, everything stays where it is and the
-## file is remembered, so that the next save does not take the old one for something abandoned.
+## file is remembered: write_safely() saves nothing over it until a start can put it back.
 static func recover(path: String, complete: Callable) -> void:
 	var aside := path + ASIDE
 	var fresh := path + FRESH
 	_unsettled.erase(path)
-	var saved: bool = FileAccess.file_exists(aside) and complete.call(FileAccess.get_file_as_string(aside))
+	var saved := _whole(aside, complete)
 	if FileAccess.file_exists(path):
-		if complete.call(FileAccess.get_file_as_string(path)):
+		if _whole(path, complete):
 			# The power went after the new text was written and before the old file was moved.
 			_remove(fresh)
 		elif saved:
@@ -141,7 +150,7 @@ static func recover(path: String, complete: Callable) -> void:
 				_unsettled[path] = true
 	elif FileAccess.file_exists(fresh):
 		# The old file is aside already, and the new text has no name yet.
-		if complete.call(FileAccess.get_file_as_string(fresh)):
+		if _whole(fresh, complete):
 			if DirAccess.rename_absolute(fresh, path) != OK:
 				_unsettled[path] = true
 		elif saved:
@@ -156,9 +165,13 @@ static func recover(path: String, complete: Callable) -> void:
 ## and stays there until the next save. A power cut during a save or soon after it leaves one of
 ## the two complete.
 static func write_safely(path: String, text: String) -> Error:
-	# A text beside a missing file, or an old file that could not be put back, means a save that
-	# was interrupted. What lies beside is then the last good save, not something taken away from.
-	var waiting := not FileAccess.file_exists(path) and (FileAccess.file_exists(path + FRESH) or _unsettled.has(path))
+	# A whole save lies beside this file and could not be put back. Writing now would bury it:
+	# the old file under a rotation, or a text that waits under the new one.
+	if _unsettled.has(path):
+		return ERR_FILE_CANT_WRITE
+	# A text beside a missing file means a save whose new name could not be given. What lies
+	# beside is then the last good save, not something that somebody took away from.
+	var waiting := not FileAccess.file_exists(path) and FileAccess.file_exists(path + FRESH)
 	var file := FileAccess.open(path + FRESH, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
