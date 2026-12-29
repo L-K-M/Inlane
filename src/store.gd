@@ -12,6 +12,7 @@ var _blocked := false
 
 func _init(path := "user://favourites.cfg") -> void:
 	_path = path
+	History.recover(path, History.complete_settings)
 	_blocked = FileAccess.file_exists(_path) and _file.load(_path) != OK
 
 
