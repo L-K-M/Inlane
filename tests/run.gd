@@ -2277,19 +2277,42 @@ func _score_card(game: Game) -> void:
 	check("Problem The file is missing." in card.spoken() and "Made for Pinball FX3, Pinball FX" in card.spoken(), "a table that cannot start")
 	check(card.pages[0].any(func(line): return line.get("fault", false) and line.parts[0].text == "Problem"), "flag availability before scores")
 	same([Game.duration(20), Game.duration(3540), Game.duration(3600), Game.duration(7260)], ["1 min", "59 min", "1 h", "2 h 1 min"], "lengths")
-	# Cached strings update when the fields they derive from change.
-	var cached := Game.new()
-	cached.maker = "Williams"
-	cached.year = 1992
-	same(cached.origin(), "Williams 1992", "cached origin")
-	same(cached.origin(), "Williams 1992", "cached origin is stable")
-	cached.last_played = 1763150400
-	cached.starts = 3
-	same(cached.history(), "played 3 times", "cached history")
-	cached.starts = 5
-	same(cached.history(), "played 5 times", "history updates when starts changes")
-	cached.last_played = 0
-	same(cached.history(), "never played", "history updates when last_played changes")
+	# Single-entry caches for moderate-cost methods invalidate on input change.
+	var g := Game.new()
+	g.last_played = 1763150400
+	g.starts = 3
+	g.seconds = 7260
+	same(g.last_day(), "14 November 2025", "last_day computes from timestamp")
+	same(g.last_day(), "14 November 2025", "last_day stable on repeat call")
+	same(g.play_history(), "Played 3 times, last on 14 November 2025", "play_history computes")
+	same(g.play_time(), "3 times, 2 h 1 min in all", "play_time computes")
+	# Repeated changes: each input change produces updated output.
+	g.last_played = 0
+	same(g.last_day(), "", "last_day clears when last_played resets")
+	same(g.play_history(), "Never played", "play_history updates on last_played change")
+	same(g.play_time(), "Never", "play_time updates on last_played change")
+	g.last_played = 1763150400
+	g.starts = 1
+	same(g.play_history(), "Played once on 14 November 2025", "play_history updates on starts change")
+	g.starts = 7
+	g.seconds = 120
+	same(g.play_time(), "7 times, 2 min in all", "play_time updates on starts and seconds")
+	g.seconds = 0
+	same(g.play_time(), "7 times", "play_time omits duration when seconds is zero")
+	# Cheap methods are not cached: they reflect field changes immediately.
+	g.maker = "Williams"
+	g.year = 1992
+	same(g.origin(), "Williams 1992", "origin reflects current fields")
+	g.maker = "Bally"
+	same(g.origin(), "Bally 1992", "origin updates immediately (not cached)")
+	g.rating = 8.5
+	g.rating_source = "IPDB"
+	same(g.rating_text(), "IPDB 8.5/10", "rating_text reflects current fields")
+	g.rating = 0.0
+	same(g.rating_text(), "", "rating_text clears when rating drops to zero")
+	same(g.history(), "played 7 times", "history reflects current fields")
+	g.starts = 1
+	same(g.history(), "played once", "history updates immediately (not cached)")
 
 
 func _late_glass() -> void:

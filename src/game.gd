@@ -31,12 +31,18 @@ var scores: Array[Dictionary] = []
 var versions: Array[Dictionary] = []
 ## Whether the owner has left a note for this table in notes.cfg.
 var has_note := false
-## Cached strings. Entries for fields that never change after loading
-## (maker, year, rating) are keyed by name alone. Entries for fields that
-## change after a game (starts, seconds, last_played) include those values
-## in the key, so a changed field produces a fresh entry without an
-## explicit invalidation call.
-var _cache := {}
+## Single-entry caches for the moderate-cost methods. Each stores the last
+## result alongside the input values it was computed from; a changed input
+## invalidates automatically. Bounded to one entry per method per game.
+var _ld_cache := ""
+var _ld_input := -1
+var _ph_cache := ""
+var _ph_last := -1
+var _ph_starts := -1
+var _pt_cache := ""
+var _pt_last := -1
+var _pt_starts := -1
+var _pt_seconds := -1
 
 
 func is_arcade() -> bool:
@@ -58,66 +64,61 @@ func engines() -> PackedStringArray:
 
 ## "Gottlieb 1975", or as much of it as the lists know.
 func origin() -> String:
-	if "origin" not in _cache:
-		_cache["origin"] = " ".join([maker, str(year) if year else ""]).strip_edges()
-	return _cache["origin"]
+	return " ".join([maker, str(year) if year else ""]).strip_edges()
 
 
 func rating_text() -> String:
-	if "rating_text" not in _cache:
-		_cache["rating_text"] = "%s %.1f/10" % [rating_source, rating] if rating > 0 else ""
-	return _cache["rating_text"]
+	return "%s %.1f/10" % [rating_source, rating] if rating > 0 else ""
 
 
 func history() -> String:
-	var key := "history:%d:%d" % [last_played, starts]
-	if key not in _cache:
-		if last_played == 0:
-			_cache[key] = "never played"
-		else:
-			_cache[key] = "played once" if starts == 1 else "played %d times" % starts
-	return _cache[key]
+	if last_played == 0:
+		return "never played"
+	return "played once" if starts == 1 else "played %d times" % starts
 
 
 func play_history() -> String:
-	var key := "play_history:%d:%d" % [last_played, starts]
-	if key not in _cache:
+	if _ph_last != last_played or _ph_starts != starts:
+		_ph_last = last_played
+		_ph_starts = starts
 		if last_played == 0:
-			_cache[key] = "Never played"
+			_ph_cache = "Never played"
 		else:
 			var times := history()
 			if starts == 1:
-				_cache[key] = "Played once on " + last_day()
+				_ph_cache = "Played once on " + last_day()
 			else:
-				_cache[key] = times.left(1).to_upper() + times.substr(1) + ", last on " + last_day()
-	return _cache[key]
+				_ph_cache = times.left(1).to_upper() + times.substr(1) + ", last on " + last_day()
+	return _ph_cache
 
 
 ## "1 October 2024", or "" for a table that nobody has played.
 func last_day() -> String:
-	var key := "last_day:%d" % last_played
-	if key not in _cache:
+	if _ld_input != last_played:
+		_ld_input = last_played
 		if last_played == 0:
-			_cache[key] = ""
+			_ld_cache = ""
 		else:
 			var date := Time.get_date_dict_from_unix_time(last_played)
-			_cache[key] = "%d %s %d" % [date.day, MONTHS[date.month - 1], date.year]
-	return _cache[key]
+			_ld_cache = "%d %s %d" % [date.day, MONTHS[date.month - 1], date.year]
+	return _ld_cache
 
 
 ## "12 times, 3 h 20 min in all". Old lists count the starts without the time.
 func play_time() -> String:
-	var key := "play_time:%d:%d:%d" % [last_played, starts, seconds]
-	if key not in _cache:
+	if _pt_last != last_played or _pt_starts != starts or _pt_seconds != seconds:
+		_pt_last = last_played
+		_pt_starts = starts
+		_pt_seconds = seconds
 		if last_played == 0:
-			_cache[key] = "Never"
+			_pt_cache = "Never"
 		else:
 			var times := "Once" if starts == 1 else "%d times" % starts
 			if seconds == 0:
-				_cache[key] = times
+				_pt_cache = times
 			else:
-				_cache[key] = "%s, %s%s" % [times, duration(seconds), "" if starts == 1 else " in all"]
-	return _cache[key]
+				_pt_cache = "%s, %s%s" % [times, duration(seconds), "" if starts == 1 else " in all"]
+	return _pt_cache
 
 
 static func duration(length: int) -> String:
