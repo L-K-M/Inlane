@@ -63,6 +63,7 @@ func _run() -> void:
 	_preparing()
 	_many_stand_ins()
 	await _other_pictures()
+	_sanitised()
 	_launching()
 	_arguments()
 	_history()
@@ -794,6 +795,33 @@ func _pausing(library: Library) -> void:
 	same(prepare.plan(library.games), left, "and the same object can go on")
 	for i in range(3, 9):
 		DirAccess.remove_absolute(folder.path_join("Media/Future Pinball/Table Videos/Table %d (Gottlieb %d).mp4" % [i, 1961 + i * 5]))
+
+
+## Artwork saved under a file name with the Windows-invalid characters of the title removed.
+func _sanitised() -> void:
+	var titles := Titles.new()
+	var bytes := Image.create_empty(40, 60, false, Image.FORMAT_RGB8).save_png_to_buffer()
+	_write_bytes("Media/VPX/Table Images/Blade Runner 2049.png", bytes)
+	_write_bytes("Media/VPX/Wheel Images/A C D.png", bytes)
+	var media := Media.new(folder, titles)
+	media.scan()
+	var game := Game.new()
+	game.id = "sanitised-0"
+	game.title = "Blade Runner? 2049"
+	game.versions = [{"system": "VPX", "file": "br2049.vpx", "description": "Blade Runner? 2049", "title": "Blade Runner? 2049"}]
+	same(media.find(game, "table").get_file(), "Blade Runner 2049.png", "a title with ? finds its cleaned file name")
+	var spaced := Game.new()
+	spaced.id = "sanitised-1"
+	spaced.title = "A C ? D"
+	spaced.versions = [{"system": "VPX", "file": "acd.vpx", "description": "A C ? D", "title": "A C ? D"}]
+	same(media.find(spaced, "logo").get_file(), "A C D.png", "left-over double spaces are collapsed")
+	var none := Game.new()
+	none.id = "sanitised-2"
+	none.title = "Nowhere * At All"
+	none.versions = [{"system": "VPX", "file": "none.vpx", "description": "Nowhere * At All", "title": "Nowhere * At All"}]
+	same(media.find(none, "table"), "", "a title with no artwork stays without one")
+	DirAccess.remove_absolute(folder.path_join("Media/VPX/Table Images/Blade Runner 2049.png"))
+	DirAccess.remove_absolute(folder.path_join("Media/VPX/Wheel Images/A C D.png"))
 
 
 func _other_pictures() -> void:
