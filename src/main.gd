@@ -22,6 +22,8 @@ const Sound := preload("res://src/sound.gd")
 const Store := preload("res://src/store.gd")
 const PINBALLX := "C:/PinballX"
 const PICTURES := "user://pictures"
+## The PinballX folder from the command line, for reading the lists again.
+var _pinballx := PINBALLX
 ## How far the trackball or the spinner turns for one step, and how fast that is forgotten.
 const ROLL := 42.0
 const ROLL_REST := 0.25
@@ -95,6 +97,7 @@ static func _option(args: PackedStringArray, name: String, fallback: String) -> 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := _option(args, "--pinballx", PINBALLX)
+	_pinballx = folder
 	var pictures := _option(args, "--pictures", ProjectSettings.globalize_path(PICTURES))
 	library.open(folder)
 	prepare = Prepare.new(pictures, Media.new(folder, library.titles))
@@ -447,7 +450,21 @@ func _act(action: String) -> bool:
 		_stop_pull()
 		if action == "exit":
 			return false
+	# On the empty screen Start retries, but never while the Cabinet menu is open over it.
+	if app.problem and action == "start" and not app.leaving.visible:
+		_retry_library()
+		return true
 	return app.act(action)
+
+
+## Start on the empty screen reads the lists again: PinballX may have been set up meanwhile.
+func _retry_library() -> void:
+	library.open(_pinballx)
+	app.load_library()
+	for game in library.games:
+		game.has_note = notes.has(game)
+	if not library.games.is_empty() and _planning < 0:
+		_start_preparing.call_deferred()
 
 
 ## A plunger that is still pulled has to go back first before it counts again. If Launch pulled,

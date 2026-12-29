@@ -2,6 +2,7 @@ extends Node
 ## Native, visually transparent controls for the active painter only. As siblings
 ## of the rotated canvas their bounds are already in window coordinates.
 const App := preload("res://src/app.gd")
+const Console := preload("res://src/console.gd")
 const Large := preload("res://src/large.gd")
 const Leave := preload("res://src/leave.gd")
 const Views := preload("res://src/views.gd")
@@ -86,7 +87,10 @@ func _activate(at: int) -> void:
 	if _surface != _layer() or at >= buttons.size() or buttons[at].disabled:
 		return
 	_focus(at)
-	dispatch.call("exit" if _surface in ["pull", "empty", "details"] else "start")
+	var action := "start"
+	if _surface in ["pull", "details"] or _surface == "empty" and buttons[at].get_meta("id") == 1:
+		action = "exit"
+	dispatch.call(action)
 	invalidate()
 
 
@@ -125,11 +129,17 @@ func sync() -> void:
 		"tilt":
 			message = "Tilt. Let go of a Tilt button to go on."
 		"empty":
-			single = "Exit"
-			description = "Check the PinballX folder, then restart Inlane." if app.library.settings.is_empty() else "Enable tables in PinballX, then restart Inlane."
-			description = "Inlane looked in %s. " % app.library.root + description
+			description = "Inlane looked in %s. " % app.library.root + ("Check the PinballX folder, then press Start." if app.library.settings.is_empty() else "Enable tables in PinballX, then press Start.")
+			description += " Start tries again."
 			message = description
 			urgent = true
+			if app.large_print:
+				list.append({"id": 0, "label": "Start tries again", "box": Rect2(60, 1440, 960, 200), "enabled": true})
+				list.append({"id": 1, "label": "Exit", "box": Rect2(60, 1680, 960, 200), "enabled": true})
+			else:
+				var row: float = App.SIZE.y - App.CONSOLE + Console.TITLE_Y
+				list.append({"id": 0, "label": "Start tries again", "box": Rect2(Console.MARGIN - 8, row - 30, 440, 70), "enabled": true})
+				list.append({"id": 1, "label": "Exit", "box": Rect2(580, row - 30, 460, 70), "enabled": true})
 		"pull":
 			single = "Cancel"
 			var names := app.console.shots

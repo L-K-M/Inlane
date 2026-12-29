@@ -101,6 +101,7 @@ func _run() -> void:
 		if app.view == Views.RATINGS:
 			same(wall.index, 0, "ratings start at the top")
 	await _plunger(app)
+	await _empty_retry(app)
 	await _halting(app)
 	key(KEY_SHIFT, true, KEY_LOCATION_RIGHT)
 	same(app._held, 1, "holding")
@@ -228,6 +229,18 @@ func _plunger(app: Control) -> void:
 func plunge(start: int, reports: Array) -> void:
 	for report in reports:
 		main._plunge(main._plunger.move(report[0], start + report[1]))
+
+
+## Start retries on the empty screen, but the Cabinet menu opened over it keeps Start.
+func _empty_retry(app: Control) -> void:
+	app.problem = "No tables enabled"
+	main._exit_after = 0
+	var revision: int = app.library.revision
+	tap(KEY_Q)
+	same(app.leaving.visible, true, "Cabinet opens from the empty screen")
+	tap(KEY_1)
+	same([app.leaving.visible, app.library.revision], [false, revision], "Start in Cabinet chooses Stay here, not a reload")
+	app.problem = ""
 
 
 ## A game that starts while pictures are still being prepared. The menu answers at once, the rest
