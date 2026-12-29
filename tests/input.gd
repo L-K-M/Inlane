@@ -138,7 +138,9 @@ func _run() -> void:
 	app.settle()
 	_wall()
 	_typed()
+	_start()
 	await _launch()
+	await _launch_and_plunger()
 	_trackball()
 	_controller()
 	_plunger()
@@ -260,6 +262,17 @@ func _typed() -> void:
 	same(app.wall.current().title, "Fish Tales", "a key that is nothing does nothing")
 
 
+## Every key that is Start opens the lit table, and Exit closes it again.
+func _start() -> void:
+	app.wall.select(0)
+	for code in [KEY_1, KEY_KP_1, KEY_ENTER, KEY_KP_ENTER]:
+		var called := OS.get_keycode_string(code)
+		tap(code)
+		same([app.sheet.is_open(), app.wall.current().title], [true, "Fish Tales"], called + " opens the table")
+		tap(KEY_Q)
+		same([app.sheet.is_open(), app.leaving.visible], [false, false], "and Exit closes it after " + called)
+
+
 ## Launch as a button and as the plunger.
 func _launch() -> void:
 	app.show_view(Views.LETTERS)
@@ -285,6 +298,83 @@ func _launch() -> void:
 	same([Main._launch_pull(0), Main._launch_pull(Main.HOLD_LAUNCH), Main._launch_pull(Main.FULL_LAUNCH), Main._launch_pull(9000)],
 		[Plunger.SLACK, Plunger.SLACK, 1.0, 1.0], "the pull begins at half a second and is whole at one and a half")
 	check(absf(Main._launch_pull(1000) - 0.56) < 0.001, "and grows evenly in between")
+
+
+## Launch and the real plunger together. The plunger wins, whichever came first, and Launch does
+## nothing until it is home again.
+func _launch_and_plunger() -> void:
+	# As in _launch(), no press may lie before the program began.
+	while Time.get_ticks_msec() < Main.FULL_LAUNCH + 200:
+		await process_frame
+	main._plunger_available(true)
+	app.show_view(Views.LETTERS)
+	app.settle()
+	var view: int = app.view
+	# Launch first, then the plunger.
+	main._launch(true)
+	_held(1200)
+	check(app.console.pull > 0.5, "a held Launch pulls while the plunger is at rest")
+	var clock := _moved(10000, [0.2, 0.7])
+	same([app.console.pull, main._launch_at, app.console.pressed], [0.7, -1, false], "the plunger takes over from a held Launch")
+	_held(1300)
+	same(app.console.pull, 0.7, "the plates do not jump to where Launch was")
+	# Eased back slowly, which is a change of mind.
+	clock = _moved(clock, [0.64, 0.58, 0.52, 0.46, 0.4, 0.34, 0.28, 0.22, 0.16, 0.1, 0.04])
+	same([app.is_pulled(), app.ball.flying], [false, false], "easing the plunger back ends the pull")
+	_held(1500)
+	check(not app.is_pulled(), "Launch, still held, does not pull again")
+	main._launch(false)
+	same([app.ball.flying, app.view], [false, view], "and letting it go neither shoots nor changes the order")
+	# The plunger first, then Launch: held, and as a tap.
+	for ms in [1200, 0]:
+		var how := "a held Launch" if ms else "a tap on Launch"
+		clock = _moved(clock + 3000, [0.2, 0.7])
+		main._launch(true)
+		_held(ms)
+		same([app.console.pull, app.console.pressed], [0.7, false], how + " does not move a pulled plunger")
+		main._launch(false)
+		same([app.console.pull, app.ball.flying, app.view], [0.7, false, view], how + " neither shoots, cancels the pull nor changes the order")
+		clock = _moved(clock + 300, [0.7])
+		main._plunge(main._plunger.move(0.0, clock + 20))
+		check(app.ball.flying, "after %s the plunger still shoots when it is let go" % how)
+		app.act("launch")
+		same([app.ball.flying, app.view], [false, view], "Launch ends the flight and nothing else")
+	# On an open table the plunger pulls nothing, so Launch keeps its own job there.
+	app.act("start")
+	clock = _moved(clock + 3000, [0.2, 0.7])
+	main._launch(true)
+	main._launch(false)
+	check(app.sheet.reading, "Launch opens Details while the plunger is pulled")
+	app.act("exit")
+	app.act("exit")
+	_moved(clock, [0.64, 0.58, 0.52, 0.46, 0.4, 0.34, 0.28, 0.22, 0.16, 0.1, 0.04])
+	check(not app.sheet.is_open() and not app.is_pulled(), "back on the wall with nothing pulled")
+	# Another program was in front in the meantime. Launch works again at once.
+	_moved(clock + 5000, [0.2, 0.7])
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	main._launch(true)
+	_held(1200)
+	check(app.is_pulled(), "after the focus came back a held Launch pulls")
+	main._launch(false)
+	check(app.ball.flying, "and shoots")
+	app.act("launch")
+	main._plunger = Plunger.new()
+
+
+## Makes Launch as old as if it had been held for so long. A Launch that was forgotten stays so.
+func _held(ms: int) -> void:
+	if main._launch_at >= 0:
+		main._launch_at = Time.get_ticks_msec() - ms
+	main._hold_launch()
+
+
+## Reports positions of the plunger, a tenth of a second apart. Returns the time of the last one.
+func _moved(clock: int, positions: Array) -> int:
+	for at: float in positions:
+		clock += 100
+		main._plunge(main._plunger.move(at, clock))
+	return clock
 
 
 ## The spinner and the trackball, which Windows shows as one mouse.

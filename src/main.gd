@@ -443,7 +443,8 @@ func _act(action: String) -> bool:
 		_end_rest(action == "start" and not glass.asleep)
 		return false
 	if app.is_pulled():
-		# Any button is a change of mind. Exit does nothing else.
+		# Any button is a change of mind, except Launch while the real plunger is pulled: see _launch().
+		# Exit does nothing else.
 		_stop_pull()
 		if action == "exit":
 			return false
@@ -525,8 +526,9 @@ func _launch(pressed: bool) -> void:
 			app.act("launch")
 		elif app.leaving.visible or app.sheet.busy or app.problem:
 			return
-		elif _plunger.is_pulled():
-			# A real plunger pull wins; Launch does nothing while it is pulled.
+		elif app.is_pulled() and _plunger.is_pulled():
+			# A real plunger pull wins; Launch does nothing while it is pulled. On an open table the
+			# plunger pulls nothing, and Launch still opens Details.
 			return
 		else:
 			_launch_at = Time.get_ticks_msec()
@@ -535,7 +537,7 @@ func _launch(pressed: bool) -> void:
 	elif _launch_at >= 0:
 		var held := Time.get_ticks_msec() - _launch_at
 		_forget_launch()
-		if _plunger.is_pulled():
+		if app.is_pulled() and _plunger.is_pulled():
 			# The plunger took over while Launch was held; its own release shoots.
 			return
 		if held < HOLD_LAUNCH:
