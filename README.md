@@ -21,7 +21,7 @@ The red plate shows your place in the current section. Tilt jumps to the section
 
 ## What you need
 
-- A Windows cabinet with [PinballX](https://www.pinballx.com) set up in `C:\PinballX`. For another folder, start Inlane with `Inlane.exe -- --pinballx FOLDER`.
+- A Windows cabinet with [PinballX](https://www.pinballx.com) set up in `C:\PinballX`. For another folder, start Inlane with `Inlane.exe -- --pinballx FOLDER`. If Inlane finds no tables, it says where it looked, and **Start** reads the lists again.
 - A playfield screen, upright or turned. A second screen shows the backglass.
 
 ## Install

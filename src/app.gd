@@ -126,6 +126,8 @@ var _dusk_time := 0.0
 var _position := {}
 var _position_written := {}
 var _position_wait := -1.0
+## The library revision that was last read into the wall, so a reload is not applied twice.
+var _loaded := -1
 
 
 func _ready() -> void:
@@ -158,12 +160,24 @@ func _ready() -> void:
 		wall.modulate = Color(0.4, 0.4, 0.4) if leaving.visible else Color.WHITE
 		wall.queue_redraw())
 	art.arrived.connect(_on_arrived)
+	load_library()
+
+
+## Reads the lists and their facts into the wall again, for example after Start on the
+## empty screen. Call it after library.open(); a revision that was already loaded is skipped,
+## so the play history is never counted twice.
+func load_library() -> void:
+	if _loaded == library.revision:
+		return
+	_loaded = library.revision
 	if library.games.is_empty():
 		problem = library.problem
 		wall.visible = false
 		console.visible = false
 		queue_redraw()
+		lit.emit(null)
 		return
+	problem = ""
 	store.apply(library.games)
 	if history:
 		history.apply(library.games)
@@ -208,21 +222,27 @@ func _draw() -> void:
 		return
 	var missing: bool = library.settings.is_empty()
 	var title := "PinballX could not be found" if missing else "No tables enabled"
-	var remedy := "Check the PinballX folder, then restart Inlane." if missing else "Enable tables in PinballX, then restart Inlane."
+	var remedy := "Check the PinballX folder, then press Start." if missing else "Enable tables in PinballX, then press Start."
 	var where := "Inlane looked in %s." % library.root
 	if large_print:
 		Look.block(self, Look.BOLD, title, Rect2(60, 160, 960, 560), 168, 88, 3, Look.TEXT)
-		Look.block(self, Look.MEDIUM, where, Rect2(60, 760, 960, 360), 96, 64, 3, Look.QUIET)
-		Look.block(self, Look.MEDIUM, remedy, Rect2(60, 1140, 960, 360), 96, 64, 3, Look.QUIET)
-		Look.block(self, Look.SEMIBOLD, "Exit opens Cabinet" if can_play else "Exit leaves Inlane", Rect2(60, 1560, 960, 260), 96, 64, 2, Look.TEXT)
+		Look.block(self, Look.MEDIUM, where, Rect2(60, 760, 960, 300), 96, 64, 3, Look.QUIET)
+		Look.block(self, Look.MEDIUM, remedy, Rect2(60, 1100, 960, 300), 96, 64, 3, Look.QUIET)
+		Look.block(self, Look.SEMIBOLD, "Start tries again", Rect2(60, 1440, 960, 200), 96, 64, 2, Look.TEXT)
+		Look.block(self, Look.SEMIBOLD, "Exit opens Cabinet" if can_play else "Exit leaves Inlane", Rect2(60, 1680, 960, 200), 96, 64, 2, Look.TEXT)
 		return
 	Look.block(self, Look.BOLD, title, Rect2(60, 460, 960, 260), 84, 44, 2, Look.TEXT)
 	Look.block(self, Look.MEDIUM, where, Rect2(60, 740, 960, 200), 56, 36, 3, Look.QUIET)
 	Look.block(self, Look.MEDIUM, remedy, Rect2(60, 960, 960, 200), 56, 36, 3, Look.QUIET)
 	Look.apron(self, Rect2(0, SIZE.y - CONSOLE, SIZE.x, CONSOLE), Console.DIP)
 	var y := SIZE.y - CONSOLE + Console.TITLE_Y
-	Look.key(self, "EXIT", Vector2(Console.MARGIN, y))
-	Look.line(self, Look.SEMIBOLD, "opens Cabinet" if can_play else "leaves Inlane", Vector2(Console.MARGIN + Look.key_width("EXIT") + 12, y), 38, Look.letters)
+	var x := Console.MARGIN
+	Look.key(self, "START", Vector2(x, y))
+	x += Look.key_width("START") + 12
+	Look.line(self, Look.SEMIBOLD, "tries again", Vector2(x, y), 38, Look.letters)
+	x += Look.width(Look.SEMIBOLD, "tries again", 38) + 48
+	Look.key(self, "EXIT", Vector2(x, y))
+	Look.line(self, Look.SEMIBOLD, "opens Cabinet" if can_play else "leaves Inlane", Vector2(x + Look.key_width("EXIT") + 12, y), 38, Look.letters)
 
 
 ## Shows another arrangement and keeps the same table lit where it exists.
