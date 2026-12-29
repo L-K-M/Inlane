@@ -1596,6 +1596,18 @@ func _power_cut(version: Dictionary) -> void:
 	same(count.call(), 9, "a damaged file gives way to the save before")
 	check(FileAccess.file_exists(kept + ".damaged"), "and is kept as evidence")
 	DirAccess.remove_absolute(kept + ".damaged")
+	# The file is damaged and a whole newer text lies beside it, with and without an old file.
+	for old: bool in [true, false]:
+		_write("kept.json", "{\"nothing")
+		_write("kept.json.new", visits.call(12))
+		if old:
+			_write("kept.json.old", visits.call(9))
+		else:
+			DirAccess.remove_absolute(kept + History.ASIDE)
+		same([count.call(), beside.call()], [12, [int(old), 0]], "a damaged file gives way to the newer whole text beside it")
+		same(FileAccess.get_file_as_string(kept + ".damaged"), "{\"nothing", "and is kept")
+		DirAccess.remove_absolute(kept + ".damaged")
+	_write("kept.json", visits.call(9))
 	var whole := History.new(kept)
 	check(whole.add(table, version, 60, 6000) and count.call() == 10, "and saving goes on")
 	# After the new text was written and before the old file was moved. The whole file wins, twice.
