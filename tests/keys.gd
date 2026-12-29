@@ -266,9 +266,15 @@ func _halting(app: Control) -> void:
 		if not app.sheet.busy:
 			break
 		await process_frame
-	await create_timer(0.5).timeout
-	same([main._pictures_wait, main.prepare.is_running()], [false, false], "the rest was prepared after the game")
-	await create_timer(1.2).timeout
+	# A busy computer needs longer than half a second for it. After ten seconds something is wrong.
+	var until := Time.get_ticks_msec() + 10000
+	while (main._pictures_wait or main._planning >= 0 or main.prepare.is_running()) and Time.get_ticks_msec() < until:
+		await process_frame
+	same([main._pictures_wait, main._planning, main.prepare.is_running()], [false, -1, false], "the rest was prepared after the game")
+	same(main.art._spoiled_ones, {}, "and no picture was found damaged meanwhile")
+	# The button that ended the game does not close the table at once.
+	while Time.get_ticks_msec() <= main._exit_after:
+		await process_frame
 	tap(KEY_Q)
 	same(app.sheet.is_open(), false, "back on the wall")
 
