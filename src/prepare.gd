@@ -62,6 +62,7 @@ func has(game: Game, kind: String) -> bool:
 
 ## Compares the artwork with what is there already. Returns the work left.
 func plan(games: Array[Game]) -> int:
+	_clear_interrupted()
 	var online := _media.scan(games)
 	_jobs.clear()
 	_next = 0
@@ -235,6 +236,18 @@ static func _write(image: Image, path: String, quality: float) -> bool:
 		return true
 	DirAccess.remove_absolute(temp)
 	return false
+
+
+## If the program ended in the middle of a film, its exact scratch files go away.
+func _clear_interrupted() -> void:
+	var ours := {}
+	for worker in range(WORKERS):
+		ours["frame%d.png" % worker] = true
+		for frame in range(1, 15):
+			ours["look%d-%02d.jpg" % [worker, frame]] = true
+	for file in DirAccess.get_files_at(folder):
+		if file in ours:
+			DirAccess.remove_absolute(folder.path_join(file))
 
 
 ## A table that left the lists takes its pictures along.

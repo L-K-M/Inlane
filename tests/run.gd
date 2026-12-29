@@ -683,8 +683,18 @@ func _preparing() -> void:
 	for file in personal:
 		_write("pictures/" + file, "keep me")
 	_write("pictures/notes.txt", "not ours")
+	var interrupted := ["frame0.png", "frame3.png", "look0-01.jpg", "look3-14.jpg"]
+	for file in interrupted:
+		_write("pictures/" + file, "interrupted")
+	var near := ["frame4.png", "look0-00.jpg", "look0-15.jpg", "look0-01.png"]
+	for file in near:
+		_write("pictures/" + file, "not ours")
 	same(prepare.plan(library.games), 5, "pictures to prepare")
 	check(not FileAccess.file_exists(target.path_join("0123456789abcdef.mark.webp")), "pictures of unknown tables go")
+	for file in interrupted:
+		check(not FileAccess.file_exists(target.path_join(file)), "interrupted frame %s is cleaned" % file)
+	for file in near:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "similar file %s stays" % file)
 	check(FileAccess.file_exists(target.path_join("notes.txt")), "other files stay")
 	for file in personal:
 		same(FileAccess.get_file_as_string(target.path_join(file)), "keep me", "unrelated picture survives cleanup")
