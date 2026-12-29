@@ -778,20 +778,21 @@ func _film_scratch() -> void:
 	var library := _open()
 	var image := Image.create_empty(16, 16, false, Image.FORMAT_RGB8)
 	image.fill(Color.RED)
-	_write_bytes("film-frame.png", image.save_png_to_buffer())
+	var tool_folder := folder.path_join("tool's folder")
+	_write_bytes("tool's folder/film-frame.png", image.save_png_to_buffer())
 	_write("first.mp4", "first film")
 	_write("second.mp4", "second film")
-	var log_path := folder.path_join("film-targets.log")
-	var script := "#!/bin/sh\nlast=\nfor argument in \"$@\"; do\n\tlast=\"$argument\"\ndone\nprintf '%s\\n' \"$last\" >> '" + log_path + "'\ncp '" + folder.path_join("film-frame.png") + "' \"$last\"\nsleep 0.2\n"
-	_write("copy-frame.sh", script)
-	FileAccess.set_unix_permissions(folder.path_join("copy-frame.sh"), 448)
+	var log_path := tool_folder.path_join("film-targets.log")
+	var script := "#!/bin/sh\nhere=$(dirname \"$0\")\nlast=\nfor argument in \"$@\"; do\n\tlast=\"$argument\"\ndone\nprintf '%s\\n' \"$last\" >> \"$here/film-targets.log\"\ncp \"$here/film-frame.png\" \"$last\"\nsleep 0.2\n"
+	_write("tool's folder/copy-frame.sh", script)
+	FileAccess.set_unix_permissions(tool_folder.path_join("copy-frame.sh"), 448)
 	var shared := folder.path_join("shared-pictures")
 	for file in ["frame0.png", "look0-01.jpg"]:
 		_write("shared-pictures/" + file, "not ours")
 	var media := Media.new(folder, library.titles)
 	var first := Prepare.new(shared, media)
 	var second := Prepare.new(shared, media)
-	first.film_tool = folder.path_join("copy-frame.sh")
+	first.film_tool = tool_folder.path_join("copy-frame.sh")
 	second.film_tool = first.film_tool
 	var done := {}
 	var lock := Mutex.new()
@@ -814,9 +815,10 @@ func _film_scratch() -> void:
 	same(done, {"one": true, "two": true}, "both live instances keep their film frame")
 	var lines := FileAccess.get_file_as_string(log_path).strip_edges().split("\n", false)
 	same(lines.size(), 2, "each live instance ran once")
-	check(lines[0] != lines[1], "their scratch paths do not collide")
-	for line in lines:
-		check("inlane-frame" in line and not line.begins_with(shared), "scratch stays private: " + line)
+	if lines.size() == 2:
+		check(lines[0] != lines[1], "their scratch paths do not collide")
+		for line in lines:
+			check("inlane-frame" in line and not line.begins_with(shared), "scratch stays private: " + line)
 	for file in ["frame0.png", "look0-01.jpg"]:
 		same(FileAccess.get_file_as_string(shared.path_join(file)), "not ours", "loose shared file stays after live film work")
 
