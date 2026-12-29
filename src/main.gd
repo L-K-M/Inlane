@@ -450,7 +450,8 @@ func _act(action: String) -> bool:
 		_stop_pull()
 		if action == "exit":
 			return false
-	if app.problem and action == "start":
+	# On the empty screen Start retries, but never while the Cabinet menu is open over it.
+	if app.problem and action == "start" and not app.leaving.visible:
 		_retry_library()
 		return true
 	return app.act(action)
@@ -460,6 +461,8 @@ func _act(action: String) -> bool:
 func _retry_library() -> void:
 	library.open(_pinballx)
 	app.load_library()
+	for game in library.games:
+		game.has_note = notes.has(game)
 	if not library.games.is_empty() and _planning < 0:
 		_start_preparing.call_deferred()
 

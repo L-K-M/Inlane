@@ -71,9 +71,7 @@ func show_table(game: Game) -> void:
 
 
 func _show(game: Game) -> void:
-	# A null selection clears the glass even when nothing is pending; otherwise an old
-	# machine would stay on screen after the library went empty.
-	if game != null and game == _next:
+	if game == _next:
 		return
 	_next = game
 	_wait = PAUSE
