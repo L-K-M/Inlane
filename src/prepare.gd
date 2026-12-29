@@ -27,6 +27,7 @@ var film_tool := ""
 var problems := PackedStringArray()
 var _media: Media
 var _index := {}
+var _suspects := {}
 var _jobs: Array[Dictionary] = []
 var _lock := Mutex.new()
 var _next := 0
@@ -70,6 +71,15 @@ static func output_name(file: String) -> bool:
 	return false
 
 
+## A cache file that Art could not decode. It is only a hint: planning checks what is there now.
+func suspect(file: String) -> void:
+	if not output_name(file):
+		return
+	_lock.lock()
+	_suspects[file] = true
+	_lock.unlock()
+
+
 func has(game: Game, kind: String) -> bool:
 	return _index.get(file_id(game) + "/" + kind, "none") not in ["none", "failed", "blank"]
 
@@ -110,9 +120,34 @@ func _missing_output(key: String, kind: String) -> bool:
 		return false
 	var base := folder.path_join(key.get_slice("/", 0))
 	for ending: String in FILES[kind]:
-		if not FileAccess.file_exists(base + ending) or FileAccess.get_size(base + ending) <= 0:
+		var path := base + ending
+		if not FileAccess.file_exists(path) or FileAccess.get_size(path) <= 0:
+			return true
+		if not _suspected(path.get_file()):
+			continue
+		if _decodable(path):
+			_clear_suspect(path.get_file())
+		else:
 			return true
 	return false
+
+
+func _suspected(file: String) -> bool:
+	_lock.lock()
+	var found := _suspects.has(file)
+	_lock.unlock()
+	return found
+
+
+func _clear_suspect(file: String) -> void:
+	_lock.lock()
+	_suspects.erase(file)
+	_lock.unlock()
+
+
+static func _decodable(path: String) -> bool:
+	var image := Image.load_from_file(path)
+	return image != null and not image.is_empty()
 
 
 func start() -> void:
@@ -209,11 +244,9 @@ func _make(job: Dictionary, worker: int) -> String:
 	else:
 		image = Pictures.open(job.source)
 	if image == null:
-		_remove(job.key)
 		return "failed"
 	var base := folder.path_join(String(job.key).get_slice("/", 0))
 	if job.kind != "logo" and Pictures.is_blank(_flat(image)):
-		_remove(job.key)
 		return "blank"
 	match job.kind:
 		"table":

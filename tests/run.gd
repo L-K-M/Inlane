@@ -484,6 +484,7 @@ func _turning() -> void:
 
 func _pictures() -> void:
 	_art_cache()
+	_spoiled_rebuild()
 	var wide := Image.create_empty(192, 108, false, Image.FORMAT_RGBA8)
 	wide.fill(Color.RED)
 	wide.fill_rect(Rect2i(182, 0, 10, 108), Color.BLUE)
@@ -567,7 +568,11 @@ func _art_cache() -> void:
 			OS.delay_msec(1)
 	spoil._process(0.0)
 	spoil._process(0.0)
-	check(not FileAccess.file_exists(folder.path_join("empty-cache").path_join(file)), "an undecodable generated picture is removed")
+	check(FileAccess.file_exists(folder.path_join("empty-cache").path_join(file)), "an undecodable generated picture is preserved")
+	spoil.forget_missing()
+	spoil.texture(damaged, "tile")
+	_drain_art(spoil)
+	same(heard, [file], "the same damaged picture is not reported forever")
 	var glass_file := Prepare.file_id(damaged) + ".glass.jpg"
 	_write_bytes("empty-cache/" + glass_file, "not a picture".to_utf8_buffer())
 	spoil.texture(damaged, "detail")
@@ -577,11 +582,75 @@ func _art_cache() -> void:
 			OS.delay_msec(1)
 	spoil._process(0.0)
 	spoil._process(0.0)
-	check(not FileAccess.file_exists(folder.path_join("empty-cache").path_join(glass_file)), "a spoiled backglass behind a detail is removed")
+	check(FileAccess.file_exists(folder.path_join("empty-cache").path_join(glass_file)), "a spoiled backglass behind a detail is preserved")
 	same(heard, [file, glass_file], "the exact spoiled pictures are reported")
 	check(Prepare.output_name(file), "generated picture name")
 	check(not Prepare.output_name("family.full.jpg") and not Prepare.output_name("0123456789abcdef.copy.tile.jpg"), "nearby personal names stay out")
 	spoil.free()
+
+
+func _drain_art(art: Art) -> void:
+	art._process(0.0)
+	for task in art._loading.values():
+		while not WorkerThreadPool.is_task_completed(task):
+			OS.delay_msec(1)
+	art._process(0.0)
+	art._process(0.0)
+
+
+## A spoiled cache file survives offline scans and is replaced only when its source can be read.
+func _spoiled_rebuild() -> void:
+	var library := _open()
+	var game := _game(library, "Gold Strike")
+	var id := Prepare.file_id(game)
+	var key := id + "/table"
+	var tile := id + ".tile.jpg"
+	var source_path := "regenerate/Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png"
+	var picture := Image.create_empty(320, 180, false, Image.FORMAT_RGB8)
+	picture.fill(Color.GREEN)
+	_write_bytes(source_path, picture.save_png_to_buffer())
+	var source := folder.path_join(source_path)
+	_write_bytes("regenerate-cache/" + id + ".full.jpg", picture.save_jpg_to_buffer())
+	_write("regenerate-cache/" + tile, "not a picture")
+	var stamp := "%s|%d|%d" % [source, FileAccess.get_modified_time(source), FileAccess.get_size(source)]
+	var pictures := {}
+	pictures[key] = "ready"
+	pictures[key + ".from"] = stamp
+	_write("regenerate-cache/index.json", JSON.stringify({"recipe": Prepare.RECIPE, "pictures": pictures}))
+	var root := folder.path_join("regenerate")
+	var media_folder := root.path_join("Media")
+	var away := root.path_join("Media-away")
+	DirAccess.rename_absolute(media_folder, away)
+	var cache := folder.path_join("regenerate-cache")
+	var prepare := Prepare.new(cache, Media.new(root, library.titles))
+	var art := Art.new()
+	art.folder = cache
+	var heard: Array[String] = []
+	art.spoiled.connect(func(file: String): heard.append(file); prepare.suspect(file))
+	art.texture(game, "tile")
+	_drain_art(art)
+	same(heard, [tile], "the spoiled cache file is reported")
+	same(prepare.plan([game]), 0, "offline media does not rebuild it")
+	same(FileAccess.get_file_as_string(cache.path_join(tile)), "not a picture", "offline media preserves the cache file")
+	DirAccess.rename_absolute(away, media_folder)
+	same(prepare.plan([game]), 1, "an available source rebuilds it")
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	var rebuilt := Image.load_from_file(cache.path_join(tile))
+	check(rebuilt != null and rebuilt.get_size() == Pictures.TILE, "the spoiled tile is regenerated")
+	prepare.suspect(tile)
+	same(prepare.plan([game]), 0, "a late report from before the rebuild does not replan")
+	check(not prepare._suspected(tile), "the late report is cleared by the valid replacement")
+	_write(source_path, "the source is broken now")
+	same(prepare.plan([game]), 1, "a changed damaged source is tried once")
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	check(Image.load_from_file(cache.path_join(tile)) != null, "the failed replacement keeps the last good tile")
+	same(prepare._index.get(key), "failed", "the failed replacement is still reported in the index")
+	same(prepare.plan([game]), 0, "and does not rebuild forever")
+	art.free()
 
 
 func _brightness() -> void:
@@ -726,7 +795,7 @@ func _preparing() -> void:
 	check(prepare.has(_game(library, "The Addams Family"), "logo"), "logo borrowed, with a wrong file ending")
 	same(prepare.problems.size(), 2, "damaged picture reported")
 	check(not prepare.has(_game(library, "Gold Strike"), "glass"), "a black picture is no picture")
-	check(not FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "Table 1")) + ".tile.jpg")), "old pictures are cleared away")
+	check(not FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "Table 1")) + ".tile.jpg")), "pictures of tables without a source are cleared away")
 	var base := target.path_join(Prepare.file_id(_game(library, "Gold Strike")))
 	same(Image.load_from_file(base + ".tile.jpg").get_size(), Pictures.TILE, "tile written")
 	var again := Prepare.new(target, Media.new(folder, library.titles))
