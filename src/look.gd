@@ -171,20 +171,20 @@ static func plate(on: CanvasItem, box: Rect2, color: Color, radius := 6, edge :=
 ## Cache of measured string widths, keyed by font, text and size. Fonts never
 ## change at runtime, so entries stay valid for the lifetime of the program.
 ## Capped so that one-off intermediate strings from wrapped() and clipped()
-## cannot grow it without bound. At capacity a bounded number of the oldest
-## entries are evicted per insert. Insertion order is tracked in a separate
-## array because Dictionary.keys() allocates the whole key array per call.
+## cannot grow it without bound. Eviction uses a fixed-size FIFO ring: at
+## capacity each insert replaces exactly the oldest slot and advances the
+## head modulo WIDTH_CACHE_MAX. Every call is O(1) with no allocation.
 const WIDTH_CACHE_MAX := 65536
-## Maximum entries evicted per insert at capacity. Bounds the work of any
-## single width() call independently of the cache size.
-const WIDTH_CACHE_EVICT := 64
 static var _widths := {}
-## Keys in insertion order; _width_head is the oldest entry not yet considered
-## for eviction. A key evicted and later re-added appears again at the end.
-## Its stale earlier entry sits before _width_head and is dropped by the next
-## compaction, so it is never read as a live entry.
-static var _width_order: Array[String] = []
+## Fixed FIFO ring of keys. While filling, entries append and _width_head
+## stays at 0. At capacity the oldest slot is overwritten and the head
+## advances modulo WIDTH_CACHE_MAX. A key evicted and later re-added
+## overwrites whatever slot is oldest then; its previous slot was already
+## reused, so no key appears twice in the ring.
+static var _width_ring: Array[String] = []
 static var _width_head := 0
+## Number of live entries, 0 to WIDTH_CACHE_MAX.
+static var _width_count := 0
 
 
 static func width(font: Font, text: String, size: int) -> float:
@@ -192,21 +192,14 @@ static func width(font: Font, text: String, size: int) -> float:
 	if key in _widths:
 		return _widths[key]
 	var result := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	if _widths.size() >= WIDTH_CACHE_MAX:
-		var evicted := 0
-		while evicted < WIDTH_CACHE_EVICT and _width_head < _width_order.size():
-			var oldest := _width_order[_width_head]
-			_width_head += 1
-			if _widths.has(oldest):
-				_widths.erase(oldest)
-				evicted += 1
-		# Compact when the consumed prefix reaches the live suffix, so the
-		# order array stays proportional to the cache size.
-		if _width_head * 2 >= _width_order.size():
-			_width_order = _width_order.slice(_width_head)
-			_width_head = 0
+	if _width_count < WIDTH_CACHE_MAX:
+		_width_ring.append(key)
+		_width_count += 1
+	else:
+		_widths.erase(_width_ring[_width_head])
+		_width_ring[_width_head] = key
+		_width_head = (_width_head + 1) % WIDTH_CACHE_MAX
 	_widths[key] = result
-	_width_order.append(key)
 	return result
 
 

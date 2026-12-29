@@ -507,60 +507,80 @@ func _pictures() -> void:
 	check(cut.get_width() == 192 and absi(cut.get_height() - 96) <= 4, "black bars: %s" % cut.get_size())
 	same(Look.number(8000000), "8,000,000", "large number")
 	same(Look.number(12), "12", "small number")
-	# Width cache eviction: prefill with synthetic entries to avoid 65k real
-	# font measurements, then verify bounded eviction and survival rules.
+	# Width cache FIFO ring: prefill with synthetic entries to avoid 65k real
+	# font measurements, then verify O(1) eviction, wraparound and re-addition.
 	Look._widths.clear()
-	Look._width_order.clear()
+	Look._width_ring.clear()
 	Look._width_head = 0
+	Look._width_count = 0
 	for i in Look.WIDTH_CACHE_MAX:
-		var key := "prefill:%d" % i
+		var key := "ring:%d" % i
 		Look._widths[key] = 1.0
-		Look._width_order.append(key)
-	check(Look._widths.size() == Look.WIDTH_CACHE_MAX, "prefilled to capacity")
-	# One real measurement triggers eviction of at most WIDTH_CACHE_EVICT entries.
-	Look.width(Look.SEMIBOLD, "eviction-trigger", 32)
-	check(Look._widths.size() <= Look.WIDTH_CACHE_MAX, "cache stays bounded after eviction")
-	check(Look._widths.size() >= Look.WIDTH_CACHE_MAX - Look.WIDTH_CACHE_EVICT, "eviction bounded per insert")
-	check("prefill:0" not in Look._widths, "oldest entry evicted first")
-	var new_key := "%d:32:eviction-trigger" % Look.SEMIBOLD.get_instance_id()
-	check(new_key in Look._widths, "new entry survives eviction")
-	check("prefill:%d" % (Look.WIDTH_CACHE_MAX - 1) in Look._widths, "recent prefill entry survives")
-	# Repeated capacity transitions: refill and evict again.
-	# After eviction the cache is at MAX - EVICT + 1; add EVICT - 1 to refill.
-	for i in Look.WIDTH_CACHE_EVICT - 1:
-		var key := "refill:%d" % i
-		Look._widths[key] = 1.0
-		Look._width_order.append(key)
-	check(Look._widths.size() == Look.WIDTH_CACHE_MAX, "refilled to capacity")
-	Look.width(Look.SEMIBOLD, "eviction-trigger-2", 32)
-	check(Look._widths.size() <= Look.WIDTH_CACHE_MAX, "cache bounded after second eviction")
-	# A key evicted and re-added appears twice in the order array; the stale
-	# entry before _width_head must not cause premature eviction of the live one.
+		Look._width_ring.append(key)
+	Look._width_count = Look.WIDTH_CACHE_MAX
+	check(Look._width_ring.size() == Look.WIDTH_CACHE_MAX, "ring filled to capacity")
+	check(Look._width_count == Look.WIDTH_CACHE_MAX, "count at capacity")
+	# One insert at capacity replaces exactly the oldest slot, O(1).
+	Look.width(Look.SEMIBOLD, "ring-trigger", 32)
+	check(Look._width_ring.size() == Look.WIDTH_CACHE_MAX, "ring size unchanged after eviction")
+	check(Look._width_count == Look.WIDTH_CACHE_MAX, "count unchanged after eviction")
+	check("ring:0" not in Look._widths, "oldest entry evicted")
+	check(Look._width_head == 1, "head advanced by exactly one")
+	var new_key := "%d:32:ring-trigger" % Look.SEMIBOLD.get_instance_id()
+	check(Look._width_ring[0] == new_key, "oldest slot replaced with new key")
+	check(new_key in Look._widths, "new key in cache")
+	check("ring:%d" % (Look.WIDTH_CACHE_MAX - 1) in Look._widths, "newest prefill entry survives")
+	# Wraparound: set head to the last slot, insert, verify modulo arithmetic.
+	Look._width_head = Look.WIDTH_CACHE_MAX - 1
+	Look.width(Look.SEMIBOLD, "ring-wrap", 32)
+	check(Look._width_head == 0, "head wraps modulo capacity")
+	check(Look._width_ring.size() == Look.WIDTH_CACHE_MAX, "ring size stable across wrap")
+	check(Look._width_count == Look.WIDTH_CACHE_MAX, "count stable across wrap")
+	# Re-addition: a key evicted and later re-added appears exactly once.
+	# The ring overwrites the oldest slot on each insert, so the evicted key's
+	# old slot is already reused — no stale duplicate can survive.
 	Look._widths.clear()
-	Look._width_order.clear()
+	Look._width_ring.clear()
 	Look._width_head = 0
+	Look._width_count = 0
 	for i in Look.WIDTH_CACHE_MAX:
-		var key := "cycle:%d" % i
+		var key := "re:%d" % i
 		Look._widths[key] = 1.0
-		Look._width_order.append(key)
-	# Evict the first batch (includes cycle:0).
-	Look.width(Look.SEMIBOLD, "cycle-trigger", 32)
-	check("cycle:0" not in Look._widths, "cycle:0 evicted in first batch")
-	# Re-add cycle:0 — it goes to the end of the order array.
-	Look._widths["cycle:0"] = 2.0
-	Look._width_order.append("cycle:0")
-	# Fill back to capacity and trigger another eviction. The stale cycle:0
-	# entry is before _width_head and must not evict the live re-added entry.
-	# Cache is at MAX - EVICT + 2 after re-adding; add EVICT - 2 to refill.
-	for i in Look.WIDTH_CACHE_EVICT - 2:
-		var key := "cycle-refill:%d" % i
-		Look._widths[key] = 1.0
-		Look._width_order.append(key)
-	Look.width(Look.SEMIBOLD, "cycle-trigger-2", 32)
-	check("cycle:0" in Look._widths, "re-added entry not evicted by stale order entry")
+		Look._width_ring.append(key)
+	Look._width_count = Look.WIDTH_CACHE_MAX
+	# Evict re:0 (oldest) via a real insert.
+	Look.width(Look.SEMIBOLD, "re-trigger", 32)
+	check("re:0" not in Look._widths, "re:0 evicted")
+	check(Look._width_head == 1, "head advanced past evicted slot")
+	# Simulate re:0 being requested again: width() would find it missing and
+	# replace the current oldest slot (ring[1]). We replicate that directly
+	# since re:0 is a synthetic key with no font metrics.
+	var oldest_at_head: String = Look._width_ring[Look._width_head]
+	Look._widths.erase(oldest_at_head)
+	Look._width_ring[Look._width_head] = "re:0"
+	Look._width_head = (Look._width_head + 1) % Look.WIDTH_CACHE_MAX
+	Look._widths["re:0"] = 2.0
+	# Verify re:0 appears exactly once in the entire ring.
+	var occurrences := 0
+	for slot in Look._width_ring:
+		if slot == "re:0":
+			occurrences += 1
+	check(occurrences == 1, "re-added key appears exactly once in ring")
+	check(Look._widths.has("re:0"), "re-added key is live in cache")
+	# Verify ring and dictionary are consistent: every ring slot's key is in
+	# _widths, and every _widths key appears in the ring.
+	var ring_keys := {}
+	var all_slots_live := true
+	for slot in Look._width_ring:
+		ring_keys[slot] = true
+		if not Look._widths.has(slot):
+			all_slots_live = false
+	check(all_slots_live, "every ring slot key is in dictionary")
+	check(ring_keys.size() == Look._widths.size(), "ring and dictionary have same key count")
 	Look._widths.clear()
-	Look._width_order.clear()
+	Look._width_ring.clear()
 	Look._width_head = 0
+	Look._width_count = 0
 	same(Glass._joined(PackedStringArray(["A", "B", "C"])), "A, B and C", "list of names")
 	_brightness()
 	_programs_fit()
