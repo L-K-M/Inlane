@@ -66,7 +66,7 @@ var _minute := -1
 var _night := false
 ## Another program in front is no rest. Tests have no focus and replace this.
 var _in_front := func() -> bool: return get_window().has_focus()
-## Preparing pictures was interrupted by a table and has to go on after it.
+## Picture preparation has to be planned again after a table or a spoiled cache file.
 var _pictures_wait := false
 ## Why no table can be started at all, or "".
 var _no_play := ""
@@ -110,6 +110,7 @@ func _ready() -> void:
 	glass = Glass.new()
 	art.folder = pictures
 	add_child(art)
+	art.spoiled.connect(func(_file): _pictures_wait = true)
 	app.library = library
 	app.art = art
 	app.store = Store.new()

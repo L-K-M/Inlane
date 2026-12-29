@@ -56,6 +56,20 @@ static func file_id(game: Game) -> String:
 	return game.id.md5_text().left(16)
 
 
+## Exact cache output names only. The folder may be shared with other uses.
+static func output_name(file: String) -> bool:
+	for endings: Array in FILES.values():
+		for ending: String in endings:
+			if file.length() != 16 + ending.length() or not file.ends_with(ending):
+				continue
+			for i in 16:
+				var digit := file.unicode_at(i)
+				if not (digit >= 48 and digit <= 57 or digit >= 97 and digit <= 102):
+					return false
+			return true
+	return false
+
+
 func has(game: Game, kind: String) -> bool:
 	return _index.get(file_id(game) + "/" + kind, "none") not in ["none", "failed", "blank"]
 
@@ -247,13 +261,8 @@ func _clear_strangers(games: Array[Game]) -> void:
 			_index.erase(key)
 	# --pictures may point at a shared folder. Only prune the exact names
 	# produced by file_id and _make, even if the index has been lost.
-	var generated := RegEx.create_from_string("^[0-9a-f]{16}$")
-	var suffixes := PackedStringArray()
-	for endings in FILES.values():
-		suffixes.append_array(endings)
 	for file in DirAccess.get_files_at(folder):
-		var id := file.get_slice(".", 0)
-		if id not in known and generated.search(id) and file.substr(id.length()) in suffixes:
+		if output_name(file) and file.left(16) not in known:
 			DirAccess.remove_absolute(folder.path_join(file))
 
 

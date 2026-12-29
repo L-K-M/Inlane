@@ -552,6 +552,37 @@ func _art_cache() -> void:
 	check(art._loading.is_empty() and art._loaded.is_empty(), "all decoded work drains")
 	art.free()
 
+	var spoil := Art.new()
+	spoil.folder = folder.path_join("empty-cache")
+	var damaged := Game.new()
+	damaged.id = "damaged"
+	var file := Prepare.file_id(damaged) + ".tile.jpg"
+	_write_bytes("empty-cache/" + file, "not a picture".to_utf8_buffer())
+	var heard: Array[String] = []
+	spoil.spoiled.connect(func(name: String): heard.append(name))
+	spoil.texture(damaged, "tile")
+	spoil._process(0.0)
+	for task in spoil._loading.values():
+		while not WorkerThreadPool.is_task_completed(task):
+			OS.delay_msec(1)
+	spoil._process(0.0)
+	spoil._process(0.0)
+	check(not FileAccess.file_exists(folder.path_join("empty-cache").path_join(file)), "an undecodable generated picture is removed")
+	var glass_file := Prepare.file_id(damaged) + ".glass.jpg"
+	_write_bytes("empty-cache/" + glass_file, "not a picture".to_utf8_buffer())
+	spoil.texture(damaged, "detail")
+	spoil._process(0.0)
+	for task in spoil._loading.values():
+		while not WorkerThreadPool.is_task_completed(task):
+			OS.delay_msec(1)
+	spoil._process(0.0)
+	spoil._process(0.0)
+	check(not FileAccess.file_exists(folder.path_join("empty-cache").path_join(glass_file)), "a spoiled backglass behind a detail is removed")
+	same(heard, [file, glass_file], "the exact spoiled pictures are reported")
+	check(Prepare.output_name(file), "generated picture name")
+	check(not Prepare.output_name("family.full.jpg") and not Prepare.output_name("0123456789abcdef.copy.tile.jpg"), "nearby personal names stay out")
+	spoil.free()
+
 
 func _brightness() -> void:
 	var photo := Image.create_empty(120, 180, false, Image.FORMAT_RGB8)
