@@ -605,6 +605,16 @@ func _problems_fit() -> void:
 	check(Large.IMAGE.end.y <= 420 and Large.TITLE.end.y <= 420, "large print art and title stay in the top area")
 	var title := Look.layout(Look.BOLD, long_name, Large.TITLE.size, 132, 64, 4)
 	check(title.rows.size() <= 4 and title.pitch * title.rows.size() <= Large.TITLE.size.y, "long large-print title fits beside the art")
+	for large in [false, true]:
+		var key_points := Sheet.IDLE_KEY_LARGE if large else Sheet.IDLE_KEY
+		var text_points := Sheet.IDLE_TEXT_LARGE if large else Sheet.IDLE_TEXT
+		var hands_points := Sheet.IDLE_HANDS_LARGE if large else Sheet.IDLE_HANDS
+		if large:
+			check(mini(mini(key_points, text_points), hands_points) >= 64, "large-print idle instructions use large sizes")
+		var start := Look.key_width("START", key_points) + 20 + Look.width(Look.SEMIBOLD, "opens this table", text_points)
+		check(start <= 1080 - Sheet.MARGIN * 2, "idle Start instruction fits")
+		var span := Look.width(Look.SEMIBOLD, "FLIPPER BUTTONS SHOW ALL TABLES", hands_points)
+		check((1080 - span) / 2 - 60 >= hands_points, "idle flipper arrows keep their shape")
 	for bounds in [[Vector2(1740, 1080), 260, 90], [Vector2(960, 800), 144, 64]]:
 		var fit := Look.layout(Look.lamp(), long_name, bounds[0], bounds[1], bounds[2], 5)
 		check(fit.rows[-1].ends_with("Edition") and fit.pitch * fit.rows.size() <= bounds[0].y, "fallback retains the last word")

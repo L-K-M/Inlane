@@ -20,6 +20,12 @@ const LOGO := Rect2(90, 260, 900, 900)
 const TITLE_Y := 1526.0
 const FACTS_Y := 1592.0
 const EXIT_Y := 1882.0
+const IDLE_KEY := 44
+const IDLE_TEXT := 54
+const IDLE_HANDS := 42
+const IDLE_KEY_LARGE := 64
+const IDLE_TEXT_LARGE := 72
+const IDLE_HANDS_LARGE := 64
 ## The owner's note: how wide a row is, and how many rows there are at most.
 const NOTE_ROOM := 700.0
 const NOTE_ROWS := 3
@@ -417,9 +423,12 @@ static func note_rows(text: String, points: int) -> PackedStringArray:
 
 
 func _draw_idle(fade: float) -> void:
-	Look.key(self, "START", Vector2(MARGIN, 1706), 44, 0, fade)
-	Look.line(self, Look.SEMIBOLD, "opens this table", Vector2(MARGIN + Look.key_width("START", 44) + 20, 1706), 54, Color(Look.letters, fade))
-	Look.hands(self, 1840, "FLIPPER BUTTONS SHOW ALL TABLES", 42, fade)
+	var key_points := IDLE_KEY_LARGE if large_print else IDLE_KEY
+	var text_points := IDLE_TEXT_LARGE if large_print else IDLE_TEXT
+	var hands_points := IDLE_HANDS_LARGE if large_print else IDLE_HANDS
+	Look.key(self, "START", Vector2(MARGIN, 1706), key_points, 0, fade)
+	Look.line(self, Look.SEMIBOLD, "opens this table", Vector2(MARGIN + Look.key_width("START", key_points) + 20, 1706), text_points, Color(Look.letters, fade))
+	Look.hands(self, 1840, "FLIPPER BUTTONS SHOW ALL TABLES", hands_points, fade)
 
 
 func _draw_buttons(fade: float) -> void:
