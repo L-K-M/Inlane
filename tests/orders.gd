@@ -12,6 +12,7 @@ var failures := 0
 func _initialize() -> void:
 	for amount in [0, 1, 40, 3000]:
 		_compare(amount)
+	_recent()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -49,3 +50,26 @@ func _same(view: int, games: Array[Game], wanted: Array) -> void:
 	if got != wanted:
 		failures += 1
 		printerr("FAIL %s with %d tables" % [Views.NAMES[view], games.size()])
+
+
+func _recent() -> void:
+	# A batch of tables with the same imported time straddles the row of twelve.
+	var games: Array[Game] = []
+	for i in 20:
+		var game := Game.new()
+		game.id = "table %02d" % i
+		game.sort_key = game.id
+		game.kind = Game.ARCADE
+		game.last_played = 100
+		games.append(game)
+	games[0].last_played = 0
+	games[1].last_played = 50
+	games[19].last_played = 150
+	var recent := [games[19]] + games.slice(2, 13)
+	for view in [Views.MINE, Views.ARCADE]:
+		var sections := Views.arrange(view, games)
+		checks += 1
+		if sections[0].name != Views.RECENTLY or sections[0].games != recent:
+			failures += 1
+			printerr("FAIL %s with tied play times" % Views.NAMES[view])
+	_same(Views.MINE, games, recent + games.slice(13, 19) + [games[1], games[0]])
