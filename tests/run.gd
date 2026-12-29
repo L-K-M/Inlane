@@ -99,6 +99,18 @@ func _titles() -> void:
 	same(titles.read("Black Knight 2000 (Williams 1989)").title, "Black Knight 2000", "number in a title")
 	same(titles.read("Indianapolis 500", "Midway", "1995").title, "Indianapolis 500", "number without brackets")
 	same(titles.read("Terminator 2: Judgment Day (Williams 1991)").title, "Terminator 2: Judgment Day", "colon")
+	# A year-only parenthetical is year metadata: the year is read even
+	# without a maker, so same-title machines with different years stay
+	# distinct. The parenthetical is stripped from the title by clean().
+	var br := titles.read("Blade Runner (2049)")
+	same([br.title, br.maker, br.year], ["Blade Runner", "", 2049], "year-only parenthetical reads the year")
+	var bd := titles.read("Blind Date (1985)")
+	same([bd.title, bd.maker, bd.year], ["Blind Date", "", 1985], "year-only parenthetical reads the year")
+	same(titles.read("Blind Date (1985)", "", "1985").year, 1985, "listed year is still read")
+	# Distinct identities: same title key, different years.
+	var br82 := titles.read("Blade Runner (1982)")
+	same(br.title, br82.title, "same title after stripping the parenthetical")
+	check(br.year != br82.year, "year keeps same-title machines distinct")
 	same(titles.read("hpgf-052-DOF").title, "Harry Potter and the Goblet of Fire", "correction")
 	same(titles.read("x", "BALLY", "1997").maker, "Bally", "maker correction")
 	same(titles.read("x", "Bally", "1997").maker, "Bally", "maker correction ignores case")

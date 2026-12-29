@@ -24,6 +24,10 @@ var broken := {}
 var _titles := {}
 var _makers := {}
 var _makers_lower := {}
+## A parenthetical is maker and year metadata. When the maker group is empty
+## the content is a bare year: the year is still read so that same-title
+## machines with different years stay distinct, and the parenthetical is
+## stripped from the title by clean().
 var _maker_year := RegEx.create_from_string("\\s*\\(([^()]*?)[ ,-]*((?:19|20)\\d\\d)\\)")
 var _brackets := RegEx.create_from_string("\\s*(\\([^()]*\\)|\\[[^\\]]*\\])")
 var _version := RegEx.create_from_string("(?i)[ _-]+v?\\d+([.-]\\d+)+\\w?$|[ _]v\\d+$")
