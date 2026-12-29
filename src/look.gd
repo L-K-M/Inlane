@@ -171,12 +171,20 @@ static func plate(on: CanvasItem, box: Rect2, color: Color, radius := 6, edge :=
 ## Cache of measured string widths, keyed by font, text and size. Fonts never
 ## change at runtime, so entries stay valid for the lifetime of the program.
 ## Capped so that one-off intermediate strings from wrapped() and clipped()
-## cannot grow it without bound. At capacity the oldest quarter is evicted
-## rather than clearing all, so a full cache costs a fraction of a frame
-## instead of a frame that re-measures every visible string.
+## cannot grow it without bound. At capacity a bounded number of the oldest
+## entries are evicted per insert. Insertion order is tracked in a separate
+## array because Dictionary.keys() allocates the whole key array per call.
 const WIDTH_CACHE_MAX := 65536
-const WIDTH_CACHE_EVICT := 4
+## Maximum entries evicted per insert at capacity. Bounds the work of any
+## single width() call independently of the cache size.
+const WIDTH_CACHE_EVICT := 64
 static var _widths := {}
+## Keys in insertion order; _width_head is the oldest entry not yet considered
+## for eviction. A key evicted and later re-added appears again at the end.
+## Its stale earlier entry sits before _width_head and is dropped by the next
+## compaction, so it is never read as a live entry.
+static var _width_order: Array[String] = []
+static var _width_head := 0
 
 
 static func width(font: Font, text: String, size: int) -> float:
@@ -185,9 +193,20 @@ static func width(font: Font, text: String, size: int) -> float:
 		return _widths[key]
 	var result := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	if _widths.size() >= WIDTH_CACHE_MAX:
-		for oldest in _widths.keys().slice(0, WIDTH_CACHE_MAX / WIDTH_CACHE_EVICT):
-			_widths.erase(oldest)
+		var evicted := 0
+		while evicted < WIDTH_CACHE_EVICT and _width_head < _width_order.size():
+			var oldest := _width_order[_width_head]
+			_width_head += 1
+			if _widths.has(oldest):
+				_widths.erase(oldest)
+				evicted += 1
+		# Compact when the consumed prefix reaches the live suffix, so the
+		# order array stays proportional to the cache size.
+		if _width_head * 2 >= _width_order.size():
+			_width_order = _width_order.slice(_width_head)
+			_width_head = 0
 	_widths[key] = result
+	_width_order.append(key)
 	return result
 
 

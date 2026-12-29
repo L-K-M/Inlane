@@ -507,17 +507,60 @@ func _pictures() -> void:
 	check(cut.get_width() == 192 and absi(cut.get_height() - 96) <= 4, "black bars: %s" % cut.get_size())
 	same(Look.number(8000000), "8,000,000", "large number")
 	same(Look.number(12), "12", "small number")
-	# The width cache evicts the oldest quarter at capacity instead of clearing all.
+	# Width cache eviction: prefill with synthetic entries to avoid 65k real
+	# font measurements, then verify bounded eviction and survival rules.
 	Look._widths.clear()
+	Look._width_order.clear()
+	Look._width_head = 0
 	for i in Look.WIDTH_CACHE_MAX:
-		Look.width(Look.SEMIBOLD, "cache-fill-%d" % i, 32)
-	check(Look._widths.size() == Look.WIDTH_CACHE_MAX, "width cache fills to capacity")
-	var recent_key := "%d:32:cache-fill-%d" % [Look.SEMIBOLD.get_instance_id(), Look.WIDTH_CACHE_MAX - 1]
-	Look.width(Look.SEMIBOLD, "cache-fill-overflow", 32)
-	check(Look._widths.size() <= Look.WIDTH_CACHE_MAX, "width cache stays bounded after eviction")
-	check(Look._widths.size() >= Look.WIDTH_CACHE_MAX - Look.WIDTH_CACHE_MAX / Look.WIDTH_CACHE_EVICT, "width cache evicts only the oldest quarter")
-	check(recent_key in Look._widths, "recent entry survives eviction")
+		var key := "prefill:%d" % i
+		Look._widths[key] = 1.0
+		Look._width_order.append(key)
+	check(Look._widths.size() == Look.WIDTH_CACHE_MAX, "prefilled to capacity")
+	# One real measurement triggers eviction of at most WIDTH_CACHE_EVICT entries.
+	Look.width(Look.SEMIBOLD, "eviction-trigger", 32)
+	check(Look._widths.size() <= Look.WIDTH_CACHE_MAX, "cache stays bounded after eviction")
+	check(Look._widths.size() >= Look.WIDTH_CACHE_MAX - Look.WIDTH_CACHE_EVICT, "eviction bounded per insert")
+	check("prefill:0" not in Look._widths, "oldest entry evicted first")
+	var new_key := "%d:32:eviction-trigger" % Look.SEMIBOLD.get_instance_id()
+	check(new_key in Look._widths, "new entry survives eviction")
+	check("prefill:%d" % (Look.WIDTH_CACHE_MAX - 1) in Look._widths, "recent prefill entry survives")
+	# Repeated capacity transitions: refill and evict again.
+	# After eviction the cache is at MAX - EVICT + 1; add EVICT - 1 to refill.
+	for i in Look.WIDTH_CACHE_EVICT - 1:
+		var key := "refill:%d" % i
+		Look._widths[key] = 1.0
+		Look._width_order.append(key)
+	check(Look._widths.size() == Look.WIDTH_CACHE_MAX, "refilled to capacity")
+	Look.width(Look.SEMIBOLD, "eviction-trigger-2", 32)
+	check(Look._widths.size() <= Look.WIDTH_CACHE_MAX, "cache bounded after second eviction")
+	# A key evicted and re-added appears twice in the order array; the stale
+	# entry before _width_head must not cause premature eviction of the live one.
 	Look._widths.clear()
+	Look._width_order.clear()
+	Look._width_head = 0
+	for i in Look.WIDTH_CACHE_MAX:
+		var key := "cycle:%d" % i
+		Look._widths[key] = 1.0
+		Look._width_order.append(key)
+	# Evict the first batch (includes cycle:0).
+	Look.width(Look.SEMIBOLD, "cycle-trigger", 32)
+	check("cycle:0" not in Look._widths, "cycle:0 evicted in first batch")
+	# Re-add cycle:0 — it goes to the end of the order array.
+	Look._widths["cycle:0"] = 2.0
+	Look._width_order.append("cycle:0")
+	# Fill back to capacity and trigger another eviction. The stale cycle:0
+	# entry is before _width_head and must not evict the live re-added entry.
+	# Cache is at MAX - EVICT + 2 after re-adding; add EVICT - 2 to refill.
+	for i in Look.WIDTH_CACHE_EVICT - 2:
+		var key := "cycle-refill:%d" % i
+		Look._widths[key] = 1.0
+		Look._width_order.append(key)
+	Look.width(Look.SEMIBOLD, "cycle-trigger-2", 32)
+	check("cycle:0" in Look._widths, "re-added entry not evicted by stale order entry")
+	Look._widths.clear()
+	Look._width_order.clear()
+	Look._width_head = 0
 	same(Glass._joined(PackedStringArray(["A", "B", "C"])), "A, B and C", "list of names")
 	_brightness()
 	_programs_fit()
