@@ -2315,10 +2315,15 @@ func _late_glass() -> void:
 	glass.clock = "2319"
 	glass._process(0.2)
 	same(Array(glass._digits()), [2, 3, 1, 9], "minute rolls at idle")
-	for step in [0, 1]:
-		check(Glass._reel_shows(0.5, step), "half-step reel shows digit %d" % step)
-	check(Glass._reel_shows(0.49, 0) and not Glass._reel_shows(0.49, 1), "before the half-step")
-	check(not Glass._reel_shows(0.51, 0) and Glass._reel_shows(0.51, 1), "after the half-step")
+	for reel in [[2.49, "2"], [2.5, "3"], [2.51, "3"], [9.49, "9"], [9.5, "0"], [9.51, "0"]]:
+		var at: float = reel[0]
+		var visible: Array[String] = []
+		for step in [0, 1]:
+			if Glass._reel_shows(fposmod(at, 1.0), step):
+				visible.append(Glass._reel_digit(at, step))
+		same(visible.size(), 1, "exactly one reel digit at %.2f" % at)
+		if visible.size() == 1:
+			same(visible[0], reel[1], "reel digit at %.2f" % at)
 	glass.free()
 	art.free()
 
