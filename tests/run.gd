@@ -2315,6 +2315,12 @@ func _late_glass() -> void:
 	glass.clock = "2319"
 	glass._process(0.2)
 	same(Array(glass._digits()), [2, 3, 1, 9], "minute rolls at idle")
+	same(glass._digits_text, "2319", "the digits are cached per text")
+	glass._digits()
+	same(glass._digits_text, "2319", "and not recomputed while nothing changes")
+	glass.clock = ""
+	same(Array(glass._digits()), [1, 9, 9, 2], "the year of the shown table when the clock is gone")
+	glass.clock = "2319"
 	glass.free()
 	art.free()
 

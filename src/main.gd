@@ -62,8 +62,10 @@ var _game_open := false
 var _exit_after := 0
 var _idle := Idle.new()
 ## The minute in which the clock was read last, and whether the night print is up.
+## The system clock itself is read at most twice a second, not on every frame.
 var _minute := -1
 var _night := false
+var _clock_at := -1000
 ## Another program in front is no rest. Tests have no focus and replace this.
 var _in_front := func() -> bool: return get_window().has_focus()
 ## Preparing pictures was interrupted by a table and has to go on after it.
@@ -263,6 +265,10 @@ func _turn_sound(on: bool) -> void:
 
 ## In a dark room the light apron would glare, so the night has its own print.
 func _read_clock() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _clock_at < 500:
+		return
+	_clock_at = now
 	var time := Time.get_time_dict_from_system()
 	if time.minute == _minute:
 		return

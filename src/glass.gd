@@ -51,6 +51,11 @@ var _wait := 0.0
 var _lit_for := 0.0
 var _warm := PackedFloat32Array([1, 1, 1, 1, 1, 1])
 var _reels := PackedFloat32Array([0, 0, 0, 0])
+## The digits of the last _digits() call, and the text they came from. Recomputed only
+## when the clock or the shown year changes, not on every frame of a turning reel.
+var _digits_text := ""
+var _digits_have := false
+var _digits_cache := PackedInt32Array([-1, -1, -1, -1])
 var _pane := TextureRect.new()
 var _above := _turned(0.0, 0.7, 0.4, 0.0)
 var _below := _turned(0.35, 1.0, 0.0, 0.4)
@@ -178,9 +183,14 @@ func _digits() -> PackedInt32Array:
 	var text := clock
 	if text.is_empty() and _game and _game.year:
 		text = "%04d" % _game.year
+	if _digits_have and text == _digits_text:
+		return _digits_cache
+	_digits_have = true
+	_digits_text = text
 	var digits := PackedInt32Array([-1, -1, -1, -1])
 	for i in mini(4, text.length()):
 		digits[i] = text[i].to_int()
+	_digits_cache = digits
 	return digits
 
 
