@@ -22,13 +22,40 @@ func _init(titles: Titles, path := "user://notes.cfg") -> void:
 	if not FileAccess.file_exists(path):
 		return
 	var note := PackedStringArray()
+	var quoted := false
 	# Some editors begin a file with an invisible mark, which would hide the first heading.
 	for line in FileAccess.get_file_as_string(path).trim_prefix("\ufeff").split("\n"):
-		if line.begins_with("["):
+		if line.begins_with("[") and not quoted:
 			_add("\n".join(note))
 			note.clear()
 		note.append(line)
+		quoted = _quoted(line, quoted)
 	_add("\n".join(note))
+
+
+## Whether a line ends inside a quoted value. Quotes in it have to be escaped.
+static func _quoted(line: String, inside: bool) -> bool:
+	var at := 0
+	if not inside:
+		if line.strip_edges().begins_with(";"):
+			return false
+		var equal := line.find("=")
+		if equal < 0:
+			return false
+		var quote := line.find("\"", equal + 1)
+		if quote < 0 or not line.substr(equal + 1, quote - equal - 1).strip_edges().is_empty():
+			return false
+		at = quote + 1
+	var escaped := false
+	for i in range(at, line.length()):
+		var letter := line.unicode_at(i)
+		if escaped:
+			escaped = false
+		elif letter == 92:
+			escaped = true
+		elif letter == 34:
+			return false
+	return true
 
 
 func _add(note: String) -> void:
