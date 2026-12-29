@@ -498,6 +498,7 @@ func _plunge(what: int) -> void:
 	if app.is_resting() or glass.asleep:
 		_end_rest(false)
 		_plunger.ignore()
+		_sync_plunger()
 		return
 	match what:
 		Plunger.PULL:
@@ -518,6 +519,7 @@ func _plunger_available(available: bool) -> void:
 	if app.console.has_plunger and not available:
 		_stop_pull()
 		_plunger.forget()
+		_sync_plunger()
 	app.console.has_plunger = available
 	app.console.queue_redraw()
 
@@ -693,6 +695,7 @@ func _reason(how: String) -> String:
 func _over(seconds: int, reason: String) -> void:
 	_game_open = false
 	_plunger.forget()
+	_sync_plunger()
 	_exit_after = Time.get_ticks_msec() + EXIT_REST
 	OS.low_processor_usage_mode_sleep_usec = ProjectSettings.get_setting("application/run/low_processor_mode_sleep_usec")
 	app.step_aside(false)
@@ -841,6 +844,7 @@ func _notification(what: int) -> void:
 		_forget_launch()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_plunger.forget()
+		_sync_plunger()
 
 
 ## The runner opens PinballX first, so that the screens are never empty.

@@ -79,6 +79,7 @@ func _run() -> void:
 	_late_glass()
 	await _lamps()
 	await _shooting()
+	_main_routing()
 	await _sounding()
 	await _resume()
 	_broken()
@@ -1915,6 +1916,54 @@ func _display_choices() -> void:
 	same(question.label(Leave.SHOW), "Timer off", "a disabled timer offers no action")
 	same(question.choices().map(func(item): return item.enabled), [true, true, false, true], "only the idle show is off limits")
 	question.free()
+
+
+## Real Main routing without a window: a Main that never entered the tree, with app and
+## glass set by hand, driven only through _plunge, _launch and notifications — so the
+## plunger flag must be right before the next frame, not at the next _process.
+func _main_routing() -> void:
+	var art := Art.new()
+	art.folder = folder.path_join("routing-pictures")
+	root.add_child(art)
+	var app := App.new()
+	app.library = _open()
+	app.art = art
+	app.store = Store.new(folder.path_join("routing.cfg"))
+	app.can_play = true
+	app.sheet.ask = func(_version: Dictionary) -> String: return ""
+	root.add_child(app)
+	await process_frame
+	var glass := Glass.new()
+	glass.art = art
+	var main := Main.new()
+	main.app = app
+	main.glass = glass
+	# A physical pull.
+	var now := Time.get_ticks_msec()
+	main._plunge(main._plunger.move(0.6, now))
+	same([app.console.pull, app.plunger_pulled], [0.6, true], "the plunger's pull reaches the app")
+	# A held Launch meanwhile changes nothing, before any frame ran.
+	main._launch(true)
+	main._launch_at -= 600
+	main._hold_launch()
+	same(app.console.pull, 0.6, "a held Launch does not move the pulled plunger before the next frame")
+	main._launch(false)
+	same([app.is_pulled(), app.ball.flying], [true, false], "and a Launch release does not shoot for it")
+	# Focus away and back, then a fresh Launch hold and release, still before any _process.
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	same(app.plunger_pulled, false, "focus recovery clears the plunger flag at once")
+	main._launch(true)
+	main._launch_at -= 600
+	main._hold_launch()
+	check(app.is_pulled() and app.console.pull > 0.0, "a fresh Launch hold pulls before the next frame")
+	main._launch(false)
+	same(app.ball.flying, true, "and its release shoots")
+	app.settle()
+	main.free()
+	app.free()
+	root.remove_child(art)
+	art.free()
 
 
 ## What the app reports, in the order in which it happens.
