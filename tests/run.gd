@@ -68,6 +68,7 @@ func _run() -> void:
 	_history()
 	_tiltburst()
 	_controller()
+	_launch_hold()
 	_sparse()
 	_related()
 	_display_choices()
@@ -887,6 +888,34 @@ func _controller() -> void:
 	check(Main.is_controller("0300ab12341200001101000000000000"), "the plunger controller")
 	check(not Main.is_controller("030000005e0400008e02000000000000"), "a gamepad is none")
 	check(not Main.is_controller(""), "nor is a device that is gone")
+
+
+## A held Launch must not fight the real plunger, but still works once it is free.
+func _launch_hold() -> void:
+	var main := Main.new()
+	var app := App.new()
+	app.library = _open()
+	main.app = app
+	app.show_view(Views.LETTERS)
+	app.pull(0.7)
+	main._plunger._pulling = true
+	main._plunger.pull = 0.7
+	main._launch_at = Time.get_ticks_msec() - Main.FULL_LAUNCH
+	main._hold_launch()
+	same(app.console.pull, 0.7, "a Launch hold leaves the real pull alone")
+	var shots := app._shots.size()
+	main._launch(false)
+	same([app.console.pull, app._shots.size()], [0.0, shots], "letting Launch go only ends the real pull")
+	main._plunger._rest()
+	app.pull(0.0)
+	main._launch_at = Time.get_ticks_msec() - Main.FULL_LAUNCH
+	main._hold_launch()
+	same(app.console.pull, 1.0, "Launch pulls once the plunger is free")
+	main.sound.free()
+	for part: Control in [app.wall, app.console, app.sheet, app.leaving, app.ball]:
+		part.free()
+	app.free()
+	main.free()
 
 
 func _app() -> void:

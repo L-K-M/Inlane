@@ -533,11 +533,14 @@ func _launch(pressed: bool) -> void:
 			_act("launch")
 		elif app.is_pulled():
 			_idle.touch(Time.get_ticks_msec() / 1000.0)
-			app.shoot(_launch_pull(held))
+			if _plunger.is_pulled():
+				_stop_pull()
+			else:
+				app.shoot(_launch_pull(held))
 
 
 func _hold_launch() -> void:
-	if _launch_at >= 0 and not app.sheet.is_open() and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
+	if _launch_at >= 0 and not _plunger.is_pulled() and not app.sheet.is_open() and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
 		app.pull(_launch_pull(Time.get_ticks_msec() - _launch_at))
 
 
