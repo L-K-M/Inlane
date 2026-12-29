@@ -17,6 +17,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_same_title()
 	_same(_notes("").about(_game("Jurassic Park"), {}), "", "an empty file")
 	DirAccess.remove_absolute(_path)
 	_same(Notes.new(_titles, _path).about(_game("Jurassic Park"), {}), "", "no file")
@@ -95,3 +96,50 @@ func _same(got: Variant, wanted: Variant, what: String) -> void:
 	if got != wanted:
 		failures += 1
 		printerr("FAIL %s: got %s, wanted %s" % [what, got, wanted])
+
+func _same_title() -> void:
+	var notes := _notes("""[High Tide]
+text="All editions."
+[High Tide]
+year=1991
+text="Early table."
+[High Tide]
+year=1991
+maker="North"
+text="North rules."
+[High Tide]
+year=1991
+maker="North"
+program="Pinball FX3"
+text="North in FX3."
+[High Tide]
+maker="South"
+text="South only."
+""")
+	var table := _game("High Tide")
+	var fx: Dictionary = table.versions[0]
+	table.maker = "NORTH"
+	table.year = 1991
+	_same(notes.about(table, fx), "North in FX3.", "program on a specific table")
+	_same(notes.about(table, {}), "North rules.", "other programs on that table")
+	table.maker = "South"
+	_same(notes.about(table, fx), "Early table.", "the year is more specific than the maker alone")
+	table.year = 2000
+	_same(notes.about(table, fx), "South only.", "maker without a year")
+	table.maker = "North"
+	_same(notes.about(table, fx), "All editions.", "a different year gets the general note")
+	var only := _notes("""[High Tide]
+year=1991
+maker="North"
+text="For one edition."
+[High Tide]
+year="not a year"
+text="Do not show."
+[High Tide]
+maker=42
+text="Not this one either."
+""")
+	_same(only.has(table), false, "no note indicator on a different edition")
+	_same(only.wrong.size(), 2, "invalid qualifiers never turn into general notes")
+	table.year = 1991
+	_same(only.about(table, fx), "For one edition.", "a bad note leaves its neighbour alone")
