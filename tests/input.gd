@@ -83,6 +83,13 @@ func tap(code: Key, where := KEY_LOCATION_UNSPECIFIED) -> void:
 	main._input(key(code, false, where))
 
 
+## One report of the mouse, as from a caught pointer. The clock is pinned first, so that a slow
+## runner cannot let the rest time of a quarter of a second pass between two turns.
+func turn(by: Vector2) -> void:
+	main._rolled_at = Time.get_ticks_msec()
+	main._rolled(by, true)
+
+
 func _run() -> void:
 	var folder := DirAccess.create_temp("inlane-input")
 	var library := Library.new()
@@ -259,6 +266,7 @@ func _launch() -> void:
 	var view: int = app.view
 	main._input(key(KEY_SPACE, true))
 	same([app.view, app.console.pressed], [view, true], "Launch waits until it is let go")
+	main._launch_at = Time.get_ticks_msec()
 	main._input(key(KEY_SPACE, false))
 	same([app.view, app.console.pressed], [Views.DECADES, false], "a tap changes the order")
 	view = app.view
@@ -288,28 +296,27 @@ func _trackball() -> void:
 	same(app.wall.index, 0, "a pointer that is not caught does nothing")
 	main._roll = Vector2.ZERO
 	main._way = Vector2.ZERO
-	main._rolled_at = 0
-	main._rolled(Vector2(30, 0), true)
+	turn(Vector2(30, 0))
 	same(app.wall.index, 0, "half a turn is nothing yet")
-	main._rolled(Vector2(30, 0), true)
+	turn(Vector2(30, 0))
 	same(app.wall.index, 1, "a turn is one table")
 	# At the end of a row the spinner goes on and the trackball stays.
 	app.wall.select(3)
 	main._roll = Vector2.ZERO
 	main._way = Vector2.ZERO
-	main._rolled(Vector2(30, 1), true)
-	main._rolled(Vector2(30, 1), true)
+	turn(Vector2(30, 1))
+	turn(Vector2(30, 1))
 	same(app.wall.index, 3, "a trackball stops at the end of its row")
 	main._roll = Vector2.ZERO
 	main._way = Vector2.ZERO
-	main._rolled(Vector2(30, 0), true)
-	main._rolled(Vector2(30, 0), true)
+	turn(Vector2(30, 0))
+	turn(Vector2(30, 0))
 	same(app.wall.index, 4, "a spinner goes on in the next row")
 	main._roll = Vector2.ZERO
-	main._rolled(Vector2(0, -60), true)
+	turn(Vector2(0, -60))
 	same(app.wall.cells[app.wall.index].row, 0, "up one row")
 	main._roll = Vector2.ZERO
-	main._rolled(Vector2(0, 60), true)
+	turn(Vector2(0, 60))
 	same(app.wall.cells[app.wall.index].row, 1, "down one row")
 	var at: int = app.wall.index
 	main._roll = Vector2(30, 0)
@@ -321,13 +328,13 @@ func _trackball() -> void:
 	same(app.sheet.choice, 0, "Play is chosen")
 	main._roll = Vector2.ZERO
 	main._way = Vector2.ZERO
-	main._rolled(Vector2(45, 0), true)
+	turn(Vector2(45, 0))
 	same(app.sheet.choice, 1, "a spin chooses the next action")
 	app.act("exit")
 	app.act("start")
 	main._roll = Vector2.ZERO
 	main._way = Vector2.ZERO
-	main._rolled(Vector2(45, 2), true)
+	turn(Vector2(45, 2))
 	same(app.sheet.choice, 0, "a trackball rolled sideways stays with Play")
 	app.act("exit")
 
@@ -340,6 +347,7 @@ func _controller() -> void:
 	check(app.sheet.is_open(), "a flickering press opens once")
 	main._start_moved = Time.get_ticks_msec()
 	main._controller_start(false)
+	main._start_moved = Time.get_ticks_msec()
 	main._controller_start(true)
 	same([app.sheet.is_open(), app.sheet.busy], [true, ""], "and the bouncing does nothing")
 	app.act("exit")
