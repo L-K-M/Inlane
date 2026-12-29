@@ -522,6 +522,9 @@ func _launch(pressed: bool) -> void:
 			app.act("launch")
 		elif app.leaving.visible or app.sheet.busy or app.problem:
 			return
+		elif _plunger.is_pulled():
+			# A real plunger pull wins; Launch does nothing while it is pulled.
+			return
 		else:
 			_launch_at = Time.get_ticks_msec()
 			app.console.pressed = not app.sheet.is_open()
@@ -529,6 +532,9 @@ func _launch(pressed: bool) -> void:
 	elif _launch_at >= 0:
 		var held := Time.get_ticks_msec() - _launch_at
 		_forget_launch()
+		if _plunger.is_pulled():
+			# The plunger took over while Launch was held; its own release shoots.
+			return
 		if held < HOLD_LAUNCH:
 			_act("launch")
 		elif app.is_pulled():
@@ -537,7 +543,9 @@ func _launch(pressed: bool) -> void:
 
 
 func _hold_launch() -> void:
-	if _launch_at >= 0 and not app.sheet.is_open() and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
+	# A real plunger pull wins over a held Launch; the plates must not jump.
+	if _launch_at >= 0 and not _plunger.is_pulled() and not app.sheet.is_open() \
+			and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
 		app.pull(_launch_pull(Time.get_ticks_msec() - _launch_at))
 
 
