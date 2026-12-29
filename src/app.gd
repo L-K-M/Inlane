@@ -223,6 +223,13 @@ func _draw() -> void:
 	Look.line(self, Look.SEMIBOLD, "opens Cabinet" if can_play else "leaves Inlane", Vector2(Console.MARGIN + Look.key_width("EXIT") + 12, y), 38, Look.letters)
 
 
+## The print follows the hour: the apron of the wall, of a table, of the menu, and of the screen
+## that says that no table can be shown, which this control paints itself.
+func reprint() -> void:
+	for part: Control in [self, console, leaving, sheet]:
+		part.queue_redraw()
+
+
 ## Shows another arrangement and keeps the same table lit where it exists.
 func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 	_clear_find()

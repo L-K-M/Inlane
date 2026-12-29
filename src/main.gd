@@ -272,8 +272,7 @@ func _read_clock() -> void:
 		return
 	_night = night
 	Look.set_night(night)
-	for part: Control in [app.console, app.leaving, app.sheet]:
-		part.queue_redraw()
+	app.reprint()
 	glass.refresh()
 
 
