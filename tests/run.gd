@@ -81,6 +81,7 @@ func _run() -> void:
 	await _shooting()
 	await _sounding()
 	await _resume()
+	_retry()
 	_broken()
 	_remove(folder)
 	print("%d checks, %d failures" % [checks, failures])
@@ -1610,6 +1611,51 @@ func _resume() -> void:
 	art.free()
 
 
+## Start on the empty screen reads the lists again.
+func _retry() -> void:
+	_write("retry/Config/PinballX.ini", "[VisualPinball]\nEnabled=True\n")
+	_write("retry/Databases/Visual Pinball/Visual Pinball.xml", "<menu></menu>")
+	var library := Library.new()
+	library.open(folder.path_join("retry"), "")
+	check(library.games.is_empty() and not library.problem.is_empty(), "no tables, a reason")
+	var art := Art.new()
+	art.folder = folder.path_join("retry-pictures")
+	root.add_child(art)
+	var app := App.new()
+	app.library = library
+	app.art = art
+	app.store = Store.new(folder.path_join("retry.cfg"))
+	var lit: Array = []
+	app.lit.connect(func(game): lit.append(game))
+	root.add_child(app)
+	await process_frame
+	check(not app.problem.is_empty() and not app.wall.visible and not app.console.visible, "the empty screen")
+	same(lit, [null], "the backglass is told there is nothing")
+	app.load_library()
+	same([app.problem, app._loaded], [library.problem, library.revision], "loading the same revision again changes nothing")
+	# Now tables are switched on.
+	_write("retry/Databases/Visual Pinball/Visual Pinball.xml", "<menu>"
+		+ _entry("taf", "The Addams Family (Midway 1992)", "Midway", "1992")
+		+ _entry("bk", "Black Knight (Williams 1980)", "Williams", "1980")
+		+ _entry("tz", "Twilight Zone (Williams 1993)", "Williams", "1993") + "</menu>")
+	library.open(folder.path_join("retry"), "")
+	same(library.games.size(), 3, "the new list has the tables")
+	app.load_library()
+	same([app.problem, app.wall.visible, app.wall.current().title], ["", true, "Black Knight"], "the wall is back after the retry")
+	check(app.sheet.peers.size() == 3 and app.console.views.size() == 5, "peers and orders were rebuilt")
+	app.load_library()
+	same(app._loaded, library.revision, "and not applied twice")
+	# And off again.
+	_write("retry/Databases/Visual Pinball/Visual Pinball.xml", "<menu></menu>")
+	library.open(folder.path_join("retry"), "")
+	app.load_library()
+	check(not app.problem.is_empty() and not app.wall.visible, "an empty reload returns to the empty screen")
+	same(lit[-1], null, "the backglass is cleared again")
+	app.free()
+	root.remove_child(art)
+	art.free()
+
+
 ## The plunger picks a table: a favourite, one that was played before, or a new one.
 func _shooting() -> void:
 	var art := Art.new()
@@ -2315,6 +2361,12 @@ func _late_glass() -> void:
 	glass.clock = "2319"
 	glass._process(0.2)
 	same(Array(glass._digits()), [2, 3, 1, 9], "minute rolls at idle")
+	glass.show_table(null)
+	glass._process(0.6)
+	same(glass._game, null, "an empty selection clears the glass")
+	glass.show_table(null)
+	glass._process(0.6)
+	same(glass._game, null, "and again while nothing is pending")
 	glass.free()
 	art.free()
 
