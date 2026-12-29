@@ -237,13 +237,21 @@ func _draw() -> void:
 	Look.block(self, Look.MEDIUM, remedy, Rect2(60, 960, 960, 200), 56, 36, 3, Look.QUIET)
 	Look.apron(self, Rect2(0, SIZE.y - CONSOLE, SIZE.x, CONSOLE), Console.DIP)
 	var y := SIZE.y - CONSOLE + Console.TITLE_Y
+	for command in empty_commands():
+		Look.key(self, command.key, Vector2(command.x, y))
+		Look.line(self, Look.SEMIBOLD, command.does, Vector2(command.x + Look.key_width(command.key) + 12, y), 38, Look.letters)
+
+
+## What the apron of the empty screen offers, and where each command begins and how wide it is.
+## Screen readers get the same places.
+func empty_commands() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
 	var x := Console.MARGIN
-	Look.key(self, "START", Vector2(x, y))
-	x += Look.key_width("START") + 12
-	Look.line(self, Look.SEMIBOLD, "tries again", Vector2(x, y), 38, Look.letters)
-	x += Look.width(Look.SEMIBOLD, "tries again", 38) + 48
-	Look.key(self, "EXIT", Vector2(x, y))
-	Look.line(self, Look.SEMIBOLD, "opens Cabinet" if can_play else "leaves Inlane", Vector2(x + Look.key_width("EXIT") + 12, y), 38, Look.letters)
+	for command in [["START", "tries again"], ["EXIT", "opens Cabinet" if can_play else "leaves Inlane"]]:
+		var span := Look.key_width(command[0]) + 12 + Look.width(Look.SEMIBOLD, command[1], 38)
+		list.append({"key": command[0], "does": command[1], "x": x, "width": span})
+		x += span + 48
+	return list
 
 
 ## The print follows the hour: the apron of the wall, of a table, of the menu, and of the screen

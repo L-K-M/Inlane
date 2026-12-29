@@ -138,8 +138,9 @@ func sync() -> void:
 				list.append({"id": 1, "label": "Exit", "box": Rect2(60, 1680, 960, 200), "enabled": true})
 			else:
 				var row: float = App.SIZE.y - App.CONSOLE + Console.TITLE_Y
-				list.append({"id": 0, "label": "Start tries again", "box": Rect2(Console.MARGIN - 8, row - 30, 440, 70), "enabled": true})
-				list.append({"id": 1, "label": "Exit", "box": Rect2(580, row - 30, 460, 70), "enabled": true})
+				var commands := app.empty_commands()
+				for at in commands.size():
+					list.append({"id": at, "label": ["Start tries again", "Exit"][at], "box": Rect2(commands[at].x - 8, row - 35, commands[at].width + 16, 70), "enabled": true})
 		"pull":
 			single = "Cancel"
 			var names := app.console.shots

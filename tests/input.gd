@@ -8,9 +8,11 @@ const Access := preload("res://src/access.gd")
 const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
 const Ball := preload("res://src/ball.gd")
+const Console := preload("res://src/console.gd")
 const Game := preload("res://src/game.gd")
 const Glass := preload("res://src/glass.gd")
 const Library := preload("res://src/library.gd")
+const Look := preload("res://src/look.gd")
 const Main := preload("res://src/main.gd")
 const Media := preload("res://src/media.gd")
 const Notes := preload("res://src/notes.gd")
@@ -610,6 +612,11 @@ func _empty(pinballx: String) -> void:
 		if access.buttons.size() == 2:
 			var boxes := access.buttons.map(func(button): return button.get_rect())
 			check(not boxes[0].intersects(boxes[1]), "each at its own place at " + size)
+			if not large:
+				for i in 2:
+					var command: Dictionary = app.empty_commands()[i]
+					var middle := Vector2(command.x + Look.key_width(command.key) / 2, App.SIZE.y - App.CONSOLE + Console.TITLE_Y)
+					check(boxes[i].has_point(app.get_global_transform_with_canvas() * middle), "and over the %s that is drawn" % command.key)
 			access.buttons[1].pressed.emit()
 			same([app.leaving.visible, main.library.revision], [true, revision], "its Exit opens Cabinet at " + size)
 		tap(KEY_1)
