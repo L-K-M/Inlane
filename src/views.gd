@@ -77,8 +77,8 @@ static func _section(name: String, games: Array) -> Dictionary:
 
 static func _played(games: Array) -> Array:
 	var played := games.filter(func(game): return game.last_played > 0)
-	played.sort_custom(func(a, b): return a.last_played > b.last_played)
-	return played
+	# Keep library order when several tables have the same play time.
+	return _in_order(played, func(game): return -game.last_played)
 
 
 ## Video games only. The ones played last come first and are in their place in the alphabet too.
