@@ -794,7 +794,12 @@ func _tilt(direction: int, pressed: bool) -> void:
 
 ## The trackball moves in all directions, the spinner from table to table like a held flipper.
 func _turn(by: Vector2) -> void:
-	if by == Vector2.ZERO or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	_rolled(by, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+
+
+## The same, with the pointer's state said here, so that it can be tried without a pointer.
+func _rolled(by: Vector2, captured: bool) -> void:
+	if by == Vector2.ZERO or not captured:
 		return
 	var now := Time.get_ticks_msec()
 	if now - _rolled_at > ROLL_REST * 1000:
