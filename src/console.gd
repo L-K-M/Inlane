@@ -150,6 +150,10 @@ func _draw_table() -> void:
 		var y: float = TITLE_Y if title.rows.size() == 1 else 74.0 + 48 * i
 		Look.line(self, Look.SEMIBOLD if scanning else Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
 	if title.rows.size() > 1:
+		# A wrapped title takes the facts row, but the preparation note still
+		# fits right-aligned beside the second row.
+		if note:
+			Look.line(self, Look.MEDIUM, note, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
 		return
 	if note:
 		Look.line(self, Look.MEDIUM, note, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
