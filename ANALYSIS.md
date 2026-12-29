@@ -30,6 +30,39 @@ earlier reviews. Their timings describe the versions tested at the time.
 - The first Start during an idle transition keeps the displayed table. The next Start
   plays it. Other controls dismiss the show. The sleep setting also covers an empty library.
 
+## Proposals from 29 December 2026
+
+These pull requests were open against `1621a37` when reviewed. Check the current code and
+the [open proposals](https://github.com/L-K-M/Inlane/pulls) before starting another implementation. The priorities below still apply.
+
+- **Cabinet input.** Try #70 with the focus and pull tests from #72 and #81. While
+  holding Launch, pull the plunger and ease it back. The ball should stay put. Repeat
+  with a quick release and expect exactly one shot at the selected plate. Aim and
+  release speed should decide the shot. Check #77 with no playable target and consider
+  briefly showing the reason on the apron. #92 exercises routing with a fake runner.
+  Combine #76's keypad bindings and documentation with #91's Exit test.
+- **Recovery.** #78 lets Start retry an empty library. Check that opening Cabinet still
+  takes precedence, that the restored list includes owner notes and that #84 repaints
+  the empty view at night. #88 stages a save and protects the previous generation.
+  Reproduce a failed recovery by blocking the damaged-file destination in a fixture.
+  The next write must fail and leave the good backup or pending save intact. Verify
+  the result on Windows and check that deliberate deletion stays effective.
+- **Pictures and titles.** See #83 for private extraction folders, #87 for repair,
+  #79 for alternate file names, #63 for maker aliases and #73 for year-only titles.
+  #89 covers a bracket at the start of a line inside a quoted note. Also check that
+  the next valid section survives an unmatched quote and quotes inside comments.
+  An entire section inside a multiline value is ambiguous. Check that case before
+  combining #89 with edition-specific notes.
+- **Reading the display.** Use #86's large-print measurements with #85's check for
+  space beside both arrows. Compare #69 with the existing two-section view using
+  both Tilt buttons. Check #74 with a long wrapped title and progress beside it at
+  both text sizes. #62 and #90 address the same reel boundary.
+- **Repeated work.** Measure a cold catalogue and a second pass with #64's width
+  eviction, #68's history, date and duration caches, #71's ID lookups, #80's title
+  layouts and #82's clock and reels. Invalidate both indexes and layouts on a wall
+  refill. Try duplicate IDs, library replacement before the first redraw, fractional
+  tile widths and a clock jump by an hour that leaves the minute unchanged.
+
 ## Highest-priority next work
 
 1. Measure launch priority with cold videos and confirm a single resume.
@@ -121,10 +154,11 @@ textures, see above. Compare sharpness, first-run time, disk space and memory at
 
 ### Look at pictures without copying them at full size
 
-Low impact, trivial. `Prepare` calls `Pictures.is_blank(_flat(image))`, which flattens and
-duplicates the full-size picture only to shrink it to 48 × 48. With several workers and 4K
-sources that is a spike of hundreds of megabytes. Shrink first, then flatten. The answers for
-transparent logos and for the few dots of arcade screens must not change.
+`Prepare` flattens a full-size image before testing a 48 × 48 sample. Measure peak memory
+with concurrent 4K sources. A smaller intermediate image must preserve compositing onto
+black before averaging. Shrinking straight colour channels first lets transparent white
+pixels brighten an otherwise black picture. #67 tests both this case and partly
+transparent light pixels through the real preparation path. Keep sparse arcade dots visible.
 
 ### Measure backglass layout work during warm-up
 
@@ -211,6 +245,11 @@ Ambiguous old favourites stay in the file until they can be assigned safely. Che
 collections for titles that differ only by an article, and for a changed maker on a later
 import. Preserve intentional Bally, Midway and Williams matches.
 
+Exercise an unknown maker with a 1995 table named Solo, then add and remove two lists
+giving the same title and year different makers. Record the ID after each scan. Check that
+a favourite and history follow the same machine without moving to a namesake. For #79 also
+test two editions whose media names reduce to the same Windows spelling.
+
 ### Keep damaged local data recoverable
 
 PR #18 validates current files, but the profile still has no user-facing recovery view. Add
@@ -218,12 +257,12 @@ an owner diagnostics page that lists malformed history, favourites, notes and pi
 indexes, explains which file was preserved, and offers safe retry or open-folder actions.
 Never delete a damaged file automatically or expose private paths in public captures.
 
-### Do not read a year-only parenthetical as maker and year
+### Preserve year-only metadata
 
-`Titles.read` matches `"Blade Runner (2049)"` with an empty maker and year 2049, stripping the
-parenthetical from the title. Require a maker group with at least one letter before treating
-a parenthetical as `(maker year)`, and add tests for year-only parentheses and titles such as
-"Blind Date (1985)" with and without a listed year.
+`Titles.read` takes the year from “Blind Date (1985)” even without a maker. Removing
+that distinction can combine machines that share a title. #73 covers the current rule
+with and without a listed year. If a year is part of the actual title, verify the
+specific entry against its catalogue before changing the general parser.
 
 ### Match maker corrections case-insensitively
 
@@ -260,17 +299,19 @@ can contain `?`, `*`, `"`, `<`, `>`, `|`, which Windows file names cannot. Try a
 variant (invalid characters replaced consistently) alongside the cleaned title, without
 changing the existing match order.
 
-### Guard an empty backglass selection
+### Keep repeated clears on schedule
 
-`Glass.show_table(null)` returns early when `_next` is already null, leaving an old `_game`
-on screen if the app ever emits `lit(null)` with no pending table. Guard the early return
-with a non-null check; library reload paths should clear the glass explicitly.
+When `_next` is already null, a clear may still be counting down. Repeated null
+notifications must leave the deadline alone. #65 checks this case and ordinary table
+changes. Keep the same coverage when combining the empty-library retry and reel tests.
 
-### Clean ffmpeg temp frames after a crash
+### Isolate temporary film frames
 
-`Prepare._frame` and `_busiest_frame` leave `frame%d.png` and `look%d-*.jpg` behind if the
-process ends mid-job. Remove those known temporary names at the start of `plan()` and never
-touch other files in the picture folder.
+A shared `--pictures` folder may already contain `frame0.png` or `look0-01.jpg`.
+A file name alone cannot establish ownership. Use a temporary directory per extraction
+as in #83. Run two extractions with the same worker number and compare destinations.
+Preserve #66's sentinel files on both online and offline scans. Verify cleanup after
+failure and after success without sweeping loose files from the shared folder.
 
 ### Close the hole in safe writes
 
@@ -290,6 +331,19 @@ decodes. A truncated JPEG or WebP — an interrupted write or a failing disk —
 complete while `Art` marks it missing at runtime forever. Invalidate the index entry once
 when decoding fails and schedule a rebuild, with a permanent-failure marker so a corrupt
 source cannot rebuild in a loop.
+
+For #87, report a failed read without unlinking anything. Recheck the file before
+rebuilding because a different worker may have replaced it. Preserve the last good
+picture when the source cannot be read. Test a short-lived file lock separately from
+persistent damage, and check whether a stale picture can still be shown when a genuine
+blank replaces it. Count attempts across restarts.
+
+### Choose video frames by system
+
+`Prepare._frame` tests for a literal `MAME/` in the path. Pass the system classification
+from the media scan and compare MAME, Mame, Arcade and AdvanceMAME with a pinball control.
+Time the current 14 samples at three-second intervals against seeking. Compare visible
+action in the chosen frames and time to Start before changing the preparation recipe.
 
 ### Cancel the idle changeover on any real input
 
@@ -345,6 +399,12 @@ prototype an explicit keyboard-only search mode rather than weakening the cabine
 binding. Keep immediate Shift flippers, Tilt,
 arrows, Tab and Backspace working in their usual contexts. Test repeated initials, a missing
 letter, no match, timeout, cancel, focus loss and both Shift settings.
+
+A headless Godot 4.7.2 sample on a shared Mac took up to 73 ms for a missed search over
+5,000 tables, up to 16 ms for a hit and up to 5 ms at 416 tables. Repeat on the cabinet.
+Try computing `Titles.key()` once per title on catalogue load. Compare misses, partial
+matches, accented letters and an order change. If the numbers justify it, profile the
+per-character normalisation and the cost of building a per-view prefix index.
 
 ### Find a title with a few flipper taps
 
@@ -464,6 +524,13 @@ flipper line in the large sizes and keep the picture as it is.
 The Windows export embeds the icon and version resources from #23 and #27.
 Check the result in the taskbar and Alt+Tab on the cabinet.
 
+### Check the large-print frame and crowded corners
+
+Compare the current square around a 2:3 picture with a portrait outline that follows
+the playfield. Keep the amber focus visible on missing art. Render a favourite with a
+note, a long alarm and a two-line title at both sizes. Check the note marker against
+the star, the order underline against its text and the top edge when the alarm rises.
+
 ### Mark videogames while scanning
 
 Low impact, small effort. An arcade entry differs from a table only in the apron sentence and
@@ -524,9 +591,10 @@ note in the section strip or beside the START plate when the facts row is suppre
 
 ### Keep one digit on a turning drum
 
-Low impact, trivial. In `Glass._draw_reel` both digit candidates fail the strict half-height
-test at exactly half a reel step, so a drum can be blank for a frame in the middle of a turn.
-Use `<=` so the half-step shows both digits half-way, and cover the boundary in a unit test.
+A strict half-height test leaves a blank drum at exactly half a step. Including both
+edges draws two overlapping digits. Choose one digit at the tie. #90 switches to the
+incoming digit there, while #62 waits until just after it. Test 0, just below half,
+exactly half and just above, including 9 to 0.
 
 ### Decide where Exit goes from the power question
 
@@ -670,6 +738,17 @@ Low effort, exploratory; keep each quiet and driven by real data:
 - **First-guest lesson:** once after boot, sequence the Tilt, Launch and Start hints with lamp
   emphasis, then stop forever. Never teach on every attract cycle.
 
+- **Undo an order change.** Offer a short Exit route back to the previous order
+  and table after a Launch tap. Clear it on the next action and check related jumps.
+- **House card.** Try an optional cabinet name and one owner-written sentence on
+  the idle glass. Test empty settings, long names and screen-reader output.
+- **Skill shot.** Try a quiet cue over the three targets and a spring sound on
+  release. Retain the same aim and release timing. Respect quiet hours. Compare a
+  warning before Tilt with the current feedback under both flash and motion settings.
+- **Progress and history.** Try counting prepared tables on the backglass reels
+  from the first job. Compare a recent visit described as “yesterday” with its date
+  using a fixed clock. Try counts of favourites or unplayed games in section headings.
+
 ## Build, release and documentation
 
 ### Keep every change checked
@@ -678,13 +757,12 @@ The combined workflow runs script checks, fixture preparation, the headless suit
 and both Windows compilations on GitHub. The remaining work is to automate the tests
 that need a display.
 
-### Publish the Windows build on a tag
+### Check the tagged Windows release
 
-Medium impact, medium effort. The README sends owners to build on a Mac. Once a workflow is on
-`main`, add a tag workflow (`v*`) that installs the export templates and mingw, runs
-`tools/build.sh`, and attaches `Inlane-vX.Y.Z-windows-x64.zip` with the runner, ffmpeg and its
-licence, and the font licence inside. Gate publication on the suites, and keep the version in
-`project.godot` as its single source.
+`.github/workflows/release.yml` already checks the tag against `project.godot` and
+publishes a verified package. On the next ordinary release check the downloaded archive,
+licences, checksums and version on Windows. Compare the pinned action versions in this
+workflow with `checks.yml` before updating either.
 
 ### Mark the first design document as historical
 
@@ -696,6 +774,11 @@ motion tables.
 
 Trivial. `tests/shots.gd` aborts on an `after:` action before a table is open (`sheet.game` is
 null). A guard, or a clear message, would make the script easier to use.
+
+Use a different temporary directory per invocation in `tests/shots.gd`, `flash.gd` and
+`windows.gd`. All three currently write test settings under `user://`. Interrupt one
+run and make sure a second run sees no leftovers. Refresh the Details capture after
+verifying the selected table in a real window.
 
 ## Tests and tools
 
@@ -711,6 +794,16 @@ null). A guard, or a clear message, would make the script easier to use.
 - **Review the runner once more.** `native/runner.cpp` ends processes and can shut the PC down. The
   helper model timed out on it, and one reading by the author of this list found nothing
   certain. Its behaviour can only be tested on a Windows PC.
+
+- Run the windowed key suite on a virtual display and compare its event delivery with
+  the headless routing tests. Check real devices separately.
+- Make the headless harness flag Unicode parsing errors in source even when Godot exits
+  successfully. Keep expected malformed-input diagnostics local to their fixtures.
+- Point `docs/how-it-works.md` at the suites discovered by `tests/headless.sh`. #93
+  separately marks the historical design.
+- In Display, explain a disabled idle timer without requiring guests to understand
+  the `after` setting. Check the Exit delay following a failed launch separately from
+  a normal game ending.
 
 ## Deferred or retired ideas
 
