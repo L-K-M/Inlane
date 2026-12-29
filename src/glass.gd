@@ -71,7 +71,7 @@ func show_table(game: Game) -> void:
 
 
 func _show(game: Game) -> void:
-	if game == _next and game != null:
+	if game == _next:
 		return
 	_next = game
 	_wait = PAUSE

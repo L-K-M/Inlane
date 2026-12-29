@@ -2315,6 +2315,26 @@ func _late_glass() -> void:
 	glass.clock = "2319"
 	glass._process(0.2)
 	same(Array(glass._digits()), [2, 3, 1, 9], "minute rolls at idle")
+	# Regression: repeated null notifications must not postpone the clear.
+	# Set up _game nonnull and _next null, then hammer show_table(null).
+	glass.show_table(a)
+	glass.settle()
+	same(glass._game, a, "game is on screen")
+	glass.show_table(null)
+	glass._process(0.1)
+	same([glass._game, glass._next], [a, null], "null is pending, game still shown")
+	for i in 3:
+		glass.show_table(null)
+		glass._process(0.1)
+	same(glass._game, a, "repeated nulls within DEADLINE keep the game")
+	glass._process(0.1)
+	same(glass._game, null, "repeated nulls past DEADLINE clear the glass")
+	# Ordinary debounce still works: a real game change follows the usual path.
+	glass.show_table(b)
+	glass._process(0.1)
+	same(glass._game, null, "a new game waits for its own debounce")
+	glass._process(0.4)
+	same(glass._game, b, "the new game appears after the deadline")
 	glass.free()
 	art.free()
 
