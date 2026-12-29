@@ -492,6 +492,9 @@ func _plunge(what: int) -> void:
 		return
 	match what:
 		Plunger.PULL:
+			# The physical plunger took over; clear any held Launch so it
+			# cannot reappear after the plunger is released or eased.
+			_forget_launch()
 			app.pull(_plunger.pull)
 		Plunger.SHOT:
 			app.shoot(_plunger.held)
