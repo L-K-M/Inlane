@@ -5,6 +5,7 @@ const Art := preload("res://src/art.gd")
 const Game := preload("res://src/game.gd")
 const Look := preload("res://src/look.gd")
 const Prepare := preload("res://src/prepare.gd")
+const Wall := preload("res://src/wall.gd")
 const KINDS := ["tile", "mark", "detail"]
 var checks := 0
 var failures := 0
@@ -68,6 +69,21 @@ func _run() -> void:
 		other.maker = maker
 		inks[Art.ink(other)] = true
 	_same(inks.size() >= 5, true, "makers side by side differ")
+	# A title on a tile without a picture is shaped once, not on every scroll frame.
+	var wall := Wall.new()
+	root.add_child(wall)
+	wall._draw_title("A Very Long Table Name That Wraps", Rect2(0, 0, 228, 152), 1.0, false)
+	wall._draw_title("A Very Long Table Name That Wraps", Rect2(0, 0, 228, 152), 1.0, false)
+	_same(wall._paragraphs.size(), 1, "a repeated title reuses its paragraph")
+	wall._draw_title("A Very Long Table Name That Wraps", Rect2(0, 0, 228, 152), 0.8, false)
+	_same(wall._paragraphs.size(), 2, "another size shapes it again")
+	wall._draw_title("Another Title", Rect2(0, 0, 228, 152), 1.0, false)
+	_same(wall._paragraphs.size(), 3, "another title shapes its own")
+	wall._draw_title("Another Title", Rect2(0, 0, 228, 152), 1.0, true)
+	_same(wall._paragraphs.size(), 3, "the same title at the foot reuses it too")
+	wall.fill([], false, false)
+	_same(wall._paragraphs.size(), 0, "a new wall forgets the old paragraphs")
+	wall.queue_free()
 	art.queue_free()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
