@@ -62,6 +62,7 @@ func _run() -> void:
 	_turning()
 	_pictures()
 	_preparing()
+	_film_scratch()
 	_many_stand_ins()
 	await _other_pictures()
 	_launching()
@@ -754,8 +755,18 @@ func _preparing() -> void:
 	for file in personal:
 		_write("pictures/" + file, "keep me")
 	_write("pictures/notes.txt", "not ours")
+	var legacy := ["frame0.png", "frame3.png", "look0-01.jpg", "look3-14.jpg"]
+	for file in legacy:
+		_write("pictures/" + file, "not ours")
+	var near := ["frame4.png", "look0-00.jpg", "look0-15.jpg", "look0-01.png"]
+	for file in near:
+		_write("pictures/" + file, "not ours")
 	same(prepare.plan(library.games), 5, "pictures to prepare")
 	check(not FileAccess.file_exists(target.path_join("0123456789abcdef.mark.webp")), "pictures of unknown tables go")
+	for file in legacy:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "legacy scratch-looking file %s stays" % file)
+	for file in near:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "similar file %s stays" % file)
 	check(FileAccess.file_exists(target.path_join("notes.txt")), "other files stay")
 	for file in personal:
 		same(FileAccess.get_file_as_string(target.path_join(file)), "keep me", "unrelated picture survives cleanup")
@@ -771,6 +782,8 @@ func _preparing() -> void:
 	same(Image.load_from_file(base + ".tile.jpg").get_size(), Pictures.TILE, "tile written")
 	var again := Prepare.new(target, Media.new(folder, library.titles))
 	same(again.plan(library.games), 0, "nothing to do the second time")
+	for file in legacy:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "with no film work %s still stays" % file)
 	DirAccess.remove_absolute(base + ".tile.jpg")
 	same(again.plan(library.games), 1, "a lost thumbnail is prepared again")
 	again.start()
@@ -794,6 +807,8 @@ func _preparing() -> void:
 	same(_fingerprint(), before, "PinballX's files are untouched")
 	var offline := Prepare.new(target, Media.new(folder.path_join("offline"), library.titles))
 	same(offline.plan(library.games), 0, "offline media schedules no preparation")
+	for file in legacy:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "offline scan keeps loose file %s" % file)
 	check(FileAccess.file_exists(base + ".tile.jpg"), "offline media keeps prepared artwork")
 	check(offline._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table") == "ready", "offline media keeps the cache index")
 	_pausing(library)
@@ -826,6 +841,57 @@ func _preparing() -> void:
 	check(not slow.is_running(), "finished worker is released")
 	var left := busy._jobs.size() - busy._done
 	same(Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles)).plan(library.games), left, "the index keeps what was finished: %d of %d left" % [left, work])
+
+
+
+## Two live instances must not share scratch names in a shared picture folder.
+func _film_scratch() -> void:
+	var library := _open()
+	var image := Image.create_empty(16, 16, false, Image.FORMAT_RGB8)
+	image.fill(Color.RED)
+	var tool_folder := folder.path_join("tool's folder")
+	_write_bytes("tool's folder/film-frame.png", image.save_png_to_buffer())
+	_write("first.mp4", "first film")
+	_write("second.mp4", "second film")
+	var log_path := tool_folder.path_join("film-targets.log")
+	var script := "#!/bin/sh\nhere=$(dirname \"$0\")\nlast=\nfor argument in \"$@\"; do\n\tlast=\"$argument\"\ndone\nprintf '%s\\n' \"$last\" >> \"$here/film-targets.log\"\ncp \"$here/film-frame.png\" \"$last\"\nsleep 0.2\n"
+	_write("tool's folder/copy-frame.sh", script)
+	FileAccess.set_unix_permissions(tool_folder.path_join("copy-frame.sh"), 448)
+	var shared := folder.path_join("shared-pictures")
+	for file in ["frame0.png", "look0-01.jpg"]:
+		_write("shared-pictures/" + file, "not ours")
+	var media := Media.new(folder, library.titles)
+	var first := Prepare.new(shared, media)
+	var second := Prepare.new(shared, media)
+	first.film_tool = tool_folder.path_join("copy-frame.sh")
+	second.film_tool = first.film_tool
+	var done := {}
+	var lock := Mutex.new()
+	var one := WorkerThreadPool.add_task(func():
+		var picture := first._frame(folder.path_join("first.mp4"))
+		lock.lock()
+		done["one"] = picture != null
+		lock.unlock()
+	)
+	var two := WorkerThreadPool.add_task(func():
+		var picture := second._frame(folder.path_join("second.mp4"))
+		lock.lock()
+		done["two"] = picture != null
+		lock.unlock()
+	)
+	while not (WorkerThreadPool.is_task_completed(one) and WorkerThreadPool.is_task_completed(two)):
+		OS.delay_msec(5)
+	WorkerThreadPool.wait_for_task_completion(one)
+	WorkerThreadPool.wait_for_task_completion(two)
+	same(done, {"one": true, "two": true}, "both live instances keep their film frame")
+	var lines := FileAccess.get_file_as_string(log_path).strip_edges().split("\n", false)
+	same(lines.size(), 2, "each live instance ran once")
+	if lines.size() == 2:
+		check(lines[0] != lines[1], "their scratch paths do not collide")
+		for line in lines:
+			check("inlane-frame" in line and not line.begins_with(shared), "scratch stays private: " + line)
+	for file in ["frame0.png", "look0-01.jpg"]:
+		same(FileAccess.get_file_as_string(shared.path_join(file)), "not ours", "loose shared file stays after live film work")
 
 
 func _many_stand_ins() -> void:
