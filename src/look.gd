@@ -171,8 +171,11 @@ static func plate(on: CanvasItem, box: Rect2, color: Color, radius := 6, edge :=
 ## Cache of measured string widths, keyed by font, text and size. Fonts never
 ## change at runtime, so entries stay valid for the lifetime of the program.
 ## Capped so that one-off intermediate strings from wrapped() and clipped()
-## cannot grow it without bound.
+## cannot grow it without bound. At capacity the oldest quarter is evicted
+## rather than clearing all, so a full cache costs a fraction of a frame
+## instead of a frame that re-measures every visible string.
 const WIDTH_CACHE_MAX := 65536
+const WIDTH_CACHE_EVICT := 4
 static var _widths := {}
 
 
@@ -182,7 +185,8 @@ static func width(font: Font, text: String, size: int) -> float:
 		return _widths[key]
 	var result := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	if _widths.size() >= WIDTH_CACHE_MAX:
-		_widths.clear()
+		for oldest in _widths.keys().slice(0, WIDTH_CACHE_MAX / WIDTH_CACHE_EVICT):
+			_widths.erase(oldest)
 	_widths[key] = result
 	return result
 

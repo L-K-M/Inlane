@@ -507,6 +507,17 @@ func _pictures() -> void:
 	check(cut.get_width() == 192 and absi(cut.get_height() - 96) <= 4, "black bars: %s" % cut.get_size())
 	same(Look.number(8000000), "8,000,000", "large number")
 	same(Look.number(12), "12", "small number")
+	# The width cache evicts the oldest quarter at capacity instead of clearing all.
+	Look._widths.clear()
+	for i in Look.WIDTH_CACHE_MAX:
+		Look.width(Look.SEMIBOLD, "cache-fill-%d" % i, 32)
+	check(Look._widths.size() == Look.WIDTH_CACHE_MAX, "width cache fills to capacity")
+	var recent_key := "%d:32:cache-fill-%d" % [Look.SEMIBOLD.get_instance_id(), Look.WIDTH_CACHE_MAX - 1]
+	Look.width(Look.SEMIBOLD, "cache-fill-overflow", 32)
+	check(Look._widths.size() <= Look.WIDTH_CACHE_MAX, "width cache stays bounded after eviction")
+	check(Look._widths.size() >= Look.WIDTH_CACHE_MAX - Look.WIDTH_CACHE_MAX / Look.WIDTH_CACHE_EVICT, "width cache evicts only the oldest quarter")
+	check(recent_key in Look._widths, "recent entry survives eviction")
+	Look._widths.clear()
 	same(Glass._joined(PackedStringArray(["A", "B", "C"])), "A, B and C", "list of names")
 	_brightness()
 	_programs_fit()
