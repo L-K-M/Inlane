@@ -350,7 +350,7 @@ func _draw_reel(box: Rect2, at: float) -> void:
 		var part := fposmod(at, 1.0)
 		for step in [0, 1]:
 			var shift: float = (step - part) * box.size.y
-			if absf(shift) < box.size.y * 0.5 or part == 0.0 and step == 0:
+			if absf(shift) <= box.size.y * 0.5 or part == 0.0 and step == 0:
 				var digit := str(posmod(floori(at) + step, 10))
 				Look.line(self, Look.lamp(), digit, Vector2(box.position.x, box.get_center().y + 8 + shift * 0.42), 178, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	var half := Vector2(box.size.x, box.size.y / 2)
