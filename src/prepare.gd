@@ -62,7 +62,6 @@ func has(game: Game, kind: String) -> bool:
 
 ## Compares the artwork with what is there already. Returns the work left.
 func plan(games: Array[Game]) -> int:
-	_clear_interrupted()
 	var online := _media.scan(games)
 	_jobs.clear()
 	_next = 0
@@ -105,7 +104,7 @@ func _missing_output(key: String, kind: String) -> bool:
 func start() -> void:
 	_stop = false
 	for i in mini(WORKERS, _jobs.size()):
-		_tasks.append(WorkerThreadPool.add_task(_work.bind(i), false, "Pictures"))
+		_tasks.append(WorkerThreadPool.add_task(_work, false, "Pictures"))
 
 
 func is_running() -> bool:
@@ -160,7 +159,7 @@ func save() -> void:
 		DirAccess.rename_absolute(path + ".new", path)
 
 
-func _work(worker: int) -> void:
+func _work() -> void:
 	while true:
 		_lock.lock()
 		var at := _next
@@ -171,7 +170,7 @@ func _work(worker: int) -> void:
 		if over:
 			return
 		var job := _jobs[at]
-		var result := _make(job, worker)
+		var result := _make(job)
 		_lock.lock()
 		if result == "write_error":
 			# A full drive or a locked file can recover without a new source.
@@ -185,10 +184,10 @@ func _work(worker: int) -> void:
 		_lock.unlock()
 
 
-func _make(job: Dictionary, worker: int) -> String:
+func _make(job: Dictionary) -> String:
 	var image: Image
 	if Media.is_film(job.source):
-		image = _frame(job.source, worker)
+		image = _frame(job.source)
 	elif job.source.get_extension().to_lower() == "iso":
 		image = Embedded.psp(job.source, job.kind)
 	elif job.source.get_extension().to_lower() == "directb2s":
@@ -238,17 +237,6 @@ static func _write(image: Image, path: String, quality: float) -> bool:
 	return false
 
 
-## If the program ended in the middle of a film, its exact scratch files go away.
-func _clear_interrupted() -> void:
-	var ours := {}
-	for worker in range(WORKERS):
-		ours["frame%d.png" % worker] = true
-		for frame in range(1, 15):
-			ours["look%d-%02d.jpg" % [worker, frame]] = true
-	for file in DirAccess.get_files_at(folder):
-		if file in ours:
-			DirAccess.remove_absolute(folder.path_join(file))
-
 
 ## A table that left the lists takes its pictures along.
 func _clear_strangers(games: Array[Game]) -> void:
@@ -289,33 +277,37 @@ static func _flat(image: Image) -> Image:
 
 
 ## Takes the most typical picture of a video, which skips titles and close-ups.
-func _frame(source: String, worker: int) -> Image:
+func _frame(source: String) -> Image:
 	if film_tool.is_empty():
 		return null
+	var scratch := DirAccess.create_temp("inlane-frame")
+	if scratch == null:
+		return null
+	var scratch_path := scratch.get_current_dir()
+	var image: Image = null
 	if "MAME/" in source:
-		var busy := _busiest_frame(source, worker)
-		if busy:
-			return busy
-	var target := folder.path_join("frame%d.png" % worker)
-	for filter in ["thumbnail=40", "null"]:
-		DirAccess.remove_absolute(target)
-		var arguments := ["-v", "error", "-nostdin", "-y", "-threads", "2"]
-		if filter != "null":
-			arguments.append_array(["-skip_frame", "nokey"])
-		arguments.append_array(["-i", _native(source), "-an", "-vf", filter, "-frames:v", "1", _native(target)])
-		OS.execute(film_tool, arguments)
-		if FileAccess.file_exists(target):
-			var image := Pictures.open(target)
+		image = _busiest_frame(source, scratch_path)
+	if image == null:
+		var target := scratch_path.path_join("frame.png")
+		for filter in ["thumbnail=40", "null"]:
 			DirAccess.remove_absolute(target)
-			if image:
-				return image
-	return null
+			var arguments := ["-v", "error", "-nostdin", "-y", "-threads", "2"]
+			if filter != "null":
+				arguments.append_array(["-skip_frame", "nokey"])
+			arguments.append_array(["-i", _native(source), "-an", "-vf", filter, "-frames:v", "1", _native(target)])
+			OS.execute(film_tool, arguments)
+			if FileAccess.file_exists(target):
+				image = Pictures.open(target)
+				if image:
+					break
+	_remove_scratch(scratch_path)
+	return image
 
 
 ## Arcade games show lists of scores half of the time. The picture with the
 ## most detail is one of the game itself.
-func _busiest_frame(source: String, worker: int) -> Image:
-	var pattern := folder.path_join("look%d-" % worker)
+func _busiest_frame(source: String, scratch: String) -> Image:
+	var pattern := scratch.path_join("look-")
 	OS.execute(film_tool, [
 		"-v", "error", "-nostdin", "-y", "-threads", "2", "-i", _native(source), "-an",
 		"-vf", "fps=1/3", "-frames:v", "14", "-q:v", "4", _native(pattern) + "%02d.jpg",
@@ -327,10 +319,14 @@ func _busiest_frame(source: String, worker: int) -> Image:
 		if FileAccess.file_exists(path) and FileAccess.get_size(path) > most:
 			most = FileAccess.get_size(path)
 			best = path
-	var image: Image = Pictures.open(best) if best else null
-	for i in range(1, 15):
-		DirAccess.remove_absolute(pattern + "%02d.jpg" % i)
-	return image
+	return Pictures.open(best) if best else null
+
+
+## Every film gets a new private directory, so no live instance or user's file can collide with it.
+static func _remove_scratch(path: String) -> void:
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	DirAccess.remove_absolute(path)
 
 
 static func _native(path: String) -> String:
