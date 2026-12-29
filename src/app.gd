@@ -460,15 +460,16 @@ func shoot(at: float) -> void:
 	if _pools.is_empty():
 		pull(0.0)
 		return
-	console.pull = 0.0
-	console.queue_redraw()
 	var pool := _pools[Plunger.zone(at, _pools.size())]
 	var game: Game = pool.pick_random()
 	while not _can_start(game, true):
 		pool.erase(game)
 		if pool.is_empty():
+			pull(0.0)
 			return
 		game = pool.pick_random()
+	console.pull = 0.0
+	console.queue_redraw()
 	_shots.append(game)
 	if _shots.size() > SHOTS:
 		_shots.pop_front()
