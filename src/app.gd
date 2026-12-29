@@ -84,6 +84,9 @@ var view := 0
 var _return := {}
 var _revision := -1
 var _catalogue: Library
+## Games by ID, rebuilt when the library changes, so that _by_id() does not
+## scan the whole catalogue on every related jump or resume.
+var _games_by_id := {}
 var wall := Wall.new()
 var console := Console.new()
 var sheet := Sheet.new()
@@ -256,6 +259,9 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 	if _catalogue != library or _revision != library.revision:
 		sheet.peers = Views.peers(library.games)
 		console.views = Views.offered(library.games)
+		_games_by_id.clear()
+		for game in library.games:
+			_games_by_id[game.id] = game
 		_catalogue = library
 		forget_refusals()
 		_parade.clear()
@@ -740,10 +746,10 @@ func _clear_return() -> void:
 
 
 func _by_id(id: String) -> Game:
-	for candidate in library.games:
-		if candidate.id == id:
-			return candidate
-	return null
+	if _games_by_id.is_empty() and not library.games.is_empty():
+		for game in library.games:
+			_games_by_id[game.id] = game
+	return _games_by_id.get(id, null)
 
 
 ## The table is over, or did not start and there is a reason to show.
