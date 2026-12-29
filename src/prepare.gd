@@ -27,6 +27,7 @@ var film_tool := ""
 var problems := PackedStringArray()
 var _media: Media
 var _index := {}
+var _suspects := {}
 var _jobs: Array[Dictionary] = []
 var _lock := Mutex.new()
 var _next := 0
@@ -54,6 +55,29 @@ static func _text(path: String) -> String:
 
 static func file_id(game: Game) -> String:
 	return game.id.md5_text().left(16)
+
+
+## Exact cache output names only. The folder may be shared with other uses.
+static func output_name(file: String) -> bool:
+	for endings: Array in FILES.values():
+		for ending: String in endings:
+			if file.length() != 16 + ending.length() or not file.ends_with(ending):
+				continue
+			for i in 16:
+				var digit := file.unicode_at(i)
+				if not (digit >= 48 and digit <= 57 or digit >= 97 and digit <= 102):
+					return false
+			return true
+	return false
+
+
+## A cache file that Art could not decode. It is only a hint: planning checks what is there now.
+func suspect(file: String) -> void:
+	if not output_name(file):
+		return
+	_lock.lock()
+	_suspects[file] = true
+	_lock.unlock()
 
 
 func has(game: Game, kind: String) -> bool:
@@ -96,9 +120,34 @@ func _missing_output(key: String, kind: String) -> bool:
 		return false
 	var base := folder.path_join(key.get_slice("/", 0))
 	for ending: String in FILES[kind]:
-		if not FileAccess.file_exists(base + ending) or FileAccess.get_size(base + ending) <= 0:
+		var path := base + ending
+		if not FileAccess.file_exists(path) or FileAccess.get_size(path) <= 0:
+			return true
+		if not _suspected(path.get_file()):
+			continue
+		if _decodable(path):
+			_clear_suspect(path.get_file())
+		else:
 			return true
 	return false
+
+
+func _suspected(file: String) -> bool:
+	_lock.lock()
+	var found := _suspects.has(file)
+	_lock.unlock()
+	return found
+
+
+func _clear_suspect(file: String) -> void:
+	_lock.lock()
+	_suspects.erase(file)
+	_lock.unlock()
+
+
+static func _decodable(path: String) -> bool:
+	var image := Image.load_from_file(path)
+	return image != null and not image.is_empty()
 
 
 func start() -> void:
@@ -195,11 +244,9 @@ func _make(job: Dictionary) -> String:
 	else:
 		image = Pictures.open(job.source)
 	if image == null:
-		_remove(job.key)
 		return "failed"
 	var base := folder.path_join(String(job.key).get_slice("/", 0))
 	if job.kind != "logo" and Pictures.is_blank(_flat(image)):
-		_remove(job.key)
 		return "blank"
 	match job.kind:
 		"table":
@@ -247,13 +294,8 @@ func _clear_strangers(games: Array[Game]) -> void:
 			_index.erase(key)
 	# --pictures may point at a shared folder. Only prune the exact names
 	# produced by file_id and _make, even if the index has been lost.
-	var generated := RegEx.create_from_string("^[0-9a-f]{16}$")
-	var suffixes := PackedStringArray()
-	for endings in FILES.values():
-		suffixes.append_array(endings)
 	for file in DirAccess.get_files_at(folder):
-		var id := file.get_slice(".", 0)
-		if id not in known and generated.search(id) and file.substr(id.length()) in suffixes:
+		if output_name(file) and file.left(16) not in known:
 			DirAccess.remove_absolute(folder.path_join(file))
 
 
