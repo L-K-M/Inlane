@@ -1739,8 +1739,12 @@ func _shooting() -> void:
 		app.shoot(0.2)
 		app.settle()
 		same(app.wall.current(), many[1], "a pool of one has to repeat it")
-	app.sheet.ask = func(_version): return "No."
 	target = app.wall.current()
+	app.pull(0.2)
+	app.sheet.ask = func(_version): return "No."
+	app.shoot(0.2)
+	app.settle()
+	same([app.is_pulled(), app.ball.flying, app.wall.current(), app.wall.dusk], [false, false, target, 1.0], "a shot whose pool has broken puts the light back")
 	app.pull(1.0)
 	check(app.is_pulled() and app.console.shots.is_empty(), "empty pool holds the explanation until release")
 	app.shoot(1.0)
