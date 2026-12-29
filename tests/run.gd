@@ -554,6 +554,26 @@ func _art_cache() -> void:
 
 
 func _brightness() -> void:
+	# Blank check: called with an already-flattened RGB image by Prepare.
+	# Alternating opaque black and transparent white composited onto black
+	# first must read as blank, not bright after interpolation.
+	var black := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
+	black.fill(Color.BLACK)
+	check(Pictures.is_blank(black), "opaque black is blank")
+	var white := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
+	white.fill(Color.WHITE)
+	check(not Pictures.is_blank(white), "opaque white is not blank")
+	# Simulate the alternating black/transparent-white pattern after _flat:
+	# every pixel becomes black, so the result is blank.
+	var mixed := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			mixed.set_pixel(x, y, Color.BLACK if (x + y) % 2 == 0 else Color(1, 1, 1, 0))
+	var flat := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	flat.fill(Color.BLACK)
+	flat.blend_rect(mixed, Rect2i(Vector2i.ZERO, mixed.get_size()), Vector2i.ZERO)
+	flat.convert(Image.FORMAT_RGB8)
+	check(Pictures.is_blank(flat), "alternating black and transparent white flattens to blank")
 	var photo := Image.create_empty(120, 180, false, Image.FORMAT_RGB8)
 	photo.fill(Color(0.18, 0.18, 0.18))
 	check(is_equal_approx(Pictures.exposure(photo), Pictures.BRIGHTEST), "a dark photograph is brightened, up to a limit")

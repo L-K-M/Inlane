@@ -198,7 +198,7 @@ func _make(job: Dictionary, worker: int) -> String:
 		_remove(job.key)
 		return "failed"
 	var base := folder.path_join(String(job.key).get_slice("/", 0))
-	if job.kind != "logo" and Pictures.is_blank(image):
+	if job.kind != "logo" and Pictures.is_blank(_flat(image)):
 		_remove(job.key)
 		return "blank"
 	match job.kind:

@@ -120,17 +120,12 @@ static func _is_dark_line(image: Image, side: int, at: int) -> bool:
 
 
 ## Black pictures, and the few dots of some arcade screens, say nothing.
-## Shrinks first, then flattens onto black, so a 4K source is never
-## duplicated at full size just to be sampled at 48 x 48.
+## The caller flattens onto black first, so transparent and partially
+## transparent sources are composited before sampling; resizing straight
+## RGBA first would not be equivalent.
 static func is_blank(image: Image) -> bool:
 	var small: Image = image.duplicate()
 	small.resize(48, 48, Image.INTERPOLATE_BILINEAR)
-	if small.get_format() != Image.FORMAT_RGB8:
-		var back := Image.create_empty(48, 48, false, Image.FORMAT_RGBA8)
-		back.fill(Color.BLACK)
-		back.blend_rect(small, Rect2i(Vector2i.ZERO, small.get_size()), Vector2i.ZERO)
-		back.convert(Image.FORMAT_RGB8)
-		small = back
 	var sum := 0.0
 	var squares := 0.0
 	for y in 48:
