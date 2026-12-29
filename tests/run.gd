@@ -61,6 +61,7 @@ func _run() -> void:
 	_turning()
 	_pictures()
 	_preparing()
+	_blank_pipeline()
 	_many_stand_ins()
 	await _other_pictures()
 	_launching()
@@ -554,26 +555,14 @@ func _art_cache() -> void:
 
 
 func _brightness() -> void:
-	# Blank check: called with an already-flattened RGB image by Prepare.
-	# Alternating opaque black and transparent white composited onto black
-	# first must read as blank, not bright after interpolation.
+	# Blank check on already-flattened RGB images. The full production path
+	# (RGBA source through Prepare._make) is covered by _blank_pipeline().
 	var black := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
 	black.fill(Color.BLACK)
 	check(Pictures.is_blank(black), "opaque black is blank")
 	var white := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
 	white.fill(Color.WHITE)
 	check(not Pictures.is_blank(white), "opaque white is not blank")
-	# Simulate the alternating black/transparent-white pattern after _flat:
-	# every pixel becomes black, so the result is blank.
-	var mixed := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			mixed.set_pixel(x, y, Color.BLACK if (x + y) % 2 == 0 else Color(1, 1, 1, 0))
-	var flat := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
-	flat.fill(Color.BLACK)
-	flat.blend_rect(mixed, Rect2i(Vector2i.ZERO, mixed.get_size()), Vector2i.ZERO)
-	flat.convert(Image.FORMAT_RGB8)
-	check(Pictures.is_blank(flat), "alternating black and transparent white flattens to blank")
 	var photo := Image.create_empty(120, 180, false, Image.FORMAT_RGB8)
 	photo.fill(Color(0.18, 0.18, 0.18))
 	check(is_equal_approx(Pictures.exposure(photo), Pictures.BRIGHTEST), "a dark photograph is brightened, up to a limit")
@@ -775,6 +764,39 @@ func _preparing() -> void:
 	check(not slow.is_running(), "finished worker is released")
 	var left := busy._jobs.size() - busy._done
 	same(Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles)).plan(library.games), left, "the index keeps what was finished: %d of %d left" % [left, work])
+
+
+## The blank check runs through the real Prepare pipeline: _flat() composites
+## onto black first, then is_blank() samples the RGB image. Resizing straight
+## RGBA before compositing would not be equivalent.
+func _blank_pipeline() -> void:
+	var library := _open()
+	var target := folder.path_join("blank-pictures")
+	# Alternating opaque black and transparent white pixels. Over black the
+	# transparent white contributes nothing, so every flattened pixel is black.
+	var mixed := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			mixed.set_pixel(x, y, Color.BLACK if (x + y) % 2 == 0 else Color(1, 1, 1, 0))
+	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", mixed.save_png_to_buffer())
+	# Partially transparent light pixels on black: alpha 0.5 white over black
+	# flattens to mid-gray, which is not blank.
+	var partial := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	partial.fill(Color(1, 1, 1, 0.5))
+	_write_bytes("Media/Future Pinball/Table Images/The Addams Family (Bally 1992).png", partial.save_png_to_buffer())
+	var prepare := Prepare.new(target, Media.new(folder, library.titles))
+	prepare.plan(library.games)
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	# The mixed image flattens to all-black, so it is blank and no tile is
+	# written. The index records "blank".
+	same(prepare._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table"), "blank", "alternating black and transparent white is blank after flattening")
+	check(not FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "Gold Strike")) + ".tile.jpg")), "no tile written for a blank picture")
+	# The partially transparent light pixels flatten to mid-gray, which is
+	# not blank, so a tile is written.
+	same(prepare._index.get(Prepare.file_id(_game(library, "The Addams Family")) + "/table"), "ready", "partially transparent light pixels are not blank")
+	check(FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "The Addams Family")) + ".tile.jpg")), "tile written for a non-blank picture")
 
 
 func _many_stand_ins() -> void:
