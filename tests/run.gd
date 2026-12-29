@@ -20,6 +20,7 @@ const Pictures := preload("res://src/pictures.gd")
 const Prepare := preload("res://src/prepare.gd")
 const Details := preload("res://src/details.gd")
 const Resume := preload("res://src/resume.gd")
+const Settings := preload("res://src/settings.gd")
 const Sheet := preload("res://src/sheet.gd")
 const Store := preload("res://src/store.gd")
 const Tiltburst := preload("res://src/tiltburst.gd")
@@ -82,6 +83,7 @@ func _run() -> void:
 	await _sounding()
 	await _resume()
 	_broken()
+	await _night()
 	_remove(folder)
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -2013,6 +2015,46 @@ func _broken() -> void:
 	same(app.modulate, Color.WHITE, "and a touch brings the message back")
 	app.free()
 	art.free()
+
+
+## Night has its own print, also on the apron that says that no table can be shown.
+func _night() -> void:
+	var library := Library.new()
+	library.open(folder.path_join("nothing"), "")
+	var app := App.new()
+	app.library = library
+	app.art = Art.new()
+	app.store = Store.new(folder.path_join("night.cfg"))
+	root.add_child(app)
+	var main := Main.new()
+	main.app = app
+	main.glass = Glass.new()
+	main.settings = Settings.new(folder.path_join("night-hours.cfg"))
+	var drawn := [0]
+	var count := func(): drawn[0] += 1
+	app.draw.connect(count)
+	for i in 3:
+		await process_frame
+	for hours in [[0, 24, true], [8, 8, false]]:
+		main.settings.write("night", "from", hours[0])
+		main.settings.write("night", "to", hours[1])
+		main._minute = -1
+		drawn[0] = 0
+		main._read_clock()
+		same([main._night, Look.enamel.v < 0.3], [hours[2], hours[2]], "night from %d to %d" % hours.slice(0, 2))
+		for i in 3:
+			await process_frame
+		check(drawn[0] > 0, "the empty screen is drawn again for the %s" % ("night" if hours[2] else "day"))
+		drawn[0] = 0
+		for i in 3:
+			await process_frame
+		same(drawn[0], 0, "and then it rests")
+	app.draw.disconnect(count)
+	Look.set_night(false)
+	main.sound.free()
+	main.glass.free()
+	main.free()
+	app.free()
 
 
 func _remove(path: String) -> void:
