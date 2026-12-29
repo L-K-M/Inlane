@@ -206,6 +206,28 @@ func _plunger(app: Control) -> void:
 	plunge(now, [[0.0, 916]])
 	same(app.ball.flying, true, "the plunger's own release still shoots")
 	tap(KEY_SPACE)
+	# A short Launch tap while the plunger is pulled must not cancel the pull either.
+	now += 3000
+	plunge(now, [[0.15, 0], [0.6, 100]])
+	key(KEY_SPACE, true)
+	key(KEY_SPACE, false)
+	same([app.is_pulled(), app.console.pull, app.ball.flying], [true, 0.6, false], "a short Launch tap leaves the pull alone")
+	plunge(now, [[0.0, 916]])
+	same(app.ball.flying, true, "and the plunger's release still shoots")
+	tap(KEY_SPACE)
+	# After focus went away and came back, a held Launch pulls and shoots again.
+	now += 3000
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await process_frame
+	await process_frame
+	key(KEY_SPACE, true)
+	main._launch_at -= 600
+	main._hold_launch()
+	same(app.is_pulled() and app.console.pull > 0.0, true, "a held Launch pulls after focus came back")
+	key(KEY_SPACE, false)
+	same(app.ball.flying, true, "and shoots on release")
+	tap(KEY_SPACE)
 	# Pulled while a table was open: the pull was not shown, so letting go must not shoot.
 	tap(KEY_1)
 	now += 3000

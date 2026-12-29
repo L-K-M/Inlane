@@ -369,6 +369,7 @@ static func place(app: Control, area: Vector2) -> void:
 
 func _process(_delta: float) -> void:
 	runner.poll()
+	_sync_plunger()
 	_hold_launch()
 	_read_clock()
 	_rest()
@@ -500,6 +501,8 @@ func _plunge(what: int) -> void:
 		return
 	match what:
 		Plunger.PULL:
+			# A physical pull takes over: an outstanding Launch hold is dropped.
+			_forget_launch()
 			app.pull(_plunger.pull)
 		Plunger.SHOT:
 			app.shoot(_plunger.held)
@@ -530,6 +533,9 @@ func _launch(pressed: bool) -> void:
 			app.act("launch")
 		elif app.leaving.visible or app.sheet.busy or app.problem:
 			return
+		elif _plunger.is_pulled():
+			# The real plunger owns the pull; a Launch press must not join in.
+			return
 		else:
 			_launch_at = Time.get_ticks_msec()
 			app.console.pressed = not app.sheet.is_open()
@@ -537,15 +543,19 @@ func _launch(pressed: bool) -> void:
 	elif _launch_at >= 0:
 		var held := Time.get_ticks_msec() - _launch_at
 		_forget_launch()
+		# Guarded on the live plunger state, so a pull that took over meanwhile
+		# is neither cancelled by the tap nor shot by the hold.
 		if held < HOLD_LAUNCH:
-			_act("launch")
-		elif app.is_pulled():
+			if not _plunger.is_pulled():
+				_act("launch")
+		elif app.is_pulled() and not _plunger.is_pulled():
 			_idle.touch(Time.get_ticks_msec() / 1000.0)
 			app.shoot(_launch_pull(held), true)
 
 
 func _hold_launch() -> void:
-	if _launch_at >= 0 and not app.sheet.is_open() and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
+	if _launch_at >= 0 and not app.sheet.is_open() and not _plunger.is_pulled() \
+			and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
 		app.pull(_launch_pull(Time.get_ticks_msec() - _launch_at), true)
 
 
