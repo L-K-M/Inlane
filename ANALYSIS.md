@@ -43,8 +43,9 @@ Thirty-four pull requests, #60, #62–74 and #76–95, came from several models 
 - **Pictures.** #87 keeps the last good picture when a source is damaged. When a source can be
   read and shows nothing, the old picture goes. #79 also leaves out slashes and a space at the end.
   #83 gives every film its own temporary folder, with the file names of #66 in its test.
-- **Saves.** #88 keeps the save before. When the file is damaged and a whole newer text lies
-  beside it, the newer text counts.
+- **Saves.** #88 keeps the save before. When the history is damaged and a whole newer text lies
+  beside it, the newer text counts. Settings and favourites that were cut short still read as
+  whole, so there the old file goes first.
 - **Display.** #86 with the arrow check of #85, and #90 with the boundary values of #62.
 - **Left out after measuring** on an M4 Max: see [retired ideas](#deferred-or-retired-ideas) for #64, #68
   and #82.

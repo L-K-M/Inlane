@@ -64,6 +64,20 @@ func _settings() -> void:
 		same(FileAccess.file_exists(path + ".damaged"), true, "and is kept")
 		DirAccess.remove_absolute(path + ".damaged")
 		same(Settings.new(path).write("night", "from", 19), OK, "and another save puts the 21 aside again")
+	# The file is damaged, and the power went again while the next text was written. That one is cut
+	# short and still reads as settings, so the whole old file goes first.
+	for old: bool in [true, false]:
+		if not old:
+			DirAccess.remove_absolute(path + ".old")
+		for part in [[path, ""], [path + ".new", "[night]\nfrom=17\n"]]:
+			var written := FileAccess.open(part[0], FileAccess.WRITE)
+			written.store_string(part[1])
+			written.close()
+		same(Settings.new(path).read("night", "from"), 21 if old else 17, "a text that may be cut short counts only without a whole old file")
+		same(FileAccess.file_exists(path + ".new"), false, "and does not stay beside")
+		DirAccess.remove_absolute(path + ".damaged")
+		same(Settings.new(path).write("night", "from", 21), OK, "a save")
+		same(Settings.new(path).write("night", "from", 19), OK, "and another puts the 21 aside again")
 	# A move that fails, here because a folder lies where the damaged file should go. Nothing is
 	# saved over the good save beside it.
 	var zeroed := FileAccess.open(path, FileAccess.WRITE)

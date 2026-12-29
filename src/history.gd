@@ -125,8 +125,8 @@ static func _remove(file: String) -> void:
 ## the file, puts the old file aside, and then gives the new text its name. Whatever stopped it,
 ## the file that is there counts if it is whole, else the text beside it, else the old file.
 ## A text left beside a whole file has lost and goes: else it would come back when the file is
-## taken away on purpose later. A file that is there but damaged gives way to the newest whole one,
-## and is kept beside it. When a whole save cannot be put back, everything stays where it is and
+## taken away on purpose later. A file that is there but damaged gives way to the newest one that
+## is surely whole, and is kept beside it. When a whole save cannot be put back, everything stays where it is and
 ## the file is remembered: write_safely() saves nothing over it until a start can put it back.
 static func recover(path: String, complete: Callable) -> void:
 	var aside := path + ASIDE
@@ -137,8 +137,10 @@ static func recover(path: String, complete: Callable) -> void:
 		if _whole(path, complete):
 			# The power went after the new text was written and before the old file was moved.
 			_remove(fresh)
-		elif _whole(fresh, complete):
-			# The file is damaged, and the text beside it is newer than the old file.
+		elif _whole(fresh, complete) and (not saved or complete == complete_history):
+			# The file is damaged, and the text beside it is newer than the old file. The power may
+			# have gone while it was written. A history cut short cannot be read, but settings can:
+			# they only count when there is no whole old file.
 			_replace_damaged(path, fresh)
 		elif saved:
 			# The file is there, but what it holds did not reach the disk.
