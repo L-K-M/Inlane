@@ -1095,6 +1095,18 @@ func _app() -> void:
 
 
 func _launching() -> void:
+	var launcher := Main.new()
+	var recovered := {"section": "System_1", "system": "Arcade", "file": "1942", "engine": "E"}
+	var machine := History.name_of(recovered)
+	launcher.library.settings["System_1"] = {"executable": "res://tests/missing-program"}
+	launcher._missing[machine] = true
+	check(not launcher._refusal(recovered).is_empty(), "a missing program stays refused")
+	# Stand in for the restored program with a known file. Nothing runs.
+	launcher.library.settings["System_1"].executable = "res://tests/run.gd"
+	same(launcher._refusal(recovered), "", "a program that came back can be launched again")
+	check(machine not in launcher._missing, "the stale launch failure is forgotten")
+	launcher.free()
+
 	var settings := Library.ini("""
 [VisualPinball]
 WorkingPath=C:\\Visual Pinball
