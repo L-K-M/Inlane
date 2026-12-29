@@ -416,10 +416,18 @@ static func note_rows(text: String, points: int) -> PackedStringArray:
 	return Look.limited(Look.SEMIBOLD, text, NOTE_ROOM, points, NOTE_ROWS)
 
 
+## The two lines that tell somebody who walks by how to go on. With 200 % text they are as large
+## as the other commands, so that they can be read from as far away as the picture.
 func _draw_idle(fade: float) -> void:
-	Look.key(self, "START", Vector2(MARGIN, 1706), 44, 0, fade)
-	Look.line(self, Look.SEMIBOLD, "opens this table", Vector2(MARGIN + Look.key_width("START", 44) + 20, 1706), 54, Color(Look.letters, fade))
-	Look.hands(self, 1840, "FLIPPER BUTTONS SHOW ALL TABLES", 42, fade)
+	var sizes := idle_sizes()
+	Look.key(self, "START", Vector2(MARGIN, 1706), sizes.x, 0, fade)
+	Look.line(self, Look.SEMIBOLD, "opens this table", Vector2(MARGIN + Look.key_width("START", sizes.x) + 20, 1706), sizes.y, Color(Look.letters, fade))
+	Look.hands(self, 1840, "FLIPPER BUTTONS SHOW ALL TABLES", sizes.z, fade)
+
+
+## Point sizes of the START plate, of "opens this table" and of the line about the flippers.
+func idle_sizes() -> Vector3i:
+	return Vector3i(68, 76, 64) if large_print else Vector3i(44, 54, 42)
 
 
 func _draw_buttons(fade: float) -> void:
