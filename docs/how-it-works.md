@@ -134,6 +134,17 @@ program="Pinball Arcade"
 
 The heading is the title of the table. "The", capitals and punctuation do not matter. `program` is optional. With it, the note is only shown for that program, and a table can have several notes, one below the other, for different programs. The card fits up to three measured lines. Inlane reads the file when it starts. If a note does not appear because of a mistake in it, `%APPDATA%\Inlane\logs\godot.log` says for which table.
 
+If two tables share a title, add a year, a maker, or both to the note. Use the maker printed for the table, in any case. Write the year as a positive whole number without quotes.
+
+```ini
+[High Tide]
+year=1991
+maker="North"
+text="Hit the ramp twice to light the lock."
+```
+
+Inlane looks for a note with both the year and maker first, then the year alone, then the maker alone, then the title alone. At each step a note for the current program takes priority over one for all programs.
+
 ## Sounds
 
 Inlane sounds like the parts of an old machine: three chimes for the sections, a score reel while Tilt is held, a relay for Launch, Exit and a table that opens, a starting machine for PLAY, and a chime after a game. When the plunger's ball lands, a chime means a favourite or a table that was played before, and the knocker one that nobody has played. Choosing a table with the flippers, the spinner or the trackball is silent, and so is everything while a game runs or while the cabinet shows other tables.
