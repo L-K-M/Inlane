@@ -2525,7 +2525,7 @@ func _late_glass() -> void:
 	glass.show_table(null)
 	glass._process(0.6)
 	same(glass._game, null, "and again while nothing is pending")
-	for reel in [[2.49, "2"], [2.5, "3"], [2.51, "3"], [9.49, "9"], [9.5, "0"], [9.51, "0"]]:
+	for reel in [[2.0, "2"], [2.49, "2"], [2.5, "3"], [2.51, "3"], [2.99, "3"], [9.0, "9"], [9.49, "9"], [9.5, "0"], [9.51, "0"], [9.99, "0"]]:
 		var at: float = reel[0]
 		var visible: Array[String] = []
 		for step in [0, 1]:
