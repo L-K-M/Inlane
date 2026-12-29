@@ -1636,7 +1636,8 @@ func _idle_print() -> void:
 			same(sizes, Vector3i(44, 54, 42), "the usual sizes")
 		# START and its sentence share a row, and the flippers' line keeps room for its arrows.
 		check(Sheet.MARGIN + Look.key_width("START", sizes.x) + 20 + Look.width(Look.SEMIBOLD, "opens this table", sizes.y) <= App.SIZE.x - Sheet.MARGIN, "START and its sentence fit in one row")
-		check(Look.width(Look.SEMIBOLD, "FLIPPER BUTTONS SHOW ALL TABLES", sizes.z) <= App.SIZE.x - 120, "the flippers' line leaves room for its arrows")
+		var span := Look.width(Look.SEMIBOLD, "FLIPPER BUTTONS SHOW ALL TABLES", sizes.z)
+		check((App.SIZE.x - span) / 2 - 60 >= sizes.z, "the flippers' line leaves room for its arrows")
 		check(1706 + sizes.x * 0.72 < 1840 - sizes.z * 0.56, "the two lines do not touch")
 		check(1840 + sizes.z * 0.56 <= App.SIZE.y, "the last line stays on the screen")
 		sheet.open(game, Rect2())
