@@ -91,6 +91,10 @@ func _run() -> void:
 	tap(KEY_Q)
 	key(KEY_SPACE, false)
 	same([app.sheet.is_open(), app.view], [false, 0], "pending Launch is consumed at a transition")
+	tap(KEY_KP_1)
+	same(app.sheet.is_open(), true, "keypad 1 starts")
+	tap(KEY_Q)
+	same(app.sheet.is_open(), false, "and Exit closes that table")
 	await _controller(app)
 	for i in app.console.views.size():
 		tap(KEY_SPACE)
