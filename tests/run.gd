@@ -484,6 +484,59 @@ func _section_strip() -> void:
 	strip.show_table(null, 1, Vector2i(1, 2))
 	check(not strip.index.before and not strip.index.next and strip.index.jump, "long neighbour hides both previews only")
 	strip.free()
+	_note_overlap()
+
+
+## The preparation note beside a wrapped title must clear the second row
+## horizontally, measured with the shipped fonts at both favourite positions
+## and in scanning mode.
+func _note_overlap() -> void:
+	const SCREEN := 1080.0
+	const MARGIN := 28.0
+	const NOTE := "Pictures 100%"
+	# Short second row: note clears at both favourite positions, both fonts.
+	for favourite in [false, true]:
+		var left := MARGIN + (60.0 if favourite else 0.0)
+		for font in [Look.BOLD, Look.SEMIBOLD]:
+			check(Console._note_clears_row(font, "Fi", 40, left, NOTE, SCREEN), "short row clears: favourite=%s bold=%s" % [favourite, font == Look.BOLD])
+	# Very long second row (wide enough to reach the note): suppressed.
+	var long_row := "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	for favourite in [false, true]:
+		var left := MARGIN + (60.0 if favourite else 0.0)
+		for font in [Look.BOLD, Look.SEMIBOLD]:
+			check(not Console._note_clears_row(font, long_row, 40, left, NOTE, SCREEN), "long row suppresses note: favourite=%s bold=%s" % [favourite, font == Look.BOLD])
+	# Boundary: find strings just above and below the clearance threshold.
+	var note_width := Look.width(Look.MEDIUM, NOTE, 38)
+	var note_left := SCREEN - MARGIN - note_width
+	var threshold_width := note_left - MARGIN - 12.0
+	var above := ""
+	var below := ""
+	for n in range(1, 200):
+		var candidate := "A".repeat(n)
+		var w := Look.width(Look.BOLD, candidate, 40)
+		if w > threshold_width and above.is_empty():
+			above = candidate
+		if w <= threshold_width:
+			below = candidate
+	check(not above.is_empty() and not below.is_empty(), "found boundary strings")
+	check(not Console._note_clears_row(Look.BOLD, above, 40, MARGIN, NOTE, SCREEN), "row above threshold suppresses note")
+	check(Console._note_clears_row(Look.BOLD, below, 40, MARGIN, NOTE, SCREEN), "row below threshold clears note")
+	# Favourite position shifts the row right by 60px, reducing clearance.
+	# A row that clears at the standard position may not clear at favourite.
+	var fav_left := MARGIN + 60.0
+	var fav_threshold := note_left - fav_left - 12.0
+	var fav_above := ""
+	var fav_below := ""
+	for n in range(1, 200):
+		var candidate := "A".repeat(n)
+		var w := Look.width(Look.BOLD, candidate, 40)
+		if w > fav_threshold and fav_above.is_empty():
+			fav_above = candidate
+		if w <= fav_threshold:
+			fav_below = candidate
+	if not fav_above.is_empty() and not fav_below.is_empty():
+		check(not Console._note_clears_row(Look.BOLD, fav_above, 40, fav_left, NOTE, SCREEN), "favourite: row above threshold suppresses")
+		check(Console._note_clears_row(Look.BOLD, fav_below, 40, fav_left, NOTE, SCREEN), "favourite: row below threshold clears")
 
 
 func _turning() -> void:
