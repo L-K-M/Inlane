@@ -184,7 +184,8 @@ func sync() -> void:
 	var active := -1
 	var used := 0
 	for i in list.size():
-		if app.large_print and i != focus:
+		# Large print shows one choice at a time. Only the empty screen keeps both of its commands.
+		if app.large_print and i != focus and _surface != "empty":
 			continue
 		var item := list[i]
 		var node := _button(used)

@@ -4,6 +4,7 @@ extends SceneTree
 ## tests/keys.gd sends real events to a real window, which the runners on GitHub do not have. Here
 ## the same functions are given the events they would get, so the bindings are checked on every push.
 
+const Access := preload("res://src/access.gd")
 const App := preload("res://src/app.gd")
 const Art := preload("res://src/art.gd")
 const Ball := preload("res://src/ball.gd")
@@ -12,6 +13,7 @@ const Glass := preload("res://src/glass.gd")
 const Library := preload("res://src/library.gd")
 const Main := preload("res://src/main.gd")
 const Media := preload("res://src/media.gd")
+const Notes := preload("res://src/notes.gd")
 const Plunger := preload("res://src/plunger.gd")
 const Prepare := preload("res://src/prepare.gd")
 const Runner := preload("res://src/runner.gd")
@@ -146,20 +148,29 @@ func _run() -> void:
 	_plunger()
 	_rest()
 	_runner()
+	await _empty(folder.get_current_dir().path_join("pinballx"))
 	root.remove_child(main)
 	main.sound.free()
 	main.free()
 	glass.free()
 	root.remove_child(app)
 	app.free()
-	var pictures := folder.get_current_dir().path_join("pictures")
-	if DirAccess.dir_exists_absolute(pictures):
-		DirAccess.remove_absolute(pictures)
-	for file in DirAccess.get_files_at(folder.get_current_dir()):
-		DirAccess.remove_absolute(folder.get_current_dir().path_join(file))
-	DirAccess.remove_absolute(folder.get_current_dir())
+	_remove(folder.get_current_dir())
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func _write(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	FileAccess.open(path, FileAccess.WRITE).store_string(text)
+
+
+func _remove(path: String) -> void:
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	for inner in DirAccess.get_directories_at(path):
+		_remove(path.path_join(inner))
+	DirAccess.remove_absolute(path)
 
 
 ## Flippers, Tilt, arrows, Tab and Exit on the wall.
@@ -573,3 +584,48 @@ func _runner() -> void:
 	main._no_play = ""
 	app.can_play = true
 	app.forget_refusals()
+
+
+## Without a table Start reads the lists again, by button and by screen reader, and Exit still leaves.
+func _empty(pinballx: String) -> void:
+	var list := pinballx.path_join("Databases/Visual Pinball/Visual Pinball.xml")
+	_write(pinballx.path_join("Config/PinballX.ini"), "[VisualPinball]\nEnabled=True\n")
+	_write(list, "<menu></menu>")
+	_write(pinballx.path_join("notes.cfg"), "[Taxi]\ntext=\"Mind the ramp.\"\n")
+	main._pinballx = pinballx
+	main.notes = Notes.new(main.library.titles, pinballx.path_join("notes.cfg"))
+	main.library.open(pinballx, "")
+	app.load_library()
+	check(app.problem != "" and not app.wall.visible, "no tables: the empty screen")
+	var access := Access.new()
+	root.add_child(access)
+	access.watch(app, main._act)
+	access.set_process(false)
+	var revision: int = main.library.revision
+	for large in [false, true]:
+		var size := "200 %" if large else "100 %"
+		app.set_large(large)
+		access.sync()
+		same(access.buttons.map(func(button): return button.accessibility_name), ["Start tries again", "Exit"], "a screen reader finds both commands at " + size)
+		if access.buttons.size() == 2:
+			var boxes := access.buttons.map(func(button): return button.get_rect())
+			check(not boxes[0].intersects(boxes[1]), "each at its own place at " + size)
+			access.buttons[1].pressed.emit()
+			same([app.leaving.visible, main.library.revision], [true, revision], "its Exit opens Cabinet at " + size)
+		tap(KEY_1)
+		same([app.leaving.visible, main.library.revision], [false, revision], "Start in Cabinet stays here and reads nothing at " + size)
+	app.set_large(false)
+	access.sync()
+	access.buttons[0].pressed.emit()
+	same([app.problem != "", main.library.revision, main._planning], [true, revision + 1, -1], "its Start reads the lists once, and there is still nothing")
+	_write(list, "<menu><game name=\"taxi\"><description>Taxi (Williams 1988)</description><manufacturer>Williams</manufacturer><year>1988</year><enabled>True</enabled></game></menu>")
+	tap(KEY_1)
+	same([app.problem, app.wall.visible, main.library.games.size()], ["", true, 1], "with a table in the lists Start brings the wall")
+	same([app.wall.current().title, app.wall.current().has_note, app.sheet.is_open()], ["Taxi", true, false], "with the owner's note, and opens nothing yet")
+	await process_frame
+	check(main._planning >= 0, "and its pictures are looked for")
+	main._finish_planning()
+	tap(KEY_1)
+	same([app.sheet.is_open(), main.library.revision], [true, revision + 2], "the next Start opens the table")
+	app.act("exit")
+	access.free()
