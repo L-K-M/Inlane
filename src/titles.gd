@@ -23,7 +23,9 @@ var shared_pictures := {}
 var broken := {}
 var _titles := {}
 var _makers := {}
-var _maker_year := RegEx.create_from_string("\\s*\\(([^()]*?)[ ,-]*((?:19|20)\\d\\d)\\)")
+## A parenthetical is a maker and year only when the maker has at least one
+## letter; "Blade Runner (2049)" keeps its year in the title.
+var _maker_year := RegEx.create_from_string("\\s*\\(((?=[^()]*\\p{L})[^()]*?)[ ,-]*((?:19|20)\\d\\d)\\)")
 var _brackets := RegEx.create_from_string("\\s*(\\([^()]*\\)|\\[[^\\]]*\\])")
 var _version := RegEx.create_from_string("(?i)[ _-]+v?\\d+([.-]\\d+)+\\w?$|[ _]v\\d+$")
 var _words := RegEx.create_from_string("\\b(the|a|an|and)\\b|&")
