@@ -21,31 +21,78 @@ func _init(titles: Titles, path := "user://notes.cfg") -> void:
 	_titles = titles
 	if not FileAccess.file_exists(path):
 		return
+	var chunks: Array[String] = []
 	var note := PackedStringArray()
-	var quoted := false
 	# Some editors begin a file with an invisible mark, which would hide the first heading.
 	for line in FileAccess.get_file_as_string(path).trim_prefix("\ufeff").split("\n"):
-		if line.begins_with("[") and not quoted:
-			_add("\n".join(note))
+		if line.begins_with("["):
+			chunks.append("\n".join(note))
 			note.clear()
 		note.append(line)
-		quoted = _quoted(line, quoted)
-	_add("\n".join(note))
-
-
-## Whether a line ends inside a quoted value. Quotes in it have to be escaped.
-static func _quoted(line: String, inside: bool) -> bool:
+	chunks.append("\n".join(note))
 	var at := 0
-	if not inside:
-		if line.strip_edges().begins_with(";"):
-			return false
+	while at < chunks.size():
+		var end := at + 1
+		var merged := chunks[at]
+		var valid := _parses(merged)
+		# A bracketed line can be the text of a multiline value. Join chunks until
+		# ConfigFile agrees, but never swallow a following section that already reads
+		# as one: that is how a malformed note ends and the next one is saved.
+		if chunks[at].begins_with("[") and not valid:
+			var scan := at + 1
+			while scan < chunks.size():
+				if _parses(chunks[scan]):
+					break
+				merged += "\n" + chunks[scan]
+				if _parses(merged):
+					valid = true
+					end = scan + 1
+					break
+				scan += 1
+			if end == at + 1:
+				merged = chunks[at]
+		_add(merged, valid)
+		at = end
+
+
+static func _parses(text: String) -> bool:
+	if not _syntax_complete(text):
+		return false
+	var file := ConfigFile.new()
+	return file.parse(text) == OK and file.get_sections().size() == 1
+
+
+## Enough ConfigFile syntax to know whether trial chunks are whole, without logging parse errors
+## for brackets that are only text inside a multiline value.
+static func _syntax_complete(text: String) -> bool:
+	var inside := false
+	for line in text.split("\n"):
+		if inside:
+			var end := _closing_quote(line, 0)
+			if end < 0:
+				continue
+			inside = false
+			continue
+		var stripped := line.strip_edges()
+		if stripped.is_empty() or stripped.begins_with(";"):
+			continue
+		if stripped.begins_with("["):
+			if stripped.find("]") < 0:
+				return false
+			continue
 		var equal := line.find("=")
 		if equal < 0:
 			return false
 		var quote := line.find("\"", equal + 1)
 		if quote < 0 or not line.substr(equal + 1, quote - equal - 1).strip_edges().is_empty():
-			return false
-		at = quote + 1
+			continue
+		var end := _closing_quote(line, quote + 1)
+		if end < 0:
+			inside = true
+	return not inside
+
+
+static func _closing_quote(line: String, at: int) -> int:
 	var escaped := false
 	for i in range(at, line.length()):
 		var letter := line.unicode_at(i)
@@ -54,15 +101,17 @@ static func _quoted(line: String, inside: bool) -> bool:
 		elif letter == 92:
 			escaped = true
 		elif letter == 34:
-			return false
-	return true
+			return i + 1
+	return -1
 
 
-func _add(note: String) -> void:
+func _add(note: String, valid: bool) -> void:
 	if not note.begins_with("["):
 		return
 	var file := ConfigFile.new()
-	var failed := file.parse(note) != OK or file.get_sections().is_empty()
+	var failed := true
+	if valid:
+		failed = file.parse(note) != OK or file.get_sections().is_empty()
 	var title := note.get_slice("\n", 0).strip_edges() if failed else file.get_sections()[0]
 	var text: Variant = "" if failed else file.get_value(title, "text", "")
 	var program: Variant = "" if failed else file.get_value(title, "program", "")
