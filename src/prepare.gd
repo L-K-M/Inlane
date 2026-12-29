@@ -237,7 +237,6 @@ static func _write(image: Image, path: String, quality: float) -> bool:
 	return false
 
 
-
 ## A table that left the lists takes its pictures along.
 func _clear_strangers(games: Array[Game]) -> void:
 	var known := {}

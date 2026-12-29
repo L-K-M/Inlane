@@ -755,7 +755,7 @@ func _preparing() -> void:
 	for file in personal:
 		_write("pictures/" + file, "keep me")
 	_write("pictures/notes.txt", "not ours")
-	var legacy := ["frame0.png", "frame3.png", "look0-01.jpg", "look3-14.jpg"]
+	var legacy := ["frame0.png", "frame1.png", "frame2.png", "frame3.png", "look0-01.jpg", "look0-14.jpg", "look1-01.jpg", "look2-07.jpg", "look3-14.jpg"]
 	for file in legacy:
 		_write("pictures/" + file, "not ours")
 	var near := ["frame4.png", "look0-00.jpg", "look0-15.jpg", "look0-01.png"]
