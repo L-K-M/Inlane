@@ -2315,6 +2315,10 @@ func _late_glass() -> void:
 	glass.clock = "2319"
 	glass._process(0.2)
 	same(Array(glass._digits()), [2, 3, 1, 9], "minute rolls at idle")
+	for step in [0, 1]:
+		check(Glass._reel_shows(0.5, step), "half-step reel shows digit %d" % step)
+	check(Glass._reel_shows(0.49, 0) and not Glass._reel_shows(0.49, 1), "before the half-step")
+	check(not Glass._reel_shows(0.51, 0) and Glass._reel_shows(0.51, 1), "after the half-step")
 	glass.free()
 	art.free()
 

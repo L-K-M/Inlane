@@ -350,13 +350,18 @@ func _draw_reel(box: Rect2, at: float) -> void:
 		var part := fposmod(at, 1.0)
 		for step in [0, 1]:
 			var shift: float = (step - part) * box.size.y
-			if absf(shift) < box.size.y * 0.5 or part == 0.0 and step == 0:
+			if _reel_shows(part, step):
 				var digit := str(posmod(floori(at) + step, 10))
 				Look.line(self, Look.lamp(), digit, Vector2(box.position.x, box.get_center().y + 8 + shift * 0.42), 178, Look.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	var half := Vector2(box.size.x, box.size.y / 2)
 	draw_texture_rect(_above, Rect2(box.position, half), false)
 	draw_texture_rect(_below, Rect2(box.position + Vector2(0, half.y), half), false)
 	draw_rect(box, Look.INK, false, 4.0)
+
+
+## At the half-step both digits are half-way; strict edges would show neither for a frame.
+static func _reel_shows(part: float, step: int) -> bool:
+	return absf(step - part) <= 0.5
 
 
 static func _turned(from: float, to: float, dark: float, light: float) -> GradientTexture2D:
