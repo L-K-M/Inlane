@@ -21,7 +21,7 @@ The red plate shows your place in the current section. Tilt jumps to the section
 
 ## What you need
 
-- A Windows cabinet with [PinballX](https://www.pinballx.com) set up in `C:\PinballX`. For another folder, start Inlane with `Inlane.exe -- --pinballx FOLDER`.
+- A Windows cabinet with [PinballX](https://www.pinballx.com) set up in `C:\PinballX`. For another folder, start Inlane with `Inlane.exe -- --pinballx FOLDER`. If Inlane finds no tables, it says where it looked, and **Start** reads the lists again.
 - A playfield screen, upright or turned. A second screen shows the backglass.
 
 ## Install
@@ -56,7 +56,7 @@ To open Inlane with Windows, put a shortcut to `Inlane.exe -- --startup` in the 
 |---|---|---|
 | Flippers | Left and right Shift | Previous and next table. Hold to run along the wall |
 | Tilt left and right | Left Ctrl and Left Alt | Previous and next section. Hold to go on. Change program or version on an open table |
-| Start | 1, Enter or button 9 of a VirtuaPin controller | Open a table, then select the lit action. 1 also starts a game inside most tables |
+| Start | 1, keypad 1, Enter or button 9 of a VirtuaPin controller | Open a table, then select the lit action. 1 also starts a game inside most tables |
 | Launch | Space | Tap to change the order on the wall, or to read Details on an open table. Hold on the wall to pull like the plunger |
 | Plunger | Axis 3 of a VirtuaPin controller | Pull and let go to shoot for a table. Ease it back to change your mind |
 | Spinner | Mouse, sideways only | Previous and next table, row after row |

@@ -84,6 +84,9 @@ var view := 0
 var _return := {}
 var _revision := -1
 var _catalogue: Library
+## Games by ID, rebuilt when the library changes, so that _by_id() does not
+## scan the whole catalogue on every related jump or resume.
+var _games_by_id := {}
 var wall := Wall.new()
 var console := Console.new()
 var sheet := Sheet.new()
@@ -124,6 +127,8 @@ var _dusk_time := 0.0
 var _position := {}
 var _position_written := {}
 var _position_wait := -1.0
+## The library revision that was last read into the wall, so a reload is not applied twice.
+var _loaded := -1
 
 
 func _ready() -> void:
@@ -156,12 +161,24 @@ func _ready() -> void:
 		wall.modulate = Color(0.4, 0.4, 0.4) if leaving.visible else Color.WHITE
 		wall.queue_redraw())
 	art.arrived.connect(_on_arrived)
+	load_library()
+
+
+## Reads the lists and their facts into the wall again, for example after Start on the
+## empty screen. Call it after library.open(); a revision that was already loaded is skipped,
+## so the play history is never counted twice.
+func load_library() -> void:
+	if _loaded == library.revision:
+		return
+	_loaded = library.revision
 	if library.games.is_empty():
 		problem = library.problem
 		wall.visible = false
 		console.visible = false
 		queue_redraw()
+		lit.emit(null)
 		return
+	problem = ""
 	store.apply(library.games)
 	if history:
 		history.apply(library.games)
@@ -206,21 +223,42 @@ func _draw() -> void:
 		return
 	var missing: bool = library.settings.is_empty()
 	var title := "PinballX could not be found" if missing else "No tables enabled"
-	var remedy := "Check the PinballX folder, then restart Inlane." if missing else "Enable tables in PinballX, then restart Inlane."
+	var remedy := "Check the PinballX folder, then press Start." if missing else "Enable tables in PinballX, then press Start."
 	var where := "Inlane looked in %s." % library.root
 	if large_print:
 		Look.block(self, Look.BOLD, title, Rect2(60, 160, 960, 560), 168, 88, 3, Look.TEXT)
-		Look.block(self, Look.MEDIUM, where, Rect2(60, 760, 960, 360), 96, 64, 3, Look.QUIET)
-		Look.block(self, Look.MEDIUM, remedy, Rect2(60, 1140, 960, 360), 96, 64, 3, Look.QUIET)
-		Look.block(self, Look.SEMIBOLD, "Exit opens Cabinet" if can_play else "Exit leaves Inlane", Rect2(60, 1560, 960, 260), 96, 64, 2, Look.TEXT)
+		Look.block(self, Look.MEDIUM, where, Rect2(60, 760, 960, 300), 96, 64, 3, Look.QUIET)
+		Look.block(self, Look.MEDIUM, remedy, Rect2(60, 1100, 960, 300), 96, 64, 3, Look.QUIET)
+		Look.block(self, Look.SEMIBOLD, "Start tries again", Rect2(60, 1440, 960, 200), 96, 64, 2, Look.TEXT)
+		Look.block(self, Look.SEMIBOLD, "Exit opens Cabinet" if can_play else "Exit leaves Inlane", Rect2(60, 1680, 960, 200), 96, 64, 2, Look.TEXT)
 		return
 	Look.block(self, Look.BOLD, title, Rect2(60, 460, 960, 260), 84, 44, 2, Look.TEXT)
 	Look.block(self, Look.MEDIUM, where, Rect2(60, 740, 960, 200), 56, 36, 3, Look.QUIET)
 	Look.block(self, Look.MEDIUM, remedy, Rect2(60, 960, 960, 200), 56, 36, 3, Look.QUIET)
 	Look.apron(self, Rect2(0, SIZE.y - CONSOLE, SIZE.x, CONSOLE), Console.DIP)
 	var y := SIZE.y - CONSOLE + Console.TITLE_Y
-	Look.key(self, "EXIT", Vector2(Console.MARGIN, y))
-	Look.line(self, Look.SEMIBOLD, "opens Cabinet" if can_play else "leaves Inlane", Vector2(Console.MARGIN + Look.key_width("EXIT") + 12, y), 38, Look.letters)
+	for command in empty_commands():
+		Look.key(self, command.key, Vector2(command.x, y))
+		Look.line(self, Look.SEMIBOLD, command.does, Vector2(command.x + Look.key_width(command.key) + 12, y), 38, Look.letters)
+
+
+## What the apron of the empty screen offers, and where each command begins and how wide it is.
+## Screen readers get the same places.
+func empty_commands() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	var x := Console.MARGIN
+	for command in [["START", "tries again"], ["EXIT", "opens Cabinet" if can_play else "leaves Inlane"]]:
+		var span := Look.key_width(command[0]) + 12 + Look.width(Look.SEMIBOLD, command[1], 38)
+		list.append({"key": command[0], "does": command[1], "x": x, "width": span})
+		x += span + 48
+	return list
+
+
+## The print follows the hour: the apron of the wall, of a table, of the menu, and of the screen
+## that says that no table can be shown, which this control paints itself.
+func reprint() -> void:
+	for part: Control in [self, console, leaving, sheet]:
+		part.queue_redraw()
 
 
 ## Shows another arrangement and keeps the same table lit where it exists.
@@ -229,6 +267,9 @@ func show_view(new_view: int, stay_on: Game = null, section_name := "") -> void:
 	if _catalogue != library or _revision != library.revision:
 		sheet.peers = Views.peers(library.games)
 		console.views = Views.offered(library.games)
+		_games_by_id.clear()
+		for game in library.games:
+			_games_by_id[game.id] = game
 		_catalogue = library
 		forget_refusals()
 		_parade.clear()
@@ -460,15 +501,16 @@ func shoot(at: float) -> void:
 	if _pools.is_empty():
 		pull(0.0)
 		return
-	console.pull = 0.0
-	console.queue_redraw()
 	var pool := _pools[Plunger.zone(at, _pools.size())]
 	var game: Game = pool.pick_random()
 	while not _can_start(game, true):
 		pool.erase(game)
 		if pool.is_empty():
+			pull(0.0)
 			return
 		game = pool.pick_random()
+	console.pull = 0.0
+	console.queue_redraw()
 	_shots.append(game)
 	if _shots.size() > SHOTS:
 		_shots.pop_front()
@@ -712,10 +754,10 @@ func _clear_return() -> void:
 
 
 func _by_id(id: String) -> Game:
-	for candidate in library.games:
-		if candidate.id == id:
-			return candidate
-	return null
+	if _games_by_id.is_empty() and not library.games.is_empty():
+		for game in library.games:
+			_games_by_id[game.id] = game
+	return _games_by_id.get(id, null)
 
 
 ## The table is over, or did not start and there is a reason to show.

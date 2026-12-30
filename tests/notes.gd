@@ -17,6 +17,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_same_title()
 	_same(_notes("").about(_game("Jurassic Park"), {}), "", "an empty file")
 	DirAccess.remove_absolute(_path)
 	_same(Notes.new(_titles, _path).about(_game("Jurassic Park"), {}), "", "no file")
@@ -39,6 +40,18 @@ text=40
 	var said := ["Pinball Arcade", "Pinball FX3", "Visual Pinball X"].map(func(engine): return several.about(_game("Taxi"), {"engine": engine}))
 	_same(said, ["Slow.", "Loud.", "Mind the ramp."], "a note for each program, and one for the others")
 	_same(several.wrong, PackedStringArray(["[Numbers]"]), "a mistake only costs its own note")
+	var bracket := _notes("[Taxi]\ntext=\"First \\\"Thing\\\" line.\n[Not a table]\nLast line.\"\n[Next]\ntext=\"After.\"\n")
+	_same(bracket.about(_game("Taxi"), {}), "First \"Thing\" line. [Not a table] Last line.", "a bracket inside a quoted note stays text")
+	_same(bracket.about(_game("Next"), {}), "After.", "and the following note survives")
+	_same(bracket.wrong, PackedStringArray(), "and is not reported as another table")
+	var comment := _notes("; text=\"not a value\n[Taxi]\ntext=\"Good.\"\n[Next]\ntext=\"After.\"\n")
+	_same(comment.about(_game("Taxi"), {}), "Good.", "a quote in a comment starts no multiline text")
+	_same(comment.about(_game("Next"), {}), "After.", "and the note after that comment survives")
+	var unterminated := _notes("[Taxi]\ntext=\"First.\n[Next]\ntext=\"After.\"\n[Third]\ntext=\"Here.\"\n")
+	_same(unterminated.about(_game("Taxi"), {}), "", "an unterminated note cannot be used")
+	_same(unterminated.about(_game("Next"), {}), "After.", "the next note survives an unterminated one")
+	_same(unterminated.about(_game("Third"), {}), "Here.", "and so does the one after it")
+	_same(unterminated.wrong, PackedStringArray(["[Taxi]"]), "only the unterminated note is wrong")
 	_on_the_sheet(notes)
 	_rows()
 	DirAccess.remove_absolute(_path)
@@ -95,3 +108,50 @@ func _same(got: Variant, wanted: Variant, what: String) -> void:
 	if got != wanted:
 		failures += 1
 		printerr("FAIL %s: got %s, wanted %s" % [what, got, wanted])
+
+func _same_title() -> void:
+	var notes := _notes("""[High Tide]
+text="All editions."
+[High Tide]
+year=1991
+text="Early table."
+[High Tide]
+year=1991
+maker="North"
+text="North rules."
+[High Tide]
+year=1991
+maker="North"
+program="Pinball FX3"
+text="North in FX3."
+[High Tide]
+maker="South"
+text="South only."
+""")
+	var table := _game("High Tide")
+	var fx: Dictionary = table.versions[0]
+	table.maker = "NORTH"
+	table.year = 1991
+	_same(notes.about(table, fx), "North in FX3.", "program on a specific table")
+	_same(notes.about(table, {}), "North rules.", "other programs on that table")
+	table.maker = "South"
+	_same(notes.about(table, fx), "Early table.", "the year is more specific than the maker alone")
+	table.year = 2000
+	_same(notes.about(table, fx), "South only.", "maker without a year")
+	table.maker = "North"
+	_same(notes.about(table, fx), "All editions.", "a different year gets the general note")
+	var only := _notes("""[High Tide]
+year=1991
+maker="North"
+text="For one edition."
+[High Tide]
+year="not a year"
+text="Do not show."
+[High Tide]
+maker=42
+text="Not this one either."
+""")
+	_same(only.has(table), false, "no note indicator on a different edition")
+	_same(only.wrong.size(), 2, "invalid qualifiers never turn into general notes")
+	table.year = 1991
+	_same(only.about(table, fx), "For one edition.", "a bad note leaves its neighbour alone")

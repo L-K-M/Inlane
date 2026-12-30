@@ -22,6 +22,8 @@ const Sound := preload("res://src/sound.gd")
 const Store := preload("res://src/store.gd")
 const PINBALLX := "C:/PinballX"
 const PICTURES := "user://pictures"
+## The PinballX folder from the command line, for reading the lists again.
+var _pinballx := PINBALLX
 ## How far the trackball or the spinner turns for one step, and how fast that is forgotten.
 const ROLL := 42.0
 const ROLL_REST := 0.25
@@ -66,7 +68,7 @@ var _minute := -1
 var _night := false
 ## Another program in front is no rest. Tests have no focus and replace this.
 var _in_front := func() -> bool: return get_window().has_focus()
-## Preparing pictures was interrupted by a table and has to go on after it.
+## Picture preparation has to be planned again after a table or a spoiled cache file.
 var _pictures_wait := false
 ## Why no table can be started at all, or "".
 var _no_play := ""
@@ -95,6 +97,7 @@ static func _option(args: PackedStringArray, name: String, fallback: String) -> 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := _option(args, "--pinballx", PINBALLX)
+	_pinballx = folder
 	var pictures := _option(args, "--pictures", ProjectSettings.globalize_path(PICTURES))
 	library.open(folder)
 	prepare = Prepare.new(pictures, Media.new(folder, library.titles))
@@ -110,6 +113,7 @@ func _ready() -> void:
 	glass = Glass.new()
 	art.folder = pictures
 	add_child(art)
+	art.spoiled.connect(func(file): prepare.suspect(file); _pictures_wait = true)
 	app.library = library
 	app.art = art
 	app.store = Store.new()
@@ -272,8 +276,7 @@ func _read_clock() -> void:
 		return
 	_night = night
 	Look.set_night(night)
-	for part: Control in [app.console, app.leaving, app.sheet]:
-		part.queue_redraw()
+	app.reprint()
 	glass.refresh()
 
 
@@ -443,11 +446,26 @@ func _act(action: String) -> bool:
 		_end_rest(action == "start" and not glass.asleep)
 		return false
 	if app.is_pulled():
-		# Any button is a change of mind. Exit does nothing else.
+		# Any button is a change of mind, except Launch while the real plunger is pulled: see _launch().
+		# Exit does nothing else.
 		_stop_pull()
 		if action == "exit":
 			return false
+	# On the empty screen Start retries, but never while the Cabinet menu is open over it.
+	if app.problem and action == "start" and not app.leaving.visible:
+		_retry_library()
+		return true
 	return app.act(action)
+
+
+## Start on the empty screen reads the lists again: PinballX may have been set up meanwhile.
+func _retry_library() -> void:
+	library.open(_pinballx)
+	app.load_library()
+	for game in library.games:
+		game.has_note = notes.has(game)
+	if not library.games.is_empty() and _planning < 0:
+		_start_preparing.call_deferred()
 
 
 ## A plunger that is still pulled has to go back first before it counts again. If Launch pulled,
@@ -492,6 +510,9 @@ func _plunge(what: int) -> void:
 		return
 	match what:
 		Plunger.PULL:
+			# The physical plunger took over; clear any held Launch so it
+			# cannot reappear after the plunger is released or eased.
+			_forget_launch()
 			app.pull(_plunger.pull)
 		Plunger.SHOT:
 			app.shoot(_plunger.held)
@@ -522,6 +543,10 @@ func _launch(pressed: bool) -> void:
 			app.act("launch")
 		elif app.leaving.visible or app.sheet.busy or app.problem:
 			return
+		elif app.is_pulled() and _plunger.is_pulled():
+			# A real plunger pull wins; Launch does nothing while it is pulled. On an open table the
+			# plunger pulls nothing, and Launch still opens Details.
+			return
 		else:
 			_launch_at = Time.get_ticks_msec()
 			app.console.pressed = not app.sheet.is_open()
@@ -529,6 +554,9 @@ func _launch(pressed: bool) -> void:
 	elif _launch_at >= 0:
 		var held := Time.get_ticks_msec() - _launch_at
 		_forget_launch()
+		if app.is_pulled() and _plunger.is_pulled():
+			# The plunger took over while Launch was held; its own release shoots.
+			return
 		if held < HOLD_LAUNCH:
 			_act("launch")
 		elif app.is_pulled():
@@ -537,7 +565,9 @@ func _launch(pressed: bool) -> void:
 
 
 func _hold_launch() -> void:
-	if _launch_at >= 0 and not app.sheet.is_open() and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
+	# A real plunger pull wins over a held Launch; the plates must not jump.
+	if _launch_at >= 0 and not _plunger.is_pulled() and not app.sheet.is_open() \
+			and Time.get_ticks_msec() - _launch_at >= HOLD_LAUNCH:
 		app.pull(_launch_pull(Time.get_ticks_msec() - _launch_at))
 
 
@@ -572,9 +602,15 @@ static func refusal_text(version: Dictionary, reason: String) -> String:
 func _refusal(version: Dictionary) -> String:
 	if _no_play:
 		return _no_play
-	if History.name_of(version) in _missing:
-		return "Program missing. Choose another table."
-	var reason: String = Launch.plan(version, library.settings).get("problem", "")
+	var plan := Launch.plan(version, library.settings)
+	var name_in_history := History.name_of(version)
+	if name_in_history in _missing:
+		# A drive or a program can return without the cabinet restarting.
+		var program: String = plan.get("exe", "")
+		if program.is_empty() or not FileAccess.file_exists(program):
+			return "Program missing. Choose another table."
+		_missing.erase(name_in_history)
+	var reason: String = plan.get("problem", "")
 	if not reason:
 		return ""
 	# Keep the diagnostic for the opened machine, without logging every idle candidate.
@@ -690,7 +726,7 @@ func _input(event: InputEvent) -> void:
 	if _game_open:
 		return
 	if event is InputEventKey:
-		if event.keycode not in [KEY_SHIFT, KEY_TAB, KEY_BACKSPACE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_CTRL, KEY_ALT, KEY_1, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Q, KEY_ESCAPE]:
+		if event.keycode not in [KEY_SHIFT, KEY_TAB, KEY_BACKSPACE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_CTRL, KEY_ALT, KEY_1, KEY_KP_1, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Q, KEY_ESCAPE]:
 			if event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed \
 					and event.keycode >= KEY_A and event.keycode <= KEY_Z:
 				_type(char(event.keycode))
@@ -758,7 +794,7 @@ func _key(event: InputEventKey) -> void:
 			_tilt(-1, event.pressed)
 		KEY_ALT:
 			_tilt(1, event.pressed)
-		KEY_1, KEY_ENTER, KEY_KP_ENTER:
+		KEY_1, KEY_KP_1, KEY_ENTER, KEY_KP_ENTER:
 			_press("start", event.pressed)
 		KEY_SPACE:
 			_launch(event.pressed)
@@ -794,7 +830,12 @@ func _tilt(direction: int, pressed: bool) -> void:
 
 ## The trackball moves in all directions, the spinner from table to table like a held flipper.
 func _turn(by: Vector2) -> void:
-	if by == Vector2.ZERO or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	_rolled(by, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+
+
+## The same, with the pointer's state said here, so that it can be tried without a pointer.
+func _rolled(by: Vector2, captured: bool) -> void:
+	if by == Vector2.ZERO or not captured:
 		return
 	var now := Time.get_ticks_msec()
 	if now - _rolled_at > ROLL_REST * 1000:

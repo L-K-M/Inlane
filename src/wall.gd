@@ -63,8 +63,16 @@ var _cell_y := PackedFloat64Array()
 var _heading_y := PackedFloat64Array()
 var _length := 0.0
 var _glow := {}
+## Cell indices by game, so that find() does not scan every cell. A game can
+## appear in several sections (Favourites, Recently played, A to Z), so each
+## entry is a list of indices.
+var _cells_by_game := {}
 var _show_ratings := false
 var _arcade := false
+## Wrapped titles of tiles without a picture, by title, size and width. Bounded like
+## the width cache: while the wall scrolls, every tile asked for its title again.
+var _paragraphs := {}
+const PARAGRAPHS_MAX := 1024
 var _calm := ShaderMaterial.new()
 ## The headings, the frame and the sign are lamps and lie over the pictures, so they keep their light.
 ## A frame that fades lies under the picture that is lit now.
@@ -92,6 +100,8 @@ func fill(new_sections: Array[Dictionary], show_ratings := false, arcade := fals
 	_cell_y.clear()
 	_heading_y.clear()
 	_glow.clear()
+	_paragraphs.clear()
+	_cells_by_game.clear()
 	var y := TOP
 	var row := 0
 	for at in sections.size():
@@ -111,6 +121,7 @@ func fill(new_sections: Array[Dictionary], show_ratings := false, arcade := fals
 				"game": game, "section": at, "row": row, "column": column,
 				"rect": Rect2(MARGIN + column * (TILE.x + GAP), y, TILE.x, TILE.y),
 			})
+			_cells_by_game.get_or_add(game, []).append(cells.size() - 1)
 			column += 1
 		row += 1
 		y += TILE.y + BETWEEN
@@ -135,8 +146,8 @@ func place() -> Vector2i:
 
 
 func find(game: Game, in_section := -1) -> int:
-	for at in cells.size():
-		if cells[at].game == game and (in_section < 0 or cells[at].section == in_section):
+	for at in _cells_by_game.get(game, []):
+		if in_section < 0 or cells[at].section == in_section:
 			return at
 	return -1
 
@@ -414,13 +425,8 @@ func _draw_rating(game: Game, box: Rect2, scale: float) -> void:
 
 func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void:
 	var size_ := int(38 * scale)
-	var paragraph := TextParagraph.new()
-	paragraph.width = box.size.x
-	paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	paragraph.max_lines_visible = 4
-	paragraph.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	paragraph.add_string(title, Look.BOLD, size_)
-	var height := paragraph.get_size().y
+	var found := _title_paragraph(title, box.size.x, size_)
+	var height: float = found.height
 	var y := box.end.y - height if at_foot else box.get_center().y - height / 2
 	if at_foot:
 		# Keep the first line of a long caption as legible as the last, even on white.
@@ -429,4 +435,21 @@ func _draw_title(title: String, box: Rect2, scale: float, at_foot: bool) -> void
 		var ramp := 104 * scale
 		draw_texture_rect(_shade, Rect2(left, y - ramp, width, ramp), false, Color(1, 1, 1, _lamps()))
 		draw_rect(Rect2(left, y, width, height + 10 * scale), Color(0.03, 0.03, 0.04, 0.78 * _lamps()))
-	paragraph.draw(get_canvas_item(), Vector2(box.position.x, y), Color(Look.TEXT, _lamps()))
+	found.paragraph.draw(get_canvas_item(), Vector2(box.position.x, y), Color(Look.TEXT, _lamps()))
+
+
+## The wrapped title of a tile, shaped once per title, width and size. The key keeps the
+## exact width, so 228.1 and 228.9 do not share one paragraph.
+func _title_paragraph(title: String, width: float, size_: int) -> Dictionary:
+	var key := "%s|%d|%s" % [title, size_, width]
+	if key not in _paragraphs:
+		if _paragraphs.size() >= PARAGRAPHS_MAX:
+			_paragraphs.clear()
+		var paragraph := TextParagraph.new()
+		paragraph.width = width
+		paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		paragraph.max_lines_visible = 4
+		paragraph.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		paragraph.add_string(title, Look.BOLD, size_)
+		_paragraphs[key] = {"paragraph": paragraph, "height": paragraph.get_size().y, "width": width}
+	return _paragraphs[key]

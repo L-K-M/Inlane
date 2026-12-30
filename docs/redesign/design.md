@@ -174,6 +174,8 @@ Smallest sizes with today's library: 24 px on the apron (needed: 17), 40 px at t
 
 Static variables in `src/look.gd`, set by `Look.set_night()`. Contrast is computed with the WCAG formula and checked by `_contrast()` in `tests/run.gd`.
 
+**Historical.** These are the colours as they were designed. At the cabinet the owner chose a darker day enamel, darker colours to go with it and another paper for the owner's note, and moved the night to 20:00. `src/look.gd` has the values in force, [README.md](README.md#what-the-owner-decided-at-the-cabinet) the decisions, and the [cabinet index](../cabinet-index/README.md#5-design-system) the contrast of each pair.
+
 | Token | Day | Night | Role | Contrast day / night |
 |---|---|---|---|---|
 | `enamel` | `#dcd8cb` | `#24211c` | Apron, reel frame | |
@@ -203,6 +205,8 @@ Red means a place, so a problem cannot be red as well. It is amber on an ink pla
 Why a night print and not a dimmer: dimmed to 80 %, `faint` and `red` fall to 4.3 and 4.0. Dimmed to 55 %, even `letters` fall to 4.3. The night print's enamel gives off about 1/45 of the light of the day's (relative luminance 0.015 against 0.686) and passes everywhere.
 
 ### Motion and effects
+
+**Historical.** The row for fast steps changed most: the wall keeps sliding, only the brightest parts of the pictures are toned down, and the section sign appears above eight tables a second. `PAUSE`, `SPIN_GAP`, `QUICK`, `FAST` and `WILD` in `src/app.gd` and `GLOOM`, `BRIGHTEST`, `FRAME` and `SIGN` in `src/wall.gd` have the numbers in force. [README.md](README.md#what-differs-from-the-plan) lists every departure.
 
 | Token | What moves | Duration and curve | Effect | Cost | With reduced motion |
 |---|---|---|---|---|---|

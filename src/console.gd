@@ -74,6 +74,10 @@ func _index() -> Dictionary:
 	var jump := _names.size() > 1
 	var before := _names[_section - 1] if jump else ""
 	var next := _names[(_section + 1) % _names.size()] if jump else ""
+	# With two sections both Tilt keys reach the same name; showing it on
+	# both sides reads as a mistake. Leave the left side empty.
+	if _names.size() == 2:
+		before = ""
 	var plate := Rect2(332, 182, 416, 60)
 	var count_room := 172.0
 	var face := Look.SEMIBOLD
@@ -146,15 +150,31 @@ func _draw_table() -> void:
 	Look.key(self, "START", Vector2(open, TITLE_Y), 34)
 	Look.line(self, Look.SEMIBOLD, "Open", Vector2(open + Look.key_width("START", 34) + 12, TITLE_Y), 38, Look.letters)
 	var title := Look.title(Look.SEMIBOLD, _game.title, open - 24 - left, 60, 40) if scanning else _title
+	var title_font := Look.SEMIBOLD if scanning else Look.BOLD
 	for i in title.rows.size():
 		var y: float = TITLE_Y if title.rows.size() == 1 else 74.0 + 48 * i
-		Look.line(self, Look.SEMIBOLD if scanning else Look.BOLD, title.rows[i], Vector2(left, y), title.size, Look.letters)
+		Look.line(self, title_font, title.rows[i], Vector2(left, y), title.size, Look.letters)
 	if title.rows.size() > 1:
+		# The second row sits at y=122 and the note at FACTS_Y=143, only 21px
+		# apart. Draw the note only when its left edge clears the second row's
+		# right edge with a minimum gap, measured with the actual fonts.
+		if note and _note_clears_row(title_font, title.rows[1], title.size, left, note, size.x):
+			Look.line(self, Look.MEDIUM, note, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
 		return
 	if note:
 		Look.line(self, Look.MEDIUM, note, Vector2(MARGIN, FACTS_Y), 38, Look.faint, HORIZONTAL_ALIGNMENT_RIGHT, right - MARGIN)
 		right -= Look.width(Look.MEDIUM, note, 38) + 24
 	Look.facts(self, _game, Vector2(MARGIN, FACTS_Y), right - MARGIN, 38)
+
+
+## Whether a right-aligned note at FACTS_Y clears a title row horizontally.
+## The row starts at `left` and the note ends at `screen_width - MARGIN`.
+## A 12px minimum gap keeps them visually separate.
+static func _note_clears_row(font: Font, row_text: String, row_size: int, left: float, note: String, screen_width: float) -> bool:
+	var row_right := left + Look.width(font, row_text, row_size)
+	var note_width := Look.width(Look.MEDIUM, note, 38)
+	var note_left := screen_width - MARGIN - note_width
+	return note_left > row_right + 12.0
 
 
 ## Start and what it does end at the right margin. The title has the room before it.

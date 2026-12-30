@@ -3,6 +3,8 @@ extends Node
 ## through the wall never waits for the disk.
 
 signal arrived(id: String, size: String)
+## A generated cache file was present but could not be decoded.
+signal spoiled(file: String)
 
 const Game := preload("res://src/game.gd")
 const Look := preload("res://src/look.gd")
@@ -38,6 +40,8 @@ var _revision := 0
 var _waiting: Array[String] = []
 var _loading := {}
 var _loaded := {}
+var _spoiled: Array[String] = []
+var _spoiled_ones := {}
 var _recent := {}
 var _small := {}
 var keep_small := KEEP_SMALL
@@ -111,6 +115,14 @@ func keep_only(game: Game) -> void:
 
 
 func _process(_delta: float) -> void:
+	while true:
+		_lock.lock()
+		if _spoiled.is_empty():
+			_lock.unlock()
+			break
+		var file := _spoiled.pop_front() as String
+		_lock.unlock()
+		spoiled.emit(file)
 	# A completed worker still owns its slot until the image is delivered.
 	# This bounds decoded images waiting for upload and prevents duplicate reads.
 	var left := UPLOADS
@@ -176,10 +188,29 @@ func _read(name: String, revision: int) -> void:
 	if detail:
 		path = path.trim_suffix(FILES.detail) + FILES.glass
 	var image: Image = null
-	if FileAccess.file_exists(path):
+	var existed := FileAccess.file_exists(path)
+	var modified := 0
+	var bytes := -1
+	if existed:
+		modified = FileAccess.get_modified_time(path)
+		bytes = FileAccess.get_size(path)
 		image = Image.load_from_file(path)
 		if image and image.is_empty():
 			image = null
+	if existed and image == null and Prepare.output_name(path.get_file()):
+		# Never remove cache files here: a replacement may arrive at the same time.
+		# Remember this version so retrying the same damaged file cannot report forever.
+		var stamp := "%d|%d" % [modified, bytes]
+		_lock.lock()
+		if _spoiled_ones.get(path.get_file()) != stamp:
+			_spoiled_ones[path.get_file()] = stamp
+			if path.get_file() not in _spoiled:
+				_spoiled.append(path.get_file())
+		_lock.unlock()
+	elif image:
+		_lock.lock()
+		_spoiled_ones.erase(path.get_file())
+		_lock.unlock()
 	var trait_: Variant = null
 	if image and detail:
 		image = Pictures.cover(image, Pictures.TILE)

@@ -20,6 +20,7 @@ const Pictures := preload("res://src/pictures.gd")
 const Prepare := preload("res://src/prepare.gd")
 const Details := preload("res://src/details.gd")
 const Resume := preload("res://src/resume.gd")
+const Settings := preload("res://src/settings.gd")
 const Sheet := preload("res://src/sheet.gd")
 const Store := preload("res://src/store.gd")
 const Tiltburst := preload("res://src/tiltburst.gd")
@@ -61,8 +62,11 @@ func _run() -> void:
 	_turning()
 	_pictures()
 	_preparing()
+	_film_scratch()
+	_blank_pipeline()
 	_many_stand_ins()
 	await _other_pictures()
+	_sanitised()
 	_launching()
 	_arguments()
 	_history()
@@ -76,12 +80,15 @@ func _run() -> void:
 	await _app()
 	await _playing()
 	await _dressing_up()
+	await _idle_print()
 	_late_glass()
 	await _lamps()
 	await _shooting()
 	await _sounding()
 	await _resume()
+	await _retry()
 	_broken()
+	await _night()
 	_remove(folder)
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -99,8 +106,22 @@ func _titles() -> void:
 	same(titles.read("Black Knight 2000 (Williams 1989)").title, "Black Knight 2000", "number in a title")
 	same(titles.read("Indianapolis 500", "Midway", "1995").title, "Indianapolis 500", "number without brackets")
 	same(titles.read("Terminator 2: Judgment Day (Williams 1991)").title, "Terminator 2: Judgment Day", "colon")
+	# A year-only parenthetical is year metadata: the year is read even
+	# without a maker, so same-title machines with different years stay
+	# distinct. The parenthetical is stripped from the title by clean().
+	var br := titles.read("Blade Runner (2049)")
+	same([br.title, br.maker, br.year], ["Blade Runner", "", 2049], "year-only parenthetical reads the year")
+	var bd := titles.read("Blind Date (1985)")
+	same([bd.title, bd.maker, bd.year], ["Blind Date", "", 1985], "year-only parenthetical reads the year")
+	same(titles.read("Blind Date (1985)", "", "1985").year, 1985, "listed year is still read")
+	# Distinct identities: same title key, different years.
+	var br82 := titles.read("Blade Runner (1982)")
+	same(br.title, br82.title, "same title after stripping the parenthetical")
+	check(br.year != br82.year, "year keeps same-title machines distinct")
 	same(titles.read("hpgf-052-DOF").title, "Harry Potter and the Goblet of Fire", "correction")
 	same(titles.read("x", "BALLY", "1997").maker, "Bally", "maker correction")
+	same(titles.read("x", "Bally", "1997").maker, "Bally", "maker correction ignores case")
+	same(titles.read("x", "bally", "1997").maker, "Bally", "maker correction ignores case")
 	same(titles.key("The Machine - Bride of Pin-Bot"), titles.key("The Machine Bride of Pinbot"), "spelling")
 	same(titles.key("Motörhead"), "motorhead", "accents")
 	same(titles.sort_key("The Addams Family"), "addams family", "article")
@@ -438,6 +459,18 @@ func _moving() -> void:
 	check(wall._cell_y.is_empty() and wall._heading_y.is_empty(), "empty wall clears both indexes")
 	same(wall.place(), Vector2i.ZERO, "no place on an empty wall")
 	check(wall.current() == null and not wall.step(1, true) and not wall.climb(1) and not wall.jump(1), "empty wall")
+	# find() uses the game-to-cells dictionary built by fill().
+	wall.fill([{"name": "a", "games": games.slice(0, 6)}, {"name": "b", "games": games.slice(6)}])
+	same(wall.find(games[0]), 0, "find finds the first cell of a game")
+	same(wall.find(games[9]), 9, "find finds the last cell of a game")
+	same(wall.find(games[3], 0), 3, "find within a section")
+	same(wall.find(games[3], 1), -1, "find in the wrong section misses")
+	same(wall.find(Game.new()), -1, "find misses a game not on the wall")
+	# A game in two sections is found in both.
+	var shared := Game.new()
+	wall.fill([{"name": "a", "games": [shared]}, {"name": "b", "games": [shared]}])
+	same(wall.find(shared), 0, "find returns the first occurrence")
+	same(wall.find(shared, 1), 1, "find returns the occurrence in the named section")
 	wall.free()
 
 
@@ -457,7 +490,8 @@ func _section_strip() -> void:
 			var panel := strip.index
 			same(panel.jump, names.size() > 1, "Tilt availability")
 			if panel.jump and panel.plate.size.x == 416:
-				same([panel.before, panel.next], [names[i - 1], names[(i + 1) % names.size()]], "Tilt destinations wrap")
+				var want_before: String = "" if names.size() == 2 else names[i - 1]
+				same([panel.before, panel.next], [want_before, names[(i + 1) % names.size()]], "Tilt destinations wrap")
 			same([panel.label, panel.count], [names[i], "1,000 of 5,000"], "position is local to the section")
 			check(Look.width(Look.SEMIBOLD, panel.label, panel.label_size) <= panel.label_room and Look.width(Look.SEMIBOLD, panel.count, panel.count_size) <= panel.count_room, "label and count clear one another")
 	strip.show_sections(PackedStringArray(["É".repeat(100), "Next"]))
@@ -466,6 +500,59 @@ func _section_strip() -> void:
 	strip.show_table(null, 1, Vector2i(1, 2))
 	check(not strip.index.before and not strip.index.next and strip.index.jump, "long neighbour hides both previews only")
 	strip.free()
+	_note_overlap()
+
+
+## The preparation note beside a wrapped title must clear the second row
+## horizontally, measured with the shipped fonts at both favourite positions
+## and in scanning mode.
+func _note_overlap() -> void:
+	const SCREEN := 1080.0
+	const MARGIN := 28.0
+	const NOTE := "Pictures 100%"
+	# Short second row: note clears at both favourite positions, both fonts.
+	for favourite in [false, true]:
+		var left := MARGIN + (60.0 if favourite else 0.0)
+		for font in [Look.BOLD, Look.SEMIBOLD]:
+			check(Console._note_clears_row(font, "Fi", 40, left, NOTE, SCREEN), "short row clears: favourite=%s bold=%s" % [favourite, font == Look.BOLD])
+	# Very long second row (wide enough to reach the note): suppressed.
+	var long_row := "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	for favourite in [false, true]:
+		var left := MARGIN + (60.0 if favourite else 0.0)
+		for font in [Look.BOLD, Look.SEMIBOLD]:
+			check(not Console._note_clears_row(font, long_row, 40, left, NOTE, SCREEN), "long row suppresses note: favourite=%s bold=%s" % [favourite, font == Look.BOLD])
+	# Boundary: find strings just above and below the clearance threshold.
+	var note_width := Look.width(Look.MEDIUM, NOTE, 38)
+	var note_left := SCREEN - MARGIN - note_width
+	var threshold_width := note_left - MARGIN - 12.0
+	var above := ""
+	var below := ""
+	for n in range(1, 200):
+		var candidate := "A".repeat(n)
+		var w := Look.width(Look.BOLD, candidate, 40)
+		if w > threshold_width and above.is_empty():
+			above = candidate
+		if w <= threshold_width:
+			below = candidate
+	check(not above.is_empty() and not below.is_empty(), "found boundary strings")
+	check(not Console._note_clears_row(Look.BOLD, above, 40, MARGIN, NOTE, SCREEN), "row above threshold suppresses note")
+	check(Console._note_clears_row(Look.BOLD, below, 40, MARGIN, NOTE, SCREEN), "row below threshold clears note")
+	# Favourite position shifts the row right by 60px, reducing clearance.
+	# A row that clears at the standard position may not clear at favourite.
+	var fav_left := MARGIN + 60.0
+	var fav_threshold := note_left - fav_left - 12.0
+	var fav_above := ""
+	var fav_below := ""
+	for n in range(1, 200):
+		var candidate := "A".repeat(n)
+		var w := Look.width(Look.BOLD, candidate, 40)
+		if w > fav_threshold and fav_above.is_empty():
+			fav_above = candidate
+		if w <= fav_threshold:
+			fav_below = candidate
+	if not fav_above.is_empty() and not fav_below.is_empty():
+		check(not Console._note_clears_row(Look.BOLD, fav_above, 40, fav_left, NOTE, SCREEN), "favourite: row above threshold suppresses")
+		check(Console._note_clears_row(Look.BOLD, fav_below, 40, fav_left, NOTE, SCREEN), "favourite: row below threshold clears")
 
 
 func _turning() -> void:
@@ -484,6 +571,7 @@ func _turning() -> void:
 
 func _pictures() -> void:
 	_art_cache()
+	_spoiled_rebuild()
 	var wide := Image.create_empty(192, 108, false, Image.FORMAT_RGBA8)
 	wide.fill(Color.RED)
 	wide.fill_rect(Rect2i(182, 0, 10, 108), Color.BLUE)
@@ -552,8 +640,124 @@ func _art_cache() -> void:
 	check(art._loading.is_empty() and art._loaded.is_empty(), "all decoded work drains")
 	art.free()
 
+	var spoil := Art.new()
+	spoil.folder = folder.path_join("empty-cache")
+	var damaged := Game.new()
+	damaged.id = "damaged"
+	var file := Prepare.file_id(damaged) + ".tile.jpg"
+	_write_bytes("empty-cache/" + file, "not a picture".to_utf8_buffer())
+	var heard: Array[String] = []
+	spoil.spoiled.connect(func(name: String): heard.append(name))
+	spoil.texture(damaged, "tile")
+	spoil._process(0.0)
+	for task in spoil._loading.values():
+		while not WorkerThreadPool.is_task_completed(task):
+			OS.delay_msec(1)
+	spoil._process(0.0)
+	spoil._process(0.0)
+	check(FileAccess.file_exists(folder.path_join("empty-cache").path_join(file)), "an undecodable generated picture is preserved")
+	spoil.forget_missing()
+	spoil.texture(damaged, "tile")
+	_drain_art(spoil)
+	same(heard, [file], "the same damaged picture is not reported forever")
+	var glass_file := Prepare.file_id(damaged) + ".glass.jpg"
+	_write_bytes("empty-cache/" + glass_file, "not a picture".to_utf8_buffer())
+	spoil.texture(damaged, "detail")
+	spoil._process(0.0)
+	for task in spoil._loading.values():
+		while not WorkerThreadPool.is_task_completed(task):
+			OS.delay_msec(1)
+	spoil._process(0.0)
+	spoil._process(0.0)
+	check(FileAccess.file_exists(folder.path_join("empty-cache").path_join(glass_file)), "a spoiled backglass behind a detail is preserved")
+	same(heard, [file, glass_file], "the exact spoiled pictures are reported")
+	check(Prepare.output_name(file), "generated picture name")
+	check(not Prepare.output_name("family.full.jpg") and not Prepare.output_name("0123456789abcdef.copy.tile.jpg"), "nearby personal names stay out")
+	spoil.free()
+
+
+func _drain_art(art: Art) -> void:
+	art._process(0.0)
+	for task in art._loading.values():
+		while not WorkerThreadPool.is_task_completed(task):
+			OS.delay_msec(1)
+	art._process(0.0)
+	art._process(0.0)
+
+
+## A spoiled cache file survives offline scans and is replaced only when its source can be read.
+func _spoiled_rebuild() -> void:
+	var library := _open()
+	var game := _game(library, "Gold Strike")
+	var id := Prepare.file_id(game)
+	var key := id + "/table"
+	var tile := id + ".tile.jpg"
+	var source_path := "regenerate/Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png"
+	var picture := Image.create_empty(320, 180, false, Image.FORMAT_RGB8)
+	picture.fill(Color.GREEN)
+	_write_bytes(source_path, picture.save_png_to_buffer())
+	var source := folder.path_join(source_path)
+	_write_bytes("regenerate-cache/" + id + ".full.jpg", picture.save_jpg_to_buffer())
+	_write("regenerate-cache/" + tile, "not a picture")
+	var stamp := "%s|%d|%d" % [source, FileAccess.get_modified_time(source), FileAccess.get_size(source)]
+	var pictures := {}
+	pictures[key] = "ready"
+	pictures[key + ".from"] = stamp
+	_write("regenerate-cache/index.json", JSON.stringify({"recipe": Prepare.RECIPE, "pictures": pictures}))
+	var root := folder.path_join("regenerate")
+	var media_folder := root.path_join("Media")
+	var away := root.path_join("Media-away")
+	DirAccess.rename_absolute(media_folder, away)
+	var cache := folder.path_join("regenerate-cache")
+	var prepare := Prepare.new(cache, Media.new(root, library.titles))
+	var art := Art.new()
+	art.folder = cache
+	var heard: Array[String] = []
+	art.spoiled.connect(func(file: String): heard.append(file); prepare.suspect(file))
+	art.texture(game, "tile")
+	_drain_art(art)
+	same(heard, [tile], "the spoiled cache file is reported")
+	same(prepare.plan([game]), 0, "offline media does not rebuild it")
+	same(FileAccess.get_file_as_string(cache.path_join(tile)), "not a picture", "offline media preserves the cache file")
+	DirAccess.rename_absolute(away, media_folder)
+	same(prepare.plan([game]), 1, "an available source rebuilds it")
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	var rebuilt := Image.load_from_file(cache.path_join(tile))
+	check(rebuilt != null and rebuilt.get_size() == Pictures.TILE, "the spoiled tile is regenerated")
+	prepare.suspect(tile)
+	same(prepare.plan([game]), 0, "a late report from before the rebuild does not replan")
+	check(not prepare._suspected(tile), "the late report is cleared by the valid replacement")
+	_write(source_path, "the source is broken now")
+	same(prepare.plan([game]), 1, "a changed damaged source is tried once")
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	check(Image.load_from_file(cache.path_join(tile)) != null, "the failed replacement keeps the last good tile")
+	same(prepare._index.get(key), "failed", "the failed replacement is still reported in the index")
+	same(prepare.plan([game]), 0, "and does not rebuild forever")
+	# A source that is whole but black is no damage: the table has no picture any more.
+	picture.fill(Color.BLACK)
+	_write_bytes(source_path, picture.save_png_to_buffer())
+	same(prepare.plan([game]), 1, "a source that turned black is read")
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	same([prepare._index.get(key), prepare.has(game, "table")], ["blank", false], "and is no picture")
+	check(not FileAccess.file_exists(cache.path_join(tile)) and not FileAccess.file_exists(cache.path_join(id + ".full.jpg")), "so the picture from before goes")
+	art.free()
+
 
 func _brightness() -> void:
+	# Blank check on already-flattened RGB images. The full production path
+	# (RGBA source through Prepare._make) is covered by _blank_pipeline().
+	var black := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
+	black.fill(Color.BLACK)
+	check(Pictures.is_blank(black), "opaque black is blank")
+	var white := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
+	white.fill(Color.WHITE)
+	check(not Pictures.is_blank(white), "opaque white is not blank")
 	var photo := Image.create_empty(120, 180, false, Image.FORMAT_RGB8)
 	photo.fill(Color(0.18, 0.18, 0.18))
 	check(is_equal_approx(Pictures.exposure(photo), Pictures.BRIGHTEST), "a dark photograph is brightened, up to a limit")
@@ -683,8 +887,18 @@ func _preparing() -> void:
 	for file in personal:
 		_write("pictures/" + file, "keep me")
 	_write("pictures/notes.txt", "not ours")
+	var legacy := ["frame0.png", "frame1.png", "frame2.png", "frame3.png", "look0-01.jpg", "look0-14.jpg", "look1-01.jpg", "look2-07.jpg", "look3-14.jpg"]
+	for file in legacy:
+		_write("pictures/" + file, "not ours")
+	var near := ["frame4.png", "look0-00.jpg", "look0-15.jpg", "look0-01.png"]
+	for file in near:
+		_write("pictures/" + file, "not ours")
 	same(prepare.plan(library.games), 5, "pictures to prepare")
 	check(not FileAccess.file_exists(target.path_join("0123456789abcdef.mark.webp")), "pictures of unknown tables go")
+	for file in legacy:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "legacy scratch-looking file %s stays" % file)
+	for file in near:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "similar file %s stays" % file)
 	check(FileAccess.file_exists(target.path_join("notes.txt")), "other files stay")
 	for file in personal:
 		same(FileAccess.get_file_as_string(target.path_join(file)), "keep me", "unrelated picture survives cleanup")
@@ -695,11 +909,13 @@ func _preparing() -> void:
 	check(prepare.has(_game(library, "The Addams Family"), "logo"), "logo borrowed, with a wrong file ending")
 	same(prepare.problems.size(), 2, "damaged picture reported")
 	check(not prepare.has(_game(library, "Gold Strike"), "glass"), "a black picture is no picture")
-	check(not FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "Table 1")) + ".tile.jpg")), "old pictures are cleared away")
+	check(not FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "Table 1")) + ".tile.jpg")), "pictures of tables without a source are cleared away")
 	var base := target.path_join(Prepare.file_id(_game(library, "Gold Strike")))
 	same(Image.load_from_file(base + ".tile.jpg").get_size(), Pictures.TILE, "tile written")
 	var again := Prepare.new(target, Media.new(folder, library.titles))
 	same(again.plan(library.games), 0, "nothing to do the second time")
+	for file in legacy:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "with no film work %s still stays" % file)
 	DirAccess.remove_absolute(base + ".tile.jpg")
 	same(again.plan(library.games), 1, "a lost thumbnail is prepared again")
 	again.start()
@@ -723,6 +939,8 @@ func _preparing() -> void:
 	same(_fingerprint(), before, "PinballX's files are untouched")
 	var offline := Prepare.new(target, Media.new(folder.path_join("offline"), library.titles))
 	same(offline.plan(library.games), 0, "offline media schedules no preparation")
+	for file in legacy:
+		same(FileAccess.get_file_as_string(target.path_join(file)), "not ours", "offline scan keeps loose file %s" % file)
 	check(FileAccess.file_exists(base + ".tile.jpg"), "offline media keeps prepared artwork")
 	check(offline._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table") == "ready", "offline media keeps the cache index")
 	_pausing(library)
@@ -755,6 +973,90 @@ func _preparing() -> void:
 	check(not slow.is_running(), "finished worker is released")
 	var left := busy._jobs.size() - busy._done
 	same(Prepare.new(folder.path_join("halt"), Media.new(folder, library.titles)).plan(library.games), left, "the index keeps what was finished: %d of %d left" % [left, work])
+
+
+
+## Two live instances must not share scratch names in a shared picture folder.
+func _film_scratch() -> void:
+	var library := _open()
+	var image := Image.create_empty(16, 16, false, Image.FORMAT_RGB8)
+	image.fill(Color.RED)
+	var tool_folder := folder.path_join("tool's folder")
+	_write_bytes("tool's folder/film-frame.png", image.save_png_to_buffer())
+	_write("first.mp4", "first film")
+	_write("second.mp4", "second film")
+	var log_path := tool_folder.path_join("film-targets.log")
+	var script := "#!/bin/sh\nhere=$(dirname \"$0\")\nlast=\nfor argument in \"$@\"; do\n\tlast=\"$argument\"\ndone\nprintf '%s\\n' \"$last\" >> \"$here/film-targets.log\"\ncp \"$here/film-frame.png\" \"$last\"\nsleep 0.2\n"
+	_write("tool's folder/copy-frame.sh", script)
+	FileAccess.set_unix_permissions(tool_folder.path_join("copy-frame.sh"), 448)
+	var shared := folder.path_join("shared-pictures")
+	for file in ["frame0.png", "look0-01.jpg"]:
+		_write("shared-pictures/" + file, "not ours")
+	var media := Media.new(folder, library.titles)
+	var first := Prepare.new(shared, media)
+	var second := Prepare.new(shared, media)
+	first.film_tool = tool_folder.path_join("copy-frame.sh")
+	second.film_tool = first.film_tool
+	var done := {}
+	var lock := Mutex.new()
+	var one := WorkerThreadPool.add_task(func():
+		var picture := first._frame(folder.path_join("first.mp4"))
+		lock.lock()
+		done["one"] = picture != null
+		lock.unlock()
+	)
+	var two := WorkerThreadPool.add_task(func():
+		var picture := second._frame(folder.path_join("second.mp4"))
+		lock.lock()
+		done["two"] = picture != null
+		lock.unlock()
+	)
+	while not (WorkerThreadPool.is_task_completed(one) and WorkerThreadPool.is_task_completed(two)):
+		OS.delay_msec(5)
+	WorkerThreadPool.wait_for_task_completion(one)
+	WorkerThreadPool.wait_for_task_completion(two)
+	same(done, {"one": true, "two": true}, "both live instances keep their film frame")
+	var lines := FileAccess.get_file_as_string(log_path).strip_edges().split("\n", false)
+	same(lines.size(), 2, "each live instance ran once")
+	if lines.size() == 2:
+		check(lines[0] != lines[1], "their scratch paths do not collide")
+		for line in lines:
+			check("inlane-frame" in line and not line.begins_with(shared), "scratch stays private: " + line)
+	for file in ["frame0.png", "look0-01.jpg"]:
+		same(FileAccess.get_file_as_string(shared.path_join(file)), "not ours", "loose shared file stays after live film work")
+
+
+## The blank check runs through the real Prepare pipeline: _flat() composites
+## onto black first, then is_blank() samples the RGB image. Resizing straight
+## RGBA before compositing would not be equivalent.
+func _blank_pipeline() -> void:
+	var library := _open()
+	var target := folder.path_join("blank-pictures")
+	# Alternating opaque black and transparent white pixels. Over black the
+	# transparent white contributes nothing, so every flattened pixel is black.
+	var mixed := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			mixed.set_pixel(x, y, Color.BLACK if (x + y) % 2 == 0 else Color(1, 1, 1, 0))
+	_write_bytes("Media/Future Pinball/Table Images/Gold Strike (Gottlieb 1975).png", mixed.save_png_to_buffer())
+	# Partially transparent light pixels on black: alpha 0.5 white over black
+	# flattens to mid-gray, which is not blank.
+	var partial := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	partial.fill(Color(1, 1, 1, 0.5))
+	_write_bytes("Media/Future Pinball/Table Images/The Addams Family (Bally 1992).png", partial.save_png_to_buffer())
+	var prepare := Prepare.new(target, Media.new(folder, library.titles))
+	prepare.plan(library.games)
+	prepare.start()
+	while not prepare.poll():
+		OS.delay_msec(5)
+	# The mixed image flattens to all-black, so it is blank and no tile is
+	# written. The index records "blank".
+	same(prepare._index.get(Prepare.file_id(_game(library, "Gold Strike")) + "/table"), "blank", "alternating black and transparent white is blank after flattening")
+	check(not FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "Gold Strike")) + ".tile.jpg")), "no tile written for a blank picture")
+	# The partially transparent light pixels flatten to mid-gray, which is
+	# not blank, so a tile is written.
+	same(prepare._index.get(Prepare.file_id(_game(library, "The Addams Family")) + "/table"), "ready", "partially transparent light pixels are not blank")
+	check(FileAccess.file_exists(target.path_join(Prepare.file_id(_game(library, "The Addams Family")) + ".tile.jpg")), "tile written for a non-blank picture")
 
 
 func _many_stand_ins() -> void:
@@ -794,6 +1096,43 @@ func _pausing(library: Library) -> void:
 	same(prepare.plan(library.games), left, "and the same object can go on")
 	for i in range(3, 9):
 		DirAccess.remove_absolute(folder.path_join("Media/Future Pinball/Table Videos/Table %d (Gottlieb %d).mp4" % [i, 1961 + i * 5]))
+
+
+## Artwork saved under a file name with the Windows-invalid characters of the title removed.
+func _sanitised() -> void:
+	var titles := Titles.new()
+	var bytes := Image.create_empty(40, 60, false, Image.FORMAT_RGB8).save_png_to_buffer()
+	_write_bytes("Media/VPX/Table Images/Blade Runner 2049.png", bytes)
+	_write_bytes("Media/VPX/Wheel Images/A C D.png", bytes)
+	var media := Media.new(folder, titles)
+	media.scan()
+	var game := Game.new()
+	game.id = "sanitised-0"
+	game.title = "Blade Runner? 2049"
+	game.versions = [{"system": "VPX", "file": "br2049.vpx", "description": "Blade Runner? 2049", "title": "Blade Runner? 2049"}]
+	same(media.find(game, "table").get_file(), "Blade Runner 2049.png", "a title with ? finds its cleaned file name")
+	var spaced := Game.new()
+	spaced.id = "sanitised-1"
+	spaced.title = "A C ? D"
+	spaced.versions = [{"system": "VPX", "file": "acd.vpx", "description": "A C ? D", "title": "A C ? D"}]
+	same(media.find(spaced, "logo").get_file(), "A C D.png", "left-over double spaces are collapsed")
+	for pair in [["AC/DC", "ACDC"], ["Back\\Slash", "BackSlash"], ["Who Dunnit ?", "Who Dunnit"]]:
+		var file := "Media/VPX/Backglass Images/%s.png" % pair[1]
+		_write_bytes(file, bytes)
+		media.scan()
+		var game_with := Game.new()
+		game_with.id = "sanitised-" + pair[1]
+		game_with.title = pair[0]
+		game_with.versions = [{"system": "VPX", "file": "x.vpx", "description": pair[0], "title": pair[0]}]
+		same(media.find(game_with, "glass").get_file(), pair[1] + ".png", "%s finds %s" % pair)
+		DirAccess.remove_absolute(folder.path_join(file))
+	var none := Game.new()
+	none.id = "sanitised-2"
+	none.title = "Nowhere * At All"
+	none.versions = [{"system": "VPX", "file": "none.vpx", "description": "Nowhere * At All", "title": "Nowhere * At All"}]
+	same(media.find(none, "table"), "", "a title with no artwork stays without one")
+	DirAccess.remove_absolute(folder.path_join("Media/VPX/Table Images/Blade Runner 2049.png"))
+	DirAccess.remove_absolute(folder.path_join("Media/VPX/Wheel Images/A C D.png"))
 
 
 func _other_pictures() -> void:
@@ -1081,6 +1420,18 @@ func _app() -> void:
 
 
 func _launching() -> void:
+	var launcher := Main.new()
+	var recovered := {"section": "System_1", "system": "Arcade", "file": "1942", "engine": "E"}
+	var machine := History.name_of(recovered)
+	launcher.library.settings["System_1"] = {"executable": "res://tests/missing-program"}
+	launcher._missing[machine] = true
+	check(not launcher._refusal(recovered).is_empty(), "a missing program stays refused")
+	# Stand in for the restored program with a known file. Nothing runs.
+	launcher.library.settings["System_1"].executable = "res://tests/run.gd"
+	same(launcher._refusal(recovered), "", "a program that came back can be launched again")
+	check(machine not in launcher._missing, "the stale launch failure is forgotten")
+	launcher.free()
+
 	var settings := Library.ini("""
 [VisualPinball]
 WorkingPath=C:\\Visual Pinball
@@ -1225,6 +1576,99 @@ func _history() -> void:
 	History.new(folder.path_join("repair.json")).apply(restored.games)
 	same([_game(restored, "Gold Strike").starts, _game(restored, "Gold Strike").seconds], [1, 60], "the repaired history survives restart")
 	check(not History.new(folder.path_join("no/such/history.json")).add(game, game.versions[0], 99, 5), "says when it cannot save")
+	_power_cut(game.versions[1])
+
+
+## The cabinet loses power while the history is saved, or soon after. Nothing whole is lost, and
+## nothing that has lost comes back.
+func _power_cut(version: Dictionary) -> void:
+	var kept := folder.path_join("kept.json")
+	var table := _game(_open(), "Gold Strike")
+	var visits := func(total: int) -> String:
+		return JSON.stringify({History.name_of(version): {"starts": total, "last": 3000, "seconds": 60 * total}})
+	var count := func() -> int:
+		var saved := _open()
+		History.new(kept).apply(saved.games)
+		return _game(saved, "Gold Strike").starts
+	var beside := func() -> Array:
+		return [FileAccess.file_exists(kept + History.ASIDE), FileAccess.file_exists(kept + History.FRESH)].map(func(there): return int(there))
+	check(History.new(kept).add(table, version, 60, 4000), "a first save")
+	same([count.call(), beside.call()], [1, [0, 0]], "and nothing lies beside it")
+	check(History.new(kept).add(table, version, 60, 5000), "a second save")
+	same([count.call(), beside.call()], [2, [1, 0]], "with the first one put aside")
+	# Between the two names: the old file is aside, and the new text has no name yet.
+	DirAccess.remove_absolute(kept)
+	_write("kept.json.new", visits.call(7))
+	same([count.call(), beside.call()], [7, [1, 0]], "then the new text counts, and the old one stays aside")
+	DirAccess.remove_absolute(kept)
+	_write("kept.json.new", "{\"Future")
+	same([count.call(), beside.call()], [1, [0, 0]], "an unfinished text gives way to the whole one before, and goes")
+	# Soon after a save: the file is there, but what it held did not reach the disk.
+	_write("kept.json.old", visits.call(9))
+	_write("kept.json", "{\"nothing")
+	same(count.call(), 9, "a damaged file gives way to the save before")
+	check(FileAccess.file_exists(kept + ".damaged"), "and is kept as evidence")
+	DirAccess.remove_absolute(kept + ".damaged")
+	# The file is damaged and a whole newer text lies beside it, with and without an old file.
+	for old: bool in [true, false]:
+		_write("kept.json", "{\"nothing")
+		_write("kept.json.new", visits.call(12))
+		if old:
+			_write("kept.json.old", visits.call(9))
+		else:
+			DirAccess.remove_absolute(kept + History.ASIDE)
+		same([count.call(), beside.call()], [12, [int(old), 0]], "a damaged file gives way to the newer whole text beside it")
+		same(FileAccess.get_file_as_string(kept + ".damaged"), "{\"nothing", "and is kept")
+		DirAccess.remove_absolute(kept + ".damaged")
+	_write("kept.json", visits.call(9))
+	var whole := History.new(kept)
+	check(whole.add(table, version, 60, 6000) and count.call() == 10, "and saving goes on")
+	# After the new text was written and before the old file was moved. The whole file wins, twice.
+	_write("kept.json.new", visits.call(7))
+	same([count.call(), beside.call()], [10, [1, 0]], "a finished text beside a whole file has lost")
+	same(count.call(), 10, "and stays lost at the next start")
+	_write("kept.json.new", "{\"Future")
+	same([count.call(), beside.call()], [10, [1, 0]], "so has an unfinished one")
+	check(History.new(kept).add(table, version, 60, 7000) and count.call() == 11, "the next save goes on from the whole file")
+	# Taken away on purpose: a new history begins, and the old one does not come back.
+	DirAccess.remove_absolute(kept)
+	same(count.call(), 0, "a file that was taken away stays away")
+	check(History.new(kept).add(table, version, 60, 8000) and count.call() == 1, "a new one begins")
+	same(beside.call(), [0, 0], "without the old one beside it")
+	# What a power cut leaves on disk can be zeros where text was.
+	var zeros := PackedByteArray()
+	zeros.resize(64)
+	_write("kept.json.old", visits.call(9))
+	_write_bytes("kept.json", zeros)
+	same(count.call(), 9, "a file of zeros gives way to the save before")
+	DirAccess.remove_absolute(kept + ".damaged")
+	# A move that fails, as when another program holds a name. Here a folder lies where the damaged
+	# file should go. Nothing may be written over the good save beside it.
+	_write("kept.json.old", visits.call(9))
+	_write("kept.json", "{\"damaged\":")
+	DirAccess.make_dir_absolute(kept + ".damaged")
+	History.recover(kept, History.complete_history)
+	same(History._unsettled.has(kept), true, "the file is remembered")
+	same(History.write_safely(kept, visits.call(1)), ERR_FILE_CANT_WRITE, "nothing is saved over a save that could not be put back")
+	same([FileAccess.get_file_as_string(kept), FileAccess.get_file_as_string(kept + History.ASIDE), FileAccess.file_exists(kept + History.FRESH)], ["{\"damaged\":", visits.call(9), false], "and every file is as it was")
+	DirAccess.remove_absolute(kept + ".damaged")
+	same(count.call(), 9, "the next start puts the old file back")
+	same(FileAccess.get_file_as_string(kept + ".damaged"), "{\"damaged\":", "and keeps the damaged one")
+	check(History.new(kept).add(table, version, 60, 9500) and count.call() == 10, "then saving goes on")
+	# A whole text that could not be given its name, here because the folder is read-only. It is
+	# the last whole save, and nothing is written over it either. (365 is r-x for everybody, which
+	# holds no rename in; 493 puts the folder back.)
+	DirAccess.remove_absolute(kept)
+	DirAccess.remove_absolute(kept + History.ASIDE)
+	DirAccess.remove_absolute(kept + ".damaged")
+	_write("kept.json.new", visits.call(7))
+	FileAccess.set_unix_permissions(folder, 365)
+	History.recover(kept, History.complete_history)
+	FileAccess.set_unix_permissions(folder, 493)
+	same(History._unsettled.has(kept), true, "the file is remembered")
+	same(History.write_safely(kept, visits.call(1)), ERR_FILE_CANT_WRITE, "nothing is saved over a text that waits")
+	same(FileAccess.get_file_as_string(kept + History.FRESH), visits.call(7), "the whole text is as it was")
+	same([count.call(), beside.call()], [7, [0, 0]], "the next start gives it its name, with nothing left beside")
 
 
 ## A cabinet of its own, so that the counts in the other tests stay simple.
@@ -1538,6 +1982,38 @@ func _handover(app: App) -> void:
 	app.says.disconnect(hear)
 
 
+## The idle table says how to go on, in large print too, and its lines stay where they are.
+func _idle_print() -> void:
+	var sheet := Sheet.new()
+	sheet.size = App.SIZE
+	sheet.art = Art.new()
+	var game := _game(_open(), "Gold Strike")
+	for large in [false, true]:
+		sheet.large_print = large
+		var sizes := sheet.idle_sizes()
+		if large:
+			check(sizes.x >= 64 and sizes.y >= 64 and sizes.z >= 64, "as large as the other commands at 200 %")
+		else:
+			same(sizes, Vector3i(44, 54, 42), "the usual sizes")
+		# START and its sentence share a row, and the flippers' line keeps room for its arrows.
+		check(Sheet.MARGIN + Look.key_width("START", sizes.x) + 20 + Look.width(Look.SEMIBOLD, "opens this table", sizes.y) <= App.SIZE.x - Sheet.MARGIN, "START and its sentence fit in one row")
+		var span := Look.width(Look.SEMIBOLD, "FLIPPER BUTTONS SHOW ALL TABLES", sizes.z)
+		check((App.SIZE.x - span) / 2 - 60 >= sizes.z, "the flippers' line leaves room for its arrows")
+		check(1706 + sizes.x * 0.72 < 1840 - sizes.z * 0.56, "the two lines do not touch")
+		check(1840 + sizes.z * 0.56 <= App.SIZE.y, "the last line stays on the screen")
+		sheet.open(game, Rect2())
+		sheet.idle = true
+		sheet.amount = 1.0
+		root.add_child(sheet)
+		sheet.set_process(false)
+		sheet.queue_redraw()
+		await process_frame
+		await process_frame
+		root.remove_child(sheet)
+	sheet.art.free()
+	sheet.free()
+
+
 ## The wall remembers where the player was when Inlane closed.
 func _resume() -> void:
 	var art := Art.new()
@@ -1606,6 +2082,51 @@ func _resume() -> void:
 	same([wrong.view, wrong.wall.current().title], [Views.MINE, "The Addams Family"], "wrong types open as before")
 	wrong.free()
 
+	root.remove_child(art)
+	art.free()
+
+
+## Start on the empty screen reads the lists again.
+func _retry() -> void:
+	_write("retry/Config/PinballX.ini", "[VisualPinball]\nEnabled=True\n")
+	_write("retry/Databases/Visual Pinball/Visual Pinball.xml", "<menu></menu>")
+	var library := Library.new()
+	library.open(folder.path_join("retry"), "")
+	check(library.games.is_empty() and not library.problem.is_empty(), "no tables, a reason")
+	var art := Art.new()
+	art.folder = folder.path_join("retry-pictures")
+	root.add_child(art)
+	var app := App.new()
+	app.library = library
+	app.art = art
+	app.store = Store.new(folder.path_join("retry.cfg"))
+	var lit: Array = []
+	app.lit.connect(func(game): lit.append(game))
+	root.add_child(app)
+	await process_frame
+	check(not app.problem.is_empty() and not app.wall.visible and not app.console.visible, "the empty screen")
+	same(lit, [null], "the backglass is told there is nothing")
+	app.load_library()
+	same([app.problem, app._loaded], [library.problem, library.revision], "loading the same revision again changes nothing")
+	# Now tables are switched on.
+	_write("retry/Databases/Visual Pinball/Visual Pinball.xml", "<menu>"
+		+ _entry("taf", "The Addams Family (Midway 1992)", "Midway", "1992")
+		+ _entry("bk", "Black Knight (Williams 1980)", "Williams", "1980")
+		+ _entry("tz", "Twilight Zone (Williams 1993)", "Williams", "1993") + "</menu>")
+	library.open(folder.path_join("retry"), "")
+	same(library.games.size(), 3, "the new list has the tables")
+	app.load_library()
+	same([app.problem, app.wall.visible, app.wall.current().title], ["", true, "The Addams Family"], "the wall is back after the retry")
+	check(app.sheet.peers.size() == 3 and app.console.views.size() == 5, "peers and orders were rebuilt")
+	app.load_library()
+	same(app._loaded, library.revision, "and not applied twice")
+	# And off again.
+	_write("retry/Databases/Visual Pinball/Visual Pinball.xml", "<menu></menu>")
+	library.open(folder.path_join("retry"), "")
+	app.load_library()
+	check(not app.problem.is_empty() and not app.wall.visible, "an empty reload returns to the empty screen")
+	same(lit[-1], null, "the backglass is cleared again")
+	app.free()
 	root.remove_child(art)
 	art.free()
 
@@ -1725,8 +2246,12 @@ func _shooting() -> void:
 		app.shoot(0.2)
 		app.settle()
 		same(app.wall.current(), many[1], "a pool of one has to repeat it")
-	app.sheet.ask = func(_version): return "No."
 	target = app.wall.current()
+	app.pull(0.2)
+	app.sheet.ask = func(_version): return "No."
+	app.shoot(0.2)
+	app.settle()
+	same([app.is_pulled(), app.ball.flying, app.wall.current(), app.wall.dusk], [false, false, target, 1.0], "a shot whose pool has broken puts the light back")
 	app.pull(1.0)
 	check(app.is_pulled() and app.console.shots.is_empty(), "empty pool holds the explanation until release")
 	app.shoot(1.0)
@@ -2015,6 +2540,46 @@ func _broken() -> void:
 	art.free()
 
 
+## Night has its own print, also on the apron that says that no table can be shown.
+func _night() -> void:
+	var library := Library.new()
+	library.open(folder.path_join("nothing"), "")
+	var app := App.new()
+	app.library = library
+	app.art = Art.new()
+	app.store = Store.new(folder.path_join("night.cfg"))
+	root.add_child(app)
+	var main := Main.new()
+	main.app = app
+	main.glass = Glass.new()
+	main.settings = Settings.new(folder.path_join("night-hours.cfg"))
+	var drawn := [0]
+	var count := func(): drawn[0] += 1
+	app.draw.connect(count)
+	for i in 3:
+		await process_frame
+	for hours in [[0, 24, true], [8, 8, false]]:
+		main.settings.write("night", "from", hours[0])
+		main.settings.write("night", "to", hours[1])
+		main._minute = -1
+		drawn[0] = 0
+		main._read_clock()
+		same([main._night, Look.enamel.v < 0.3], [hours[2], hours[2]], "night from %d to %d" % hours.slice(0, 2))
+		for i in 3:
+			await process_frame
+		check(drawn[0] > 0, "the empty screen is drawn again for the %s" % ("night" if hours[2] else "day"))
+		drawn[0] = 0
+		for i in 3:
+			await process_frame
+		same(drawn[0], 0, "and then it rests")
+	app.draw.disconnect(count)
+	Look.set_night(false)
+	main.sound.free()
+	main.glass.free()
+	main.free()
+	app.free()
+
+
 func _remove(path: String) -> void:
 	for sub in DirAccess.get_directories_at(path):
 		_remove(path.path_join(sub))
@@ -2233,6 +2798,39 @@ func _reading_and_saves() -> void:
 	sheet.revalidate()
 	same(sheet.choices()[sheet.choice].id, Sheet.BACK, "lost runner removes Play safely")
 	sheet.free()
+	# The favourites survive a power cut in the same way. What it leaves on disk is an empty file,
+	# zeros, or text that stops and goes on with zeros. The last reads as whole, so its bytes are
+	# looked at.
+	var power := folder.path_join("power.cfg")
+	var zeros := PackedByteArray()
+	zeros.resize(64)
+	var padded := "[machines]\n".to_utf8_buffer()
+	padded.append_array(zeros)
+	for damaged: PackedByteArray in [PackedByteArray(), zeros, padded]:
+		var saves := Store.new(power)
+		check(saves.set_favourite(one, true) == OK and saves.set_favourite(two, true) == OK, "two saves of the favourites")
+		check(FileAccess.file_exists(power + History.ASIDE), "with the first one put aside")
+		_write_bytes("power.cfg", damaged)
+		var reread := _open()
+		Store.new(power).apply(reread.games)
+		same([_game(reread, "Table 1").favourite, _game(reread, "Table 2").favourite], [true, false], "a damaged file gives way to the save before")
+		check(FileAccess.file_exists(power + ".damaged"), "and is kept")
+		DirAccess.remove_absolute(power + ".damaged")
+	# A move that fails, here because a folder lies where the damaged file should go. Nothing is
+	# saved over the good save beside it, and the favourite stays as it was.
+	var before := Store.new(power)
+	check(before.set_favourite(two, true) == OK, "one more save")
+	_write_bytes("power.cfg", zeros)
+	DirAccess.make_dir_absolute(power + ".damaged")
+	var aside := FileAccess.get_file_as_bytes(power + History.ASIDE)
+	var stuck := Store.new(power)
+	check(stuck.set_favourite(one, false) != OK and one.favourite, "nothing is saved over a save that could not be put back")
+	same([FileAccess.get_file_as_bytes(power + History.ASIDE), FileAccess.file_exists(power + History.FRESH)], [aside, false], "and the good file is as it was")
+	DirAccess.remove_absolute(power + ".damaged")
+	var freed := _open()
+	Store.new(power).apply(freed.games)
+	same([_game(freed, "Table 1").favourite, _game(freed, "Table 2").favourite], [true, false], "the next start puts the old file back")
+
 
 func _score_card(game: Game) -> void:
 	var card := Details.new()
@@ -2315,6 +2913,41 @@ func _late_glass() -> void:
 	glass.clock = "2319"
 	glass._process(0.2)
 	same(Array(glass._digits()), [2, 3, 1, 9], "minute rolls at idle")
+	glass.show_table(null)
+	glass._process(0.6)
+	same(glass._game, null, "an empty selection clears the glass")
+	glass.show_table(null)
+	glass._process(0.6)
+	same(glass._game, null, "and again while nothing is pending")
+	for reel in [[2.0, "2"], [2.49, "2"], [2.5, "3"], [2.51, "3"], [2.99, "3"], [9.0, "9"], [9.49, "9"], [9.5, "0"], [9.51, "0"], [9.99, "0"]]:
+		var at: float = reel[0]
+		var visible: Array[String] = []
+		for step in [0, 1]:
+			if Glass._reel_shows(fposmod(at, 1.0), step):
+				visible.append(Glass._reel_digit(at, step))
+		same(visible.size(), 1, "exactly one reel digit at %.2f" % at)
+		if visible.size() == 1:
+			same(visible[0], reel[1], "reel digit at %.2f" % at)
+	# Regression: repeated null notifications must not postpone the clear.
+	# Set up _game nonnull and _next null, then hammer show_table(null).
+	glass.show_table(a)
+	glass.settle()
+	same(glass._game, a, "game is on screen")
+	glass.show_table(null)
+	glass._process(0.1)
+	same([glass._game, glass._next], [a, null], "null is pending, game still shown")
+	for i in 3:
+		glass.show_table(null)
+		glass._process(0.1)
+	same(glass._game, a, "repeated nulls within DEADLINE keep the game")
+	glass._process(0.1)
+	same(glass._game, null, "repeated nulls past DEADLINE clear the glass")
+	# Ordinary debounce still works: a real game change follows the usual path.
+	glass.show_table(b)
+	glass._process(0.1)
+	same(glass._game, null, "a new game waits for its own debounce")
+	glass._process(0.4)
+	same(glass._game, b, "the new game appears after the deadline")
 	glass.free()
 	art.free()
 

@@ -24,7 +24,7 @@ A short Details page leaves the playfield in view. A backglass, logo or printed 
 
 **Next by** finds the next distinct machine with that maker, including small makers filed under Others. **Next from** does the same within a decade. Each appears only if there is a match. The first jump remembers the original order, section and machine. You can browse, follow another match or play. Close any open table, then press Exit to return. If you removed the favourite, Inlane finds another occurrence or the start of the list. A new sort, landing a random pick or taking an idle table replaces the search.
 
-On an attached keyboard, use arrows for neighbouring choices, Tab to move forward and Backspace to reverse. Tab cycles on the table and in Display. It stops at the ends of the wall, Cabinet and the power question. Left and right step through large print in order. Enter, keypad Enter or 1 selects, Space is Launch and Q or Escape goes back. Only Q leaves a game. With the Shift flippers enabled a Shift press moves immediately and Tab is suppressed while Shift is down. A left mouse click means Start anywhere. On the wall, typing letters jumps to the first table whose title matches the prefix in the current order; the apron shows the search for a moment and any other control ends it. If the prefix has no match, the last letter can start a new one. Escape clears a search first. Q stays Exit.
+On an attached keyboard, use arrows for neighbouring choices, Tab to move forward and Backspace to reverse. Tab cycles on the table and in Display. It stops at the ends of the wall, Cabinet and the power question. Left and right step through large print in order. Enter or 1, also on the keypad, selects, Space is Launch and Q or Escape goes back. Only Q leaves a game. With the Shift flippers enabled a Shift press moves immediately and Tab is suppressed while Shift is down. A left mouse click means Start anywhere. On the wall, typing letters jumps to the first table whose title matches the prefix in the current order; the apron shows the search for a moment and any other control ends it. If the prefix has no match, the last letter can start a new one. Escape clears a search first. Q stays Exit.
 
 Holding both Tilt buttons keeps the wall where it is. After a second the machine has had enough: the lamps go out and both screens say TILT until one of the buttons is let go. Any other button also ends it and does what it always does.
 
@@ -69,9 +69,11 @@ A table can ask for another program of the same folder with `<alternateexe>` in 
 
 After a visit of 45 seconds or more the backglass says GAME OVER, the table says how long the game took, and PLAY becomes SHOOT AGAIN. Loading does not count. Playing again, closing the table or following a related machine clears this. Shorter visits return to PLAY. These visits are kept in `%APPDATA%\Inlane\history.json`, and the wall counts them together with PinballX's history. Inlane never writes into PinballX's own.
 
+Every file Inlane writes keeps the save before beside it, as `history.json.old`, `favourites.cfg.old`, `settings.cfg.old` or `resume.cfg.old`, until the next save. If the cabinet loses power during a save or soon after it, the next start reads whichever of the two is whole. A file that was taken away on purpose does not come back. While a whole save cannot be put back, for instance because another program holds a name, nothing is saved over it until a start can put it back.
+
 ## When nobody plays
 
-After three minutes without a touch the cabinet dresses up: both screens become another table, life-size, with the time on the score reels, and every 45 seconds the next one. Two tables that nobody has played yet come for each one that somebody has. Arcade games and tables that cannot be started are left out. Start opens the table that is shown, also while one table fades into the next. Every other control gives the wall back as it was and does nothing else. After 45 minutes everything goes dark except the time. A running game, a held flipper or another program in front counts as somebody being there.
+After three minutes without a touch the cabinet dresses up: both screens become another table, life-size, with the time on the score reels, and every 45 seconds the next one. Two tables that nobody has played yet come for each one that somebody has. Arcade games and tables that cannot be started are left out. Start opens the table that is shown, also while one table fades into the next. Every other control gives the wall back as it was and does nothing else. After 45 minutes everything goes dark except the time. A running game, a held flipper or another program in front counts as somebody being there. With 200 % text the two lines of an idle table are large as well.
 
 An unattended menu closes without choosing anything. Details allows at least ten minutes for reading before the show. The sleep timer still applies, even with an empty library. The first press wakes the cabinet.
 
@@ -132,6 +134,17 @@ program="Pinball Arcade"
 
 The heading is the title of the table. "The", capitals and punctuation do not matter. `program` is optional. With it, the note is only shown for that program, and a table can have several notes, one below the other, for different programs. The card fits up to three measured lines. Inlane reads the file when it starts. If a note does not appear because of a mistake in it, `%APPDATA%\Inlane\logs\godot.log` says for which table.
 
+If two tables share a title, add a year, a maker, or both to the note. Use the maker printed for the table, in any case. Write the year as a positive whole number without quotes.
+
+```ini
+[High Tide]
+year=1991
+maker="North"
+text="Hit the ramp twice to light the lock."
+```
+
+Inlane looks for a note with both the year and maker first, then the year alone, then the maker alone, then the title alone. At each step a note for the current program takes priority over one for all programs.
+
 ## Sounds
 
 Inlane sounds like the parts of an old machine: three chimes for the sections, a score reel while Tilt is held, a relay for Launch, Exit and a table that opens, a starting machine for PLAY, and a chime after a game. When the plunger's ball lands, a chime means a favourite or a table that was played before, and the knocker one that nobody has played. Choosing a table with the flippers, the spinner or the trackball is silent, and so is everything while a game runs or while the cabinet shows other tables.
@@ -158,6 +171,7 @@ python3 tests/fixture.py "$LIB"
 godot --headless --path . -- --prepare --pinballx "$LIB" --pictures "$ART"
 tests/headless.sh                                                  # all suites that need no screen, as on GitHub
 godot --headless --path . -s tests/run.gd                          # tests
+godot --headless --path . -s tests/input.gd                        # from a button to an action, without a screen or a device
 godot --headless --path . -s tests/plunger.gd                      # pulls and shots, with simulated curves
 godot --headless --path . -s tests/idle.gd                         # when other tables are shown
 godot --headless --path . -s tests/settings.gd                     # the owner's settings

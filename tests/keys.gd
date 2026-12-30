@@ -78,6 +78,9 @@ func _run() -> void:
 	same(app.sheet.is_open(), false, "repeated key is ignored")
 	tap(KEY_KP_ENTER)
 	same(app.sheet.is_open(), true, "keypad Enter starts")
+	tap(KEY_Q)
+	tap(KEY_KP_1)
+	same(app.sheet.is_open(), true, "keypad 1 starts too")
 	key(KEY_SPACE, true)
 	main._launch_at -= 550
 	key(KEY_SPACE, false)
@@ -98,6 +101,7 @@ func _run() -> void:
 		if app.view == Views.RATINGS:
 			same(wall.index, 0, "ratings start at the top")
 	await _plunger(app)
+	await _empty_retry(app)
 	await _halting(app)
 	key(KEY_SHIFT, true, KEY_LOCATION_RIGHT)
 	same(app._held, 1, "holding")
@@ -227,6 +231,18 @@ func plunge(start: int, reports: Array) -> void:
 		main._plunge(main._plunger.move(report[0], start + report[1]))
 
 
+## Start retries on the empty screen, but the Cabinet menu opened over it keeps Start.
+func _empty_retry(app: Control) -> void:
+	app.problem = "No tables enabled"
+	main._exit_after = 0
+	var revision: int = app.library.revision
+	tap(KEY_Q)
+	same(app.leaving.visible, true, "Cabinet opens from the empty screen")
+	tap(KEY_1)
+	same([app.leaving.visible, app.library.revision], [false, revision], "Start in Cabinet chooses Stay here, not a reload")
+	app.problem = ""
+
+
 ## A game that starts while pictures are still being prepared. The menu answers at once, the rest
 ## follows after the game, and nothing is prepared while it runs.
 func _halting(app: Control) -> void:
@@ -250,9 +266,15 @@ func _halting(app: Control) -> void:
 		if not app.sheet.busy:
 			break
 		await process_frame
-	await create_timer(0.5).timeout
-	same([main._pictures_wait, main.prepare.is_running()], [false, false], "the rest was prepared after the game")
-	await create_timer(1.2).timeout
+	# A busy computer needs longer than half a second for it. After ten seconds something is wrong.
+	var until := Time.get_ticks_msec() + 10000
+	while (main._pictures_wait or main._planning >= 0 or main.prepare.is_running()) and Time.get_ticks_msec() < until:
+		await process_frame
+	same([main._pictures_wait, main._planning, main.prepare.is_running()], [false, -1, false], "the rest was prepared after the game")
+	same(main.art._spoiled_ones, {}, "and no picture was found damaged meanwhile")
+	# The button that ended the game does not close the table at once.
+	while Time.get_ticks_msec() <= main._exit_after:
+		await process_frame
 	tap(KEY_Q)
 	same(app.sheet.is_open(), false, "back on the wall")
 

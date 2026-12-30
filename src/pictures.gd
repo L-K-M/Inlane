@@ -120,6 +120,9 @@ static func _is_dark_line(image: Image, side: int, at: int) -> bool:
 
 
 ## Black pictures, and the few dots of some arcade screens, say nothing.
+## The caller flattens onto black first, so transparent and partially
+## transparent sources are composited before sampling; resizing straight
+## RGBA first would not be equivalent.
 static func is_blank(image: Image) -> bool:
 	var small: Image = image.duplicate()
 	small.resize(48, 48, Image.INTERPOLATE_BILINEAR)

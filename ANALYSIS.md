@@ -30,38 +30,25 @@ earlier reviews. Their timings describe the versions tested at the time.
 - The first Start during an idle transition keeps the displayed table. The next Start
   plays it. Other controls dismiss the show. The sleep setting also covers an empty library.
 
-## Proposals from 29 December 2026
+## Integration of the parallel review, 29 December 2026
 
-These pull requests were open against `1621a37` when reviewed. Check the current code and
-the [open proposals](https://github.com/L-K-M/Inlane/pulls) before starting another implementation. The priorities below still apply.
+Thirty-four pull requests, #60, #62–74 and #76–95, came from several models working at the same time.
 
-- **Cabinet input.** Try #70 with the focus and pull tests from #72 and #81. While
-  holding Launch, pull the plunger and ease it back. The ball should stay put. Repeat
-  with a quick release and expect exactly one shot at the selected plate. Aim and
-  release speed should decide the shot. Check #77 with no playable target and consider
-  briefly showing the reason on the apron. #92 exercises routing with a fake runner.
-  Combine #76's keypad bindings and documentation with #91's Exit test.
-- **Recovery.** #78 lets Start retry an empty library. Check that opening Cabinet still
-  takes precedence, that the restored list includes owner notes and that #84 repaints
-  the empty view at night. #88 stages a save and protects the previous generation.
-  Reproduce a failed recovery by blocking the damaged-file destination in a fixture.
-  The next write must fail and leave the good backup or pending save intact. Verify
-  the result on Windows and check that deliberate deletion stays effective.
-- **Pictures and titles.** See #83 for private extraction folders, #87 for repair,
-  #79 for alternate file names, #63 for maker aliases and #73 for year-only titles.
-  #89 covers a bracket at the start of a line inside a quoted note. Also check that
-  the next valid section survives an unmatched quote and quotes inside comments.
-  An entire section inside a multiline value is ambiguous. Check that case before
-  combining #89 with edition-specific notes.
-- **Reading the display.** Use #86's large-print measurements with #85's check for
-  space beside both arrows. Compare #69 with the existing two-section view using
-  both Tilt buttons. Check #74 with a long wrapped title and progress beside it at
-  both text sizes. #62 and #90 address the same reel boundary.
-- **Repeated work.** Measure a cold catalogue and a second pass with #64's width
-  eviction, #68's history, date and duration caches, #71's ID lookups, #80's title
-  layouts and #82's clock and reels. Invalidate both indexes and layouts on a wall
-  refill. Try duplicate IDs, library replacement before the first redraw, fractional
-  tile widths and a clock jump by an hour that leaves the minute unchanged.
+- **Controls.** #70 decides between Launch and the plunger: during a real pull Launch does
+  nothing. On an open table, where the plunger pulls nothing, it still opens Details. #72 and #81
+  solved the same problem, and their tests are in `tests/input.gd` from #92. In #81 a touch of
+  Launch cancelled the pull. #76 and #91 were the same key.
+- **The empty screen.** Start reads the lists again (#78), and the screen follows the night
+  print (#84). At both text sizes a screen reader finds Start and Exit where they are drawn.
+- **Pictures.** #87 keeps the last good picture when a source is damaged. When a source can be
+  read and shows nothing, the old picture goes. #79 also leaves out slashes and a space at the end.
+  #83 gives every film its own temporary folder, with the file names of #66 in its test.
+- **Saves.** #88 keeps the save before. When the history is damaged and a whole newer text lies
+  beside it, the newer text counts. Settings and favourites that were cut short still read as
+  whole, so there the old file goes first.
+- **Display.** #86 with the arrow check of #85, and #90 with the boundary values of #62.
+- **Left out after measuring** on an M4 Max: see [retired ideas](#deferred-or-retired-ideas) for #64, #68
+  and #82.
 
 ## Highest-priority next work
 
@@ -198,15 +185,8 @@ Compare a completion signal or less frequent polling with that baseline. Keep te
 creation on the main thread, preserve the upload limit and avoid delaying the first visible
 tile.
 
-In `src/main.gd`, `_read_clock()` reads the system clock per frame before checking the
-minute. A one-second timer is a trivial alternative. Refresh immediately at startup and on
-resume. Check the night transition, idle clock and a system clock change, including across
-midnight. Require the same quiet rest samples and unchanged sound schedules. Compare the hour
-as well as the minute so a DST shift or manual jump that keeps the same minute still switches
-the night print.
-
-In `src/glass.gd`, `_roll()` calls `_digits()` (a new `PackedInt32Array`) every frame even
-when neither year nor clock changed. Cache the last digits and recompute only on a change.
+In `src/main.gd`, `_read_clock()` compares only the minute. Compare the hour as well, so that a
+manual jump of a whole hour switches the night print at once.
 
 In `src/access.gd`, `_process()` evaluates `_layer()` every frame while `_dirty` is false.
 Gate the layer check with the same invalidation signals or a state version.
@@ -264,12 +244,6 @@ that distinction can combine machines that share a title. #73 covers the current
 with and without a listed year. If a year is part of the actual title, verify the
 specific entry against its catalogue before changing the general parser.
 
-### Match maker corrections case-insensitively
-
-`data/corrections.json` maps `"BALLY"` to `"Bally"`, but `Titles.fix_maker` compares exact
-case. A list entry written `"Bally"` misses the correction. Lower-case the lookup keys or
-try a case-insensitive match, and test upper, lower and mixed case makers.
-
 ### Stop waiting after Windows has given up shutting down
 
 Low impact, small effort, needs the cabinet. In `native/runner.cpp`, `shut_down()` keeps
@@ -277,12 +251,6 @@ polling for ten seconds after `shutdown.exe` has exited with 0, so Inlane shows 
 PC" for the rest of that time even when another program blocked the shutdown and the player
 cancelled after two seconds. Detect the end of the session or a blocked request sooner, or
 shorten the wait, and keep the refusal path (`shutdown failed`) intact.
-
-### Keep a Launch press from moving a pulled plunger
-
-Low impact, trivial. `Main._hold_launch()` writes Launch's own ramp into `app.pull()` while the
-real plunger may still be pulled, so the plates jump if both are used at once, and the shot goes
-where Launch was and not where the plunger is. Ignore a Launch hold while the plunger reports a pull, as a plunger pull is ignored behind an open table.
 
 ### Retry transient picture read failures
 
@@ -292,51 +260,24 @@ Decide whether a `failed` entry should be retried on the next start (or after a 
 keeping deliberately damaged sources from slowing every launch; update the test that expects
 a damaged picture to stay failed.
 
-### Try sanitised media file names
+### Try private film frames with the real ffmpeg
 
-`Media._find_own` removes only `:` from the description candidate. PinballX/Wikipedia titles
-can contain `?`, `*`, `"`, `<`, `>`, `|`, which Windows file names cannot. Try a sanitised
-variant (invalid characters replaced consistently) alongside the cleaned title, without
-changing the existing match order.
+#83 gives every extraction its own temporary folder. The test uses a stand-in for ffmpeg.
+Prepare one MP4 and one MAME film on the cabinet, look at the pictures and check that no
+`inlane-frame` folder is left, also after closing Inlane in the middle of an extraction.
 
-### Keep repeated clears on schedule
+### Pull the plug during a save on Windows
 
-When `_next` is already null, a clear may still be counting down. Repeated null
-notifications must leave the deadline alone. #65 checks this case and ordinary table
-changes. Keep the same coverage when combining the empty-library retry and reel tests.
+#88 keeps the save before as `.old` until the next one is in place, and the next start takes the
+newest whole file. Only simulated states are tested, on macOS and Linux. On the cabinet, cut the
+power during and right after a save of favourites and history, and check that Windows really
+writes the files in the expected order. Never delete the evidence of a damaged file.
 
-### Isolate temporary film frames
+### Tell a locked picture from a damaged one
 
-A shared `--pictures` folder may already contain `frame0.png` or `look0-01.jpg`.
-A file name alone cannot establish ownership. Use a temporary directory per extraction
-as in #83. Run two extractions with the same worker number and compare destinations.
-Preserve #66's sentinel files on both online and offline scans. Verify cleanup after
-failure and after success without sweeping loose files from the shared folder.
-
-### Close the hole in safe writes
-
-High impact when it happens, small effort, needs care on Windows. `History.write_safely`
-writes a `.new` file and renames it over the original with `DirAccess.rename_absolute`. On
-Windows that rename is a remove followed by a rename, so a power cut in between loses both
-files — and `history.json` and `favourites.cfg` are the owner's irreplaceable data. Godot's
-own `OS.set_use_file_access_save_and_swap` uses `ReplaceFileW` with retries instead, but at
-the time of review does not flush before replacing (upstream issue #98360), and it is a global
-switch, so scope its effect before enabling it. Compare that path with keeping one `.bak`
-generation, test pulling the plug mid-write, and never delete the evidence of a damaged file.
-
-### Rebuild cached artwork that cannot be decoded
-
-`Prepare.plan` treats an output with a current source stamp as done without checking that it
-decodes. A truncated JPEG or WebP — an interrupted write or a failing disk — stays indexed as
-complete while `Art` marks it missing at runtime forever. Invalidate the index entry once
-when decoding fails and schedule a rebuild, with a permanent-failure marker so a corrupt
-source cannot rebuild in a loop.
-
-For #87, report a failed read without unlinking anything. Recheck the file before
-rebuilding because a different worker may have replaced it. Preserve the last good
-picture when the source cannot be read. Test a short-lived file lock separately from
-persistent damage, and check whether a stale picture can still be shown when a genuine
-blank replaces it. Count attempts across restarts.
+A cached picture that cannot be decoded is reported once and made again (#87). A short-lived
+file lock looks the same as damage. Test it on Windows with an antivirus scan, and decide
+whether attempts have to be counted across restarts.
 
 ### Choose video frames by system
 
@@ -359,14 +300,14 @@ mapping is wrong depends on how the trackball is physically mounted, and sensiti
 question of ball diameter and DPI, not of canvas scale. Test the real cabinet before changing
 anything, then document the correct mounting or add a configurable mapping.
 
-### Settle a late failure and a bracket in a note
+### Settle a late failure and a section inside a note
 
 Low impact, small effort each.
 
 - After a game, a second start that fails clears GAME OVER and SHOOT AGAIN although the earlier
   visit still counts (`Sheet.after`, `App.played`). Decide what the player should see and test it.
-- A line of a note that begins with `[` starts a new section in `src/notes.gd`, even inside a
-  quoted text of several lines. The rest of that note is lost and reported as another table.
+- A quoted text of several lines may hold a line that begins with `[` (#89). A complete section
+  inside such a text, with its own `text="…"`, is still read as a note of its own.
 
 ## Find, read and maintain the collection
 
@@ -415,16 +356,6 @@ using real players, since holds already repeat. Keep a one-press cancel back to 
 original position. Test a numeric title, accented spelling, a repeated title across years,
 and a single remaining result. Measure presses and mistakes against the spinner and Tilt
 before choosing a binding.
-
-### Small keyboard and recovery conveniences
-
-Low impact, small effort. Map keypad Enter and `KP_1` to Start; let the empty-library screen
-retry loading (Start) instead of requiring a restart; and name the `--pinballx FOLDER`
-option and the folder that was checked on the error screen without exposing paths in public
-captures. Check that retry rebuilds views, peers and the picture plan exactly once.
-PR #43 names the folder that was checked on the empty screen, prints `EXIT` on its plate and
-lets the screen go dark after the idle time; keypad Enter is PR #54, so `KP_1` and a Start
-retry remain.
 
 ### Complete the Details page
 
@@ -508,17 +439,6 @@ distinct machines share a displayed title and the year helps distinguish them. C
 remake beside its original against the apron, Details and reel cues. Leave the favourite
 star clear, omit unknown years and remove the extra ink if players cannot choose faster.
 
-### Name one neighbour when there are only two sections
-
-Low impact, trivial. With two sections the row on the apron reads “Unrated | PinballX stars |
-Unrated” (`Console._index`). Leave one side empty, or let both Tilt keys point at the same name.
-
-### Give the idle show its large print
-
-Low impact, small effort. `Sheet._draw` uses the standard apron for the idle show even with 200%
-text, so the only line that says how to go on is small. Draw “START opens this table” and the
-flipper line in the large sizes and keep the picture as it is.
-
 ### Give the Windows program its own icon and name
 
 The Windows export embeds the icon and version resources from #23 and #27.
@@ -582,19 +502,6 @@ Medium/low impact, small effort. A portrait backglass in a 1920-square screen is
 dimmed behind as side panels (a flat modulated quad, no blur), or tint the sides with the
 panel colour from its logo, while keeping the sharp picture centred. Check contrast, bulb
 shader coverage, 200% text and the idle/sleep states.
-
-### Keep picture progress visible when the title wraps
-
-Low impact, small effort. `Console._draw_table` returns after a two-row title, hiding the
-`note` ("Pictures 37%") and the facts row during first-run preparation. Show the preparation
-note in the section strip or beside the START plate when the facts row is suppressed.
-
-### Keep one digit on a turning drum
-
-A strict half-height test leaves a blank drum at exactly half a step. Including both
-edges draws two overlapping digits. Choose one digit at the tie. #90 switches to the
-incoming digit there, while #62 waits until just after it. Test 0, just below half,
-exactly half and just above, including 9 to 0.
 
 ### Decide where Exit goes from the power question
 
@@ -764,12 +671,6 @@ publishes a verified package. On the next ordinary release check the downloaded 
 licences, checksums and version on Windows. Compare the pinned action versions in this
 workflow with `checks.yml` before updating either.
 
-### Mark the first design document as historical
-
-Trivial. `docs/redesign/design.md` still lists the night print from 22:00 and the old enamel;
-the README and how-it-works have the owner's later decisions. Say so above its colour and
-motion tables.
-
 ### Guard the screenshot script
 
 Trivial. `tests/shots.gd` aborts on an `after:` action before a table is open (`sheet.game` is
@@ -788,9 +689,8 @@ verifying the selected table in a real window.
 - **Keep windowed tests apart.** `tests/keys.gd` captures the mouse. When another test opens a
   window at the same moment, the trackball checks can fail (seen once under load).
   Repeat the capture before those checks, or skip them with a message as without a screen.
-- **Cover what no suite reaches.** `Settings.system_defaults()` and the way from a controller event
-  to Start and the plunger (`Main._input`, `_controller_start`, `_plunge`) have no test.
-  `is_controller` and the plunger's curves have.
+- **Cover what no suite reaches.** `Settings.system_defaults()` has no test. `tests/input.gd` covers the
+  way from a key, the trackball or the plunger to an action, but no real controller event.
 - **Review the runner once more.** `native/runner.cpp` ends processes and can shut the PC down. The
   helper model timed out on it, and one reading by the author of this list found nothing
   certain. Its behaviour can only be tested on a Windows PC.
@@ -799,14 +699,19 @@ verifying the selected table in a real window.
   the headless routing tests. Check real devices separately.
 - Make the headless harness flag Unicode parsing errors in source even when Godot exits
   successfully. Keep expected malformed-input diagnostics local to their fixtures.
-- Point `docs/how-it-works.md` at the suites discovered by `tests/headless.sh`. #93
-  separately marks the historical design.
+- Point `docs/how-it-works.md` at the suites discovered by `tests/headless.sh`.
 - In Display, explain a disabled idle timer without requiring guests to understand
   the `after` setting. Check the Exit delay following a failed launch separately from
   a normal game ending.
 
 ## Deferred or retired ideas
 
+- **Reading the clock twice a second and keeping the reel digits (#82):** measured. The two cost
+  1.9 µs and 2.8 µs per frame. The delay also made the night print late, which broke the test of #84.
+- **Texts for history, play time and last day kept on every table (#68):** measured. They cost
+  3 to 10 µs, only when Details or the apron is drawn, and needed nine more fields per table.
+- **Emptying a quarter of the width cache (#64):** 5,000 tables fill 57,224 of its 65,536 places, 416
+  tables about 4,800, so the limit is not reached.
 - **Pulsing flipper arrows:** rejected. The red guide is already clear, and animation would
   conflict with the project's photosensitivity discipline.
 - **Live video during idle:** deferred. It conflicts with the low-power idle goal and needs

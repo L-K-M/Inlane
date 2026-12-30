@@ -21,6 +21,7 @@ var system_still := false
 
 func _init(path := "user://settings.cfg") -> void:
 	_path = path
+	History.recover(path, History.complete_settings)
 	_file.load(_path)
 
 
